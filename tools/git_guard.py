@@ -177,9 +177,33 @@ def check_blobs(files):
                 raise Blocked("Incomplete object.")
 
 
-def staged(show=True):
+def hook_modes():
+    records = git("ls-files", "--stage", "-z", "--", *HOOKS).split(b"\0")[:-1]
+    if (len(records) != len(HOOKS) or
+            any(not item.startswith(b"100755 ") or b" 0\t" not in item for item in records)):
+        raise Blocked("Both Git hooks must be tracked as executable files.")
+
+
+def hooks():
+    hook_modes()
+    if git("config", "--get", "core.hooksPath").strip() != b".githooks":
+        raise Blocked("Unexpected hook directory. Run the install command.")
+    runner = Path(os.fsdecode(git("config", "--local", "--get", "roundnote.python").strip()))
+    if runner != Path(sys.executable) or not runner.is_file():
+        raise Blocked("Reinstall the hooks with the active project interpreter.")
+    for hook in HOOKS:
+        content = read_local(hook)
+        if (content != git("show", ":" + hook) or not content.startswith(b"#!/bin/sh\n")
+                or (os.name != "nt" and not os.access(hook, os.X_OK))):
+            raise Blocked("Hook is inactive or differs from the staged source.")
+    print("Both Git hooks use the project interpreter and match the executable index entries.")
+
+
+def staged(show=True, *, preflight=False):
     names = git("diff", "--cached", "--name-only", "-z", "--no-renames", "--no-ext-diff")
     check_blobs(entries(git("ls-files", "--stage", "-z"), index=True))
+    if not preflight and git("diff", "--cached", "--name-only", "--diff-filter=DMRT", "--", *HOOKS):
+        hook_modes()
     if show:
         print("Checked staged source files")
         for name in names.split(b"\0"):
@@ -203,7 +227,7 @@ def stage(paths, manifest, dry_run):
         paths = read_local(manifest).decode("utf-8-sig").splitlines()
     if not paths or len(paths) != len(set(paths)):
         raise Blocked("Empty or duplicate file list.")
-    staged(show=False)
+    staged(show=False, preflight=True)
     for path in paths:
         check_file(path, read_local(path))
     add = ("--literal-pathspecs", "add")
@@ -295,6 +319,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     modes = parser.add_subparsers(dest="mode", required=True)
     modes.add_parser("install")
+    modes.add_parser("hooks")
     modes.add_parser("staged")
     modes.add_parser("history").add_argument("--all", action="store_true")
     add = modes.add_parser("stage")
@@ -310,6 +335,8 @@ def main(argv=None):
             raise Blocked("Run from the repository root.")
         if args.mode == "install":
             install()
+        elif args.mode == "hooks":
+            hooks()
         elif args.mode == "staged":
             staged()
         elif args.mode == "stage":

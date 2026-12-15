@@ -53,6 +53,7 @@ def main():
         if refs.stdout.strip() or subprocess.run(['git', 'rev-parse', '--verify', 'HEAD'],
                                                  cwd=ROOT, capture_output=True).returncode == 0:
             run([*guard, 'history', '--all'], env)
+            run([*guard, 'hooks'], env)
         else:
             print('New repository. Check history after the first commit.', flush=True)
     else:

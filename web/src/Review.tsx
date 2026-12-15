@@ -541,7 +541,7 @@ export function ReviewPage({
               <h3>Compare fairly</h3>
               <p>
                 Pair examples adds a repeat and a recent exception when both are available. The Operator table
-                counts possession at buy-phase end. Unknowns are separate. The snapshot can follow the cast.
+                counts possession when buying ends. Unknowns are separate. The snapshot can follow the cast.
                 Fewer than ten qualifying observations in either group is a small sample.
               </p>
               <h3>Prepare a review</h3>

@@ -55,3 +55,31 @@ def test_verification_does_not_print_private_output(capsys):
         run([sys.executable, '-c', "print('fictional-marker-1234'); exit(1)"], os.environ.copy(), private=True)
     captured = capsys.readouterr()
     assert 'fictional-marker-1234' not in captured.out + captured.err
+
+
+def test_ci_requires_hook_checks_and_only_runs_fictional_checks():
+    import re
+    workflow = (ROOT / '.github/workflows/guard.yml').read_text(encoding='utf-8')
+    assert 'contents: read' in workflow and 'persist-credentials: false' in workflow
+    assert 'fetch-depth: 0' in workflow
+    assert all(re.fullmatch(r'actions/[a-z-]+@[0-9a-f]{40}', action)
+               for action in re.findall(r'uses: (\S+)', workflow))
+    assert not any(value in workflow for value in ('--reference', 'STL_DATA_DIR', 'upload-artifact', 'secrets.'))
+    checks = ['git_guard.py history --all', 'git_guard.py install', 'git_guard.py hooks', 'tools/verify.py']
+    positions = [workflow.index(command) for command in checks]
+    assert positions == sorted(positions)
+
+
+def test_review_files_and_documentation_links_are_current():
+    import re
+    files = (ROOT / 'SOURCE_FILES.txt').read_text(encoding='utf-8').splitlines()
+    assert len(set(files)) == len(files)
+    assert all((ROOT / item).is_file() for item in files)
+    assert {'web/src/review.css', 'web/tests/historical-review.spec.ts'} <= set(files)
+    for item in files:
+        if not item.endswith('.md'):
+            continue
+        body = (ROOT / item).read_text(encoding='utf-8')
+        for target in re.findall(r'\]\(([^)#]+)', body):
+            if '://' not in target:
+                assert ((ROOT / item).parent / target).is_file(), item

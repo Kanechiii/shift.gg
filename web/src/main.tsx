@@ -4,7 +4,7 @@ import { SampleApp, type Catalog } from './Samples'
 import demo from './demo.json'
 import type { Review } from './model'
 import './style.css'
-import './phase2.css'
+import './review.css'
 
 const root = createRoot(document.getElementById('root')!)
 async function fetchLocal(path: string) {

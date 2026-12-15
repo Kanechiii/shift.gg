@@ -28,4 +28,4 @@ The Linux run used Python 3.12, Node.js 24, Chromium 158 and PyCharm Community 2
 
 - Native Windows and interactive PyCharm startup, physical phones, Firefox, Safari, a live private GitHub push and hosted CI remain unverified.
 - Have a teammate explain the outlier, unknown inventory and small sample, then print a brief independently.
-- Before any release, review eligibility, active data access, asset rights, Riot policies, open-source license visibility, judge access and the [submission checklist](https://cloud9.devpost.com/rules). A public repository and a direct URL to the workflow story belong to the submission phase. No publication or submission has occurred.
+- Before any release, review eligibility, active data access, asset rights, Riot policies, open-source license visibility, judge access and the [submission checklist](https://cloud9.devpost.com/rules). Keep the repository private until release approval. The submission requires a public repository and a direct link to the workflow story.

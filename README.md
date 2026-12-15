@@ -26,7 +26,7 @@ The local service binds to `127.0.0.1`. Use a trusted computer. Other processes 
 | Cast coverage | Rounds with a reliable first pre-round position divided by eligible rounds. Missing sources, invalid boundaries and uncertain or absent agents are excluded. |
 | Origin | Estimated caster position from a joined observation of acceptable quality. The landing location is unknown. Local review uses a coordinate grid. |
 | Area recurrence | Share of qualifying observations within 5 m of the densest earlier observation. Earliest observation breaks ties. The latest game is held out. A manually chosen centre is exploratory. |
-| Possession | Team rounds with observed Operator inventory at the end of the buy phase divided by known rounds. Unknown inventory stays separate. |
+| Possession | Team rounds with observed Operator inventory when buying ends divided by known rounds. Unknown inventory stays separate. |
 | Comparison | A group below ten qualifying rounds gets a warning. Empty groups suppress percentages. Inventory can be observed after a cast, so the results cannot establish cause. |
 
 ## Tools and rights
