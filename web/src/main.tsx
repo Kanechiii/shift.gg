@@ -1,10 +1,11 @@
 import { createRoot } from 'react-dom/client'
 import { ReviewPage } from './Review'
 import { SampleApp, type Catalog } from './Samples'
-import demo from './demo.json'
+import { fictional } from './fictional'
 import type { Review } from './model'
 import './style.css'
 import './review.css'
+import './scouting.css'
 
 const root = createRoot(document.getElementById('root')!)
 async function fetchLocal(path: string) {
@@ -22,7 +23,7 @@ async function start() {
     root.render(<SampleApp catalog={catalog} />)
     return
   }
-  const review: Review = local ? await fetchLocal('/review.json') : demo
+  const review: Review = local ? await fetchLocal('/review.json') : fictional
   if (!review.rounds.length || review.source !== (local ? 'local' : 'synthetic')) throw Error()
   document.documentElement.dataset.source = review.source
   root.render(<ReviewPage review={review} />)

@@ -178,7 +178,7 @@ export function Plot({ points, center, all, local, map, manual, choose }: Props)
       : [50, 32]
   const width =
     local && all.length
-      ? Math.max(30, Math.max(...xs) - Math.min(...xs) + 22, (Math.max(...ys) - Math.min(...ys) + 22) * 1.56)
+      ? Math.max(30, Math.max(...xs) - Math.min(...xs) + 22, (Math.max(...ys) - Math.min(...ys) + 22) / 0.62)
       : 106
   const h = width * 0.62,
     u = width / 106
@@ -188,7 +188,7 @@ export function Plot({ points, center, all, local, map, manual, choose }: Props)
   if (local && zoom !== 1) vb[1] = view(aim)[1] - h / zoom / 2
   const active = center ? view(center) : null
   return (
-    <div className="plot" data-plot="">
+    <div className={local ? 'plot metricGrid' : 'plot'} data-plot="">
       <svg className="arena" viewBox={vb.join(' ')} aria-label={map + ' estimated cast origins'} role="group">
         <defs>
           {['#ff6847', '#46c9ff'].map((color, i) => (
@@ -198,8 +198,24 @@ export function Plot({ points, center, all, local, map, manual, choose }: Props)
               <stop offset="1" stopColor={color} stopOpacity="0" />
             </radialGradient>
           ))}
+          {local && (
+            <pattern id={id + 'grid'} width="10" height="10" patternUnits="userSpaceOnUse">
+              <path
+                d="M0 10V0H10"
+                fill="none"
+                stroke="#7794b9"
+                strokeOpacity=".5"
+                strokeWidth=".8"
+                vectorEffect="non-scaling-stroke"
+              />
+            </pattern>
+          )}
         </defs>
-        {!local && <Arena name={map} />}
+        {local ? (
+          <rect x={vb[0]} y={vb[1]} width={vb[2]} height={vb[3]} fill={'url(#' + id + 'grid)'} />
+        ) : (
+          <Arena name={map} />
+        )}
         {points.map((p) => {
           const [x, y] = view(p.xy)
           return (
@@ -268,15 +284,20 @@ export function Plot({ points, center, all, local, map, manual, choose }: Props)
           </button>
         )}
       </div>
+      {local && <span className="scaleLabel">10 m grid</span>}
       {choose && (
         <div className="zoom">
-          <button aria-label="Zoom in" disabled={zoom >= 2.5} onClick={() => setZoom((z) => z + 0.5)}>
+          <button
+            aria-label="Zoom in"
+            disabled={!points.length || zoom >= 2.5}
+            onClick={() => setZoom((z) => z + 0.5)}
+          >
             <Plus />
           </button>
           <button aria-label="Zoom out" disabled={zoom === 1} onClick={() => setZoom((z) => z - 0.5)}>
             <Minus />
           </button>
-          <button aria-label="Fit map" onClick={() => setZoom(1)}>
+          <button aria-label="Fit map" disabled={!points.length} onClick={() => setZoom(1)}>
             <Scan />
           </button>
         </div>

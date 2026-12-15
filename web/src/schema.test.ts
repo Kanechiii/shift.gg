@@ -15,3 +15,11 @@ test('reject malformed inventory and positions', () => {
   for (const patch of [{ inventory: 'no' }, { casts: [{ agent: 'Nox', ability: 'Wall', point: [0] }] }])
     expect(validate({ ...demo, rounds: [{ ...demo.rounds[0], ...patch }] })).toBe(false)
 })
+test('team observations support unknowns and reject invalid values', () => {
+  const accepts = (won: unknown, planted: unknown, loadout: unknown) =>
+    validate({ ...demo, rounds: [{ ...demo.rounds[0], won, planted, loadout }] })
+  expect(accepts(true, false, 0)).toBe(true)
+  expect(accepts(null, null, null)).toBe(true)
+  expect(accepts(false, false, -1)).toBe(false)
+  expect(accepts(1, 'yes', 1.1)).toBe(false)
+})

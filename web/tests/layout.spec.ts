@@ -1,0 +1,90 @@
+import { expect, test, type Page } from '@playwright/test'
+
+async function layout(page: Page, width: number) {
+  const errors = await page.evaluate((w) => {
+    const out: string[] = []
+    if (document.documentElement.scrollWidth > w) out.push('page')
+    for (const el of document.querySelectorAll<HTMLElement>(
+      'header,.card,.gridrow,.flowButtons,.finding,dialog,button,.evTitle,.topics,.titleRow,.scope,.eRow,.filters,.plot',
+    )) {
+      const b = el.getBoundingClientRect()
+      if (!b.width || !b.height) continue
+      if (b.left < -1 || b.right > w + 1 || el.scrollWidth > el.clientWidth + 2)
+        out.push((el.className || el.tagName) + ' ' + el.clientWidth + '/' + el.scrollWidth)
+    }
+    return [...new Set(out)]
+  }, width)
+  expect.soft(errors, 'at ' + width + ' px').toEqual([])
+}
+
+for (const width of [320, 375, 440, 600, 760, 761, 820, 900, 981, 1024, 1280, 1440]) {
+  test('all views fit and controls are reachable at ' + width + ' px', async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 })
+    await page.goto('/')
+    for (const tab of ['Team', 'Utility', 'Operator', 'Compare']) {
+      const button = page.getByRole('button', { name: tab, exact: true })
+      await button.click()
+      await expect(button).toHaveAttribute('aria-pressed', 'true')
+      await layout(page, width)
+      if (tab === 'Utility') {
+        await page.getByRole('button', { name: 'Review exceptions' }).click()
+        await page.getByLabel('Inventory', { exact: true }).selectOption('unknown')
+        await layout(page, width)
+      }
+    }
+    await page.getByRole('button', { name: 'Review brief' }).click()
+    await layout(page, width)
+    await page.getByRole('button', { name: 'Close', exact: true }).click()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+  })
+}
+
+test('the original illustration and typeface load directly from the offline build', async ({ page }) => {
+  await page.goto('/')
+  expect(
+    await page.locator('.cover').evaluate(async (node) => {
+      const css = getComputedStyle(node, '::before')
+      const src = css.backgroundImage.match(/url\(["']?(data:image\/webp;base64,[^"')]+)/)?.[1]
+      if (!src) return false
+      const image = new Image()
+      image.src = src
+      await image.decode()
+      await document.fonts.ready
+      return image.naturalWidth > 300 && image.naturalHeight > 100 && document.fonts.check('14px Inter')
+    }),
+  ).toBe(true)
+})
+
+test('guide, origin legend, evidence filters, pagination and compare callouts work', async ({ page }) => {
+  await page.goto('/')
+  for (const name of ['Review guide', 'How locations work', 'How counts work']) {
+    await page.getByRole('button', { name, exact: true }).click()
+    await expect(page.getByRole('dialog')).toContainText('Follow the evidence')
+    await page.getByRole('button', { name: 'Back to review' }).click()
+  }
+  const n = page.getByTestId('evidence-count')
+  await page.getByRole('button', { name: /Inside area 24/ }).click()
+  await expect(n).toHaveText('24 rounds')
+  await page.getByRole('button', { name: 'Show more rounds' }).click()
+  await expect(page.locator('.eRow.row')).toHaveCount(20)
+  await page.getByRole('button', { name: /Elsewhere 16/ }).click()
+  await expect(n).toHaveText('16 rounds')
+  await page.getByRole('button', { name: 'Review rounds' }).click()
+  await expect(n).toHaveText('44 rounds')
+  await page.getByRole('button', { name: 'Compare', exact: true }).click()
+  await page.getByRole('button', { name: '2 unknown', exact: true }).click()
+  await expect(n).toHaveText('2 rounds')
+  await page.getByLabel('Evidence type').selectOption('Inside area')
+  await expect(n).toHaveText('0 rounds')
+  await page.getByRole('button', { name: 'Clear evidence filters' }).click()
+  await expect(n).toHaveText('44 rounds')
+  const group = page.locator('.group').first()
+  await group.getByRole('button', { name: /Coverage/ }).click()
+  await expect(n).toHaveText('14 rounds')
+  await group.getByRole('button', { name: /Inside area/ }).click()
+  await expect(n).toHaveText('8 rounds')
+  await group.getByRole('button', { name: /Inspect Nov 2/ }).click()
+  await expect(n).toHaveText('3 rounds')
+  await page.locator('.filters button').click()
+  await expect(n).toHaveText('14 rounds')
+})

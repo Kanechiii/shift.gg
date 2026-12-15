@@ -63,6 +63,9 @@
               "minLength": 1
             }
           },
+          "won": { "type": ["boolean", "null"] },
+          "planted": { "type": ["boolean", "null"] },
+          "loadout": { "type": ["integer", "null"], "minimum": 0 },
           "inventory": {
             "enum": [
               "with",
