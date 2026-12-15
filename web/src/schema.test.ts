@@ -1,0 +1,17 @@
+import { expect, test } from 'vitest'
+import Ajv from 'ajv'
+import schema from '../../schema/review.json'
+import demo from './demo.json'
+const validate = new Ajv().compile(schema)
+test('fictional and authorized sources are explicit', () => {
+  expect(validate(demo)).toBe(true)
+  expect(validate({ ...demo, source: undefined })).toBe(false)
+  expect(validate({ ...demo, source: 'public' })).toBe(false)
+  expect(demo.source).toBe('synthetic')
+  expect(new Set(demo.rounds.map((r) => r.key)).size).toBe(demo.rounds.length)
+  expect(new Set(demo.rounds.map((r) => r.map)).size).toBeGreaterThanOrEqual(2)
+})
+test('reject malformed inventory and positions', () => {
+  for (const patch of [{ inventory: 'no' }, { casts: [{ agent: 'Nox', ability: 'Wall', point: [0] }] }])
+    expect(validate({ ...demo, rounds: [{ ...demo.rounds[0], ...patch }] })).toBe(false)
+})

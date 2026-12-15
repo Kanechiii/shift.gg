@@ -1,0 +1,157 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "source": {
+      "enum": [
+        "local",
+        "synthetic"
+      ]
+    },
+    "rounds": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string",
+            "minLength": 1
+          },
+          "team": {
+            "type": "string",
+            "minLength": 1
+          },
+          "teamId": {
+            "type": "string",
+            "minLength": 1
+          },
+          "date": {
+            "type": "string",
+            "minLength": 1
+          },
+          "match": {
+            "type": "string",
+            "minLength": 1
+          },
+          "game": {
+            "type": "string",
+            "minLength": 1
+          },
+          "map": {
+            "type": "string",
+            "minLength": 1
+          },
+          "patch": {
+            "type": "string",
+            "minLength": 1
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "side": {
+            "enum": [
+              "attacker",
+              "defender"
+            ]
+          },
+          "agents": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "inventory": {
+            "enum": [
+              "with",
+              "without",
+              "unknown"
+            ]
+          },
+          "issue": {
+            "type": "string"
+          },
+          "casts": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "agent": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "ability": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "point": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "number"
+                  },
+                  "minItems": 2,
+                  "maxItems": 2
+                },
+                "second": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              },
+              "required": [
+                "agent",
+                "ability",
+                "point",
+                "second"
+              ]
+            }
+          },
+          "session": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "startedAt": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Game start in UTC epoch seconds, or the earliest recorded round start."
+          }
+        },
+        "required": [
+          "key",
+          "team",
+          "teamId",
+          "date",
+          "match",
+          "game",
+          "map",
+          "patch",
+          "number",
+          "side",
+          "agents",
+          "inventory",
+          "issue",
+          "casts"
+        ]
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "minLength": 1
+      }
+    }
+  },
+  "required": [
+    "source",
+    "rounds",
+    "warnings"
+  ]
+}

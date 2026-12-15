@@ -1,0 +1,90 @@
+import { expect, test } from 'vitest'
+import { analyze, defaults } from './analyze'
+import type { Review, Round, XY, Inventory } from './model'
+import sample from './demo.json'
+const demo = sample as unknown as Review
+function row(
+  id: number,
+  point: XY | null,
+  inventory: Inventory = 'without',
+  extra: Partial<Round> = {},
+): Round {
+  return {
+    ...demo.rounds[0],
+    game: id < 7 ? 'a' : 'b',
+    match: id < 7 ? 'a' : 'b',
+    date: id < 7 ? '2026-01-01' : '2026-01-02',
+    key: String(id),
+    inventory,
+    casts: [{ agent: 'Vesper', ability: 'Tripwire', point, second: 3 }],
+    ...extra,
+  }
+}
+const run = (rounds: Round[]) => {
+  const review = { ...demo, rounds }
+  return analyze(review, defaults(review))
+}
+test('empty groups and small samples carry different warnings', () => {
+  const empty = run([row(1, [0, 0]), row(7, null)])
+  expect(empty.label).toBe('Insufficient coverage')
+  const seven = run(Array.from({ length: 17 }, (_, i) => row(i, [0, 0], i < 7 ? 'with' : 'without')))
+  expect(seven.warning).toBe('Small sample')
+  expect(seven.groups.with.dominant?.date).toBe('2026-01-01')
+})
+test('keep the baseline fixed, include the radius boundary and sort chronologically', () => {
+  const s = run([row(7, [44, 30]), row(0, [3, 5]), row(1, [6, 9]), row(8, [44, 30]), row(9, [44, 30])])
+  expect(s.center).toEqual([3, 5])
+  expect(s.hits).toBe(2)
+  expect(s.matches.map((x) => x.hits)).toEqual([2, 0])
+  expect(run([row(1, [2, 0])]).center).toBeNull()
+})
+test('coverage and inventory denominators remain independent', () => {
+  const s = run([
+    row(1, [0, 0]),
+    row(2, null),
+    row(3, null, 'with', { casts: [] }),
+    row(4, null, 'without', { agents: [] }),
+    row(7, [0, 0], 'unknown'),
+    row(8, null, 'with', { issue: 'Missing feed' }),
+  ])
+  expect([s.eligible, s.points.length, s.groups.unknown.hits]).toEqual([4, 2, 1])
+  expect(s.excluded).toEqual({ 'Missing feed': 1, 'Agent absent': 1 })
+  expect(s.rows.map((r) => r.state)).toContain('Unreliable position')
+  expect(s.rows.map((r) => r.state)).toContain('No observed cast')
+  expect(s.maps[0].defender).toMatchObject({ known: 5, with: 2, unknown: 1 })
+})
+test('the synthetic selection supports a manual area and independent match filters', () => {
+  const f = defaults(demo)
+  const s = analyze(demo, f)
+  expect([s.matches.length, s.points.length, s.hits]).toEqual([4, 40, 24])
+  expect(analyze(demo, { ...f, manual: [-1, -1] }).hits).toBe(0)
+  expect(analyze(demo, { ...f, matches: [f.matches[0]] }).matches).toHaveLength(1)
+  expect(analyze(demo, { ...f, ability: 'Missing' }).maps).toEqual(s.maps)
+})
+test('same-day game order uses the start time and separates repeated session IDs', () => {
+  const early = row(1, [1, 2], 'with', {
+    date: '2026-01-01',
+    match: 'Z',
+    game: 'a',
+    session: 1,
+    startedAt: 100,
+  })
+  const middle = row(2, [3, 3], 'with', {
+    date: '2026-01-01',
+    match: 'Z',
+    game: 'a',
+    session: 2,
+    startedAt: 200,
+  })
+  const latest = row(7, [50, 50], 'without', {
+    date: '2026-01-01',
+    match: 'A',
+    game: 'a',
+    session: 1,
+    startedAt: 300,
+  })
+  const s = run([latest, middle, early])
+  expect(s.matches.map((m) => m.total)).toEqual([1, 1, 1])
+  expect(s.center).toEqual([1, 2])
+  expect(s.matches.map((m) => m.hits)).toEqual([1, 1, 0])
+})

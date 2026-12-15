@@ -1,0 +1,57 @@
+"""Reproduce the IDE launches and keep the default test run fictional."""
+import os
+from pathlib import Path
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.mark.parametrize('kind, args', [('Demo', '--demo'), ('Local', '')])
+def test_pycharm_launch_configuration(kind, args):
+    from tools.git_guard import check_file
+    name = f'.run/Roundnote {kind}.run.xml'
+    body = (ROOT / name).read_bytes()
+    check_file(name, body)
+    config = ET.fromstring(body).find('configuration')
+    assert config.get('type') == 'PythonConfigurationType'
+    options = {e.get('name'): e.get('value') for e in config.findall('option')}
+    assert options['SCRIPT_NAME'] == 'scout.serve'
+    assert options['WORKING_DIRECTORY'] == '$PROJECT_DIR$'
+    assert options['MODULE_MODE'] == options['IS_MODULE_SDK'] == 'true'
+    assert options['PARAMETERS'] == args
+    assert not config.findall('.//env')
+
+
+def test_verification_defaults_to_fiction(monkeypatch, tmp_path):
+    from tools.verify import test_env
+    monkeypatch.setenv('STL_DATA_DIR', str(tmp_path))
+    assert 'STL_DATA_DIR' not in test_env(False)
+    monkeypatch.delenv('STL_DATA_DIR')
+    with pytest.raises(ValueError):
+        test_env(True)
+    monkeypatch.setenv('STL_DATA_DIR', 'relative')
+    with pytest.raises(ValueError):
+        test_env(True)
+    monkeypatch.setenv('STL_DATA_DIR', str(ROOT / 'inside'))
+    with pytest.raises(ValueError):
+        test_env(True)
+
+
+def test_verify_must_not_run_reference_in_ci(monkeypatch, tmp_path):
+    from tools.verify import test_env
+    monkeypatch.setenv('STL_DATA_DIR', str(tmp_path))
+    monkeypatch.setenv('CI', 'true')
+    with pytest.raises(ValueError):
+        test_env(True)
+
+
+def test_verification_does_not_print_private_output(capsys):
+    from tools.verify import run
+    with pytest.raises(SystemExit):
+        run([sys.executable, '-c', "print('fictional-marker-1234'); exit(1)"], os.environ.copy(), private=True)
+    captured = capsys.readouterr()
+    assert 'fictional-marker-1234' not in captured.out + captured.err

@@ -1,0 +1,213 @@
+import type { Cast, Inventory, Review, Round, Side, XY } from './model'
+
+export interface Filters {
+  team: string
+  patch: string
+  matches: string[]
+  map: string
+  side: Side
+  agent: string
+  ability: string
+  manual: XY | null
+}
+export type State =
+  'Inside area' | 'Elsewhere' | 'Observed' | 'No observed cast' | 'Unreliable position' | 'Excluded'
+export interface Evidence {
+  round: Round
+  suffix: string
+  state: State
+  reason: string
+  cast?: Cast
+}
+export type Point = { round: Round; xy: XY; inside: boolean }
+export interface Stats {
+  total: number
+  eligible: number
+  qualified: number
+  hits: number
+}
+export interface Match extends Stats {
+  game: string
+  session?: number
+  suffix: string
+  match: string
+  date: string
+}
+export type Group = Stats & { matches: Match[]; dominant?: Match }
+export type Summary = {
+  center: XY | null
+  points: Point[]
+  rows: Evidence[]
+  hits: number
+  eligible: number
+  excluded: Record<string, number>
+  maps: ReturnType<typeof possession>
+  matches: Match[]
+  groups: Record<Inventory, Group>
+  warning: string
+  label: string
+}
+export const uniq = <T>(vals: T[]) => [...new Set(vals)]
+export function pool(review: Review, f: Filters) {
+  return review.rounds.filter(
+    (r) => r.teamId === f.team && r.patch === f.patch && f.matches.includes(r.match),
+  )
+}
+export function selected(review: Review, f: Filters) {
+  return pool(review, f).filter((r) => r.map === f.map && r.side === f.side)
+}
+export function abilities(rounds: Round[]) {
+  const options = new Map<string, Cast>()
+  for (const r of rounds) for (const c of r.casts) options.set(JSON.stringify([c.agent, c.ability]), c)
+  return [...options.values()]
+}
+export function defaults(review: Review): Filters {
+  const first = review.rounds.find((r) => r.map === 'lotus' && r.side === 'defender') ?? review.rounds[0]
+  const matches = uniq(
+    review.rounds.filter((r) => r.teamId === first.teamId && r.patch === first.patch).map((r) => r.match),
+  )
+  const f = {
+    team: first.teamId,
+    patch: first.patch,
+    matches,
+    map: first.map,
+    side: first.side,
+    agent: '',
+    ability: '',
+    manual: null,
+  }
+  const available = abilities(selected(review, f))
+  const target = available.find((c) => c.ability === 'shear') ?? available[0]
+  return { ...f, agent: target?.agent ?? '', ability: target?.ability ?? '' }
+}
+
+function possession(rounds: Round[]) {
+  return uniq(rounds.map((r) => r.map)).map((map) => {
+    function counts(side: Side) {
+      const rows = rounds.filter((r) => r.map === map && r.side === side)
+      const unknown = rows.filter((r) => r.inventory === 'unknown').length
+      return {
+        with: rows.filter((r) => r.inventory === 'with').length,
+        known: rows.length - unknown,
+        unknown,
+      }
+    }
+    return { map, attacker: counts('attacker'), defender: counts('defender') }
+  })
+}
+const near = (a: XY, b: XY) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= 5
+function densest(points: XY[]) {
+  let best: XY | null = null,
+    count = 0
+  for (const p of points) {
+    const n = points.reduce((total, q) => total + Number(near(p, q)), 0)
+    if (n > count) {
+      count = n
+      best = p
+    }
+  }
+  return best
+}
+export const gameKey = (r: Pick<Round, 'match' | 'session' | 'game'>) =>
+  JSON.stringify([r.match, r.session ?? 1, r.game])
+function compareGames(a: Round, b: Round) {
+  const start = (r: Round) => r.startedAt ?? Date.parse(r.date)
+  return start(a) - start(b) || gameKey(a).localeCompare(gameKey(b)) || a.number - b.number
+}
+function sameDayLabels(rounds: Round[]) {
+  const days = new Map<string, Set<string>>()
+  for (const round of rounds) {
+    if (!days.has(round.date)) days.set(round.date, new Set())
+    days.get(round.date)!.add(gameKey(round))
+  }
+  const labels = new Map<string, string>()
+  for (const games of days.values()) {
+    if (games.size > 1) [...games].forEach((key, i) => labels.set(key, ' · G' + (i + 1)))
+  }
+  return labels
+}
+function summarize(rows: Evidence[]): Group {
+  const games = new Map<string, Match>()
+  const s: Group = { total: 0, eligible: 0, qualified: 0, hits: 0, matches: [] }
+  for (const { round: r, suffix, state, cast } of rows) {
+    const key = gameKey(r)
+    if (!games.has(key))
+      games.set(key, {
+        game: r.game,
+        session: r.session,
+        suffix,
+        match: r.match,
+        date: r.date,
+        total: 0,
+        eligible: 0,
+        qualified: 0,
+        hits: 0,
+      })
+    for (const t of [s, games.get(key)!]) {
+      t.total++
+      if (state !== 'Excluded') t.eligible++
+      if (cast?.point) t.qualified++
+      if (state === 'Inside area') t.hits++
+    }
+  }
+  s.matches = [...games.values()]
+  s.dominant = s.matches.find((m) => m.hits > s.hits / 2)
+  return s
+}
+export function analyze(review: Review, f: Filters): Summary {
+  const all = pool(review, f)
+  const rounds = all.filter((r) => r.map === f.map && r.side === f.side).sort(compareGames)
+  const labels = sameDayLabels(
+    review.rounds
+      .filter((r) => r.teamId === f.team && r.patch === f.patch && r.map === f.map)
+      .sort(compareGames),
+  )
+  const excluded: Record<string, number> = {}
+  const rows: Evidence[] = rounds.map((round) => {
+    const suffix = labels.get(gameKey(round)) ?? ''
+    const reason =
+      round.issue || (!f.agent ? 'Select an ability' : !round.agents.includes(f.agent) ? 'Agent absent' : '')
+    if (reason) {
+      excluded[reason] = (excluded[reason] ?? 0) + 1
+      return { round, suffix, reason, state: 'Excluded' }
+    }
+    const cast = round.casts.find((c) => c.agent === f.agent && c.ability === f.ability)
+    if (!cast)
+      return { round, suffix, state: 'No observed cast', reason: 'No matching event before freeze end' }
+    if (!cast.point)
+      return { round, suffix, state: 'Unreliable position', reason: 'No reliable spatial match', cast }
+    return { round, suffix, state: 'Observed', reason: 'First qualifying cast', cast }
+  })
+  const last = rounds.length ? gameKey(rounds[rounds.length - 1]) : null
+  const earlier = rows.flatMap((r) => (r.cast?.point && gameKey(r.round) !== last ? [r.cast.point] : []))
+  const center =
+    earlier.length && !rounds.some((r) => r.date === 'Undated') ? (f.manual ?? densest(earlier)) : null
+  const points: Point[] = []
+  for (const e of rows) {
+    const xy = e.cast?.point
+    if (!xy) continue
+    const inside = !!center && near(center, xy)
+    if (center) {
+      e.state = inside ? 'Inside area' : 'Elsewhere'
+      e.reason = inside ? 'Within 5 m of centre' : 'Beyond 5 m from centre'
+    }
+    points.push({ round: e.round, xy, inside })
+  }
+  const group = (status: Inventory) => summarize(rows.filter((e) => e.round.inventory === status))
+  const groups = { with: group('with'), without: group('without'), unknown: group('unknown') }
+  const size = Math.min(groups.with.qualified, groups.without.qualified)
+  const { matches, eligible, hits } = summarize(rows)
+  return {
+    center,
+    groups,
+    hits,
+    eligible,
+    excluded,
+    matches,
+    points,
+    rows,
+    maps: possession(all),
+    label: !size || !center ? 'Insufficient coverage' : 'Area recurrence',
+    warning: size > 0 && size < 10 ? 'Small sample' : '',
+  }
+}

@@ -1,0 +1,56 @@
+import { expect, test } from '@playwright/test'
+import { spawn } from 'node:child_process'
+import { createInterface } from 'node:readline'
+
+test('authorized local review supports contrasting marked rounds and an unavailable ability', async ({
+  page,
+}) => {
+  test.skip(!process.env.STL_DATA_DIR, 'Requires a separate authorized checkout')
+  test.setTimeout(120000)
+  const service = spawn(
+    process.env.SCOUT_PYTHON || 'python',
+    ['-m', 'scout.serve', '--no-browser', '--port', '0'],
+    { cwd: '..', stdio: ['ignore', 'pipe', 'inherit'] },
+  )
+  const seen = new Set<string>()
+  page.on('request', (r) => {
+    if (r.url().startsWith('http')) seen.add(new URL(r.url()).origin)
+  })
+  try {
+    const lines = createInterface({ input: service.stdout })
+    const first = await lines[Symbol.asyncIterator]().next()
+    const url = String(first.value).match(/http:\/\/127\.0\.0\.1:\d+\//)?.[0]
+    if (!url) throw Error('Local review failed to open')
+    await page.goto(url)
+    await expect(page.getByRole('heading', { name: 'Choose matches' })).toBeVisible()
+    await page.getByRole('button', { name: 'Load 4 matches' }).click()
+    await expect(page.locator('header')).toContainText('Local data', { timeout: 90000 })
+    await expect(page.getByRole('button', { name: 'Change sample' })).toBeVisible()
+    await expect(page.getByLabel('Ability', { exact: true })).toHaveValue(/shear/)
+    await page.getByRole('button', { name: 'Pair examples', exact: true }).click()
+    const chosen = await page.getByRole('dialog').getByTestId('marked-round').allTextContents()
+    expect(chosen).toHaveLength(2)
+    expect(chosen[0]).toContain('Inside area')
+    expect(chosen[1]).toContain('Elsewhere')
+    await page.getByLabel('Coach note').fill('Compare these two rounds in the recorded games.')
+    await page.keyboard.press('Escape')
+    await page.emulateMedia({ media: 'print' })
+    const paper = page.getByTestId('print')
+    await expect(paper).toBeVisible()
+    await expect(paper).toContainText('Local data')
+    await expect(paper.getByTestId('marked-round')).toHaveCount(2)
+    expect(await paper.getByTestId('marked-round').allTextContents()).toEqual(chosen)
+    expect((await page.pdf({ format: 'A4' })).length).toBeGreaterThan(5000)
+    await page.emulateMedia({ media: 'screen' })
+    await page.getByRole('button', { name: 'Compare', exact: true }).click()
+    await expect(page.getByText('Small sample', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: 'Operator', exact: true }).click()
+    await page.getByRole('button', { name: 'Haven attack' }).click()
+    await expect(page.getByText(/Previous ability unavailable/)).toBeVisible()
+    await expect(page.getByLabel('Ability', { exact: true })).toHaveValue('')
+    await expect(page.getByTestId('print').getByTestId('marked-round')).toHaveCount(0)
+    expect([...seen]).toEqual([new URL(url).origin])
+  } finally {
+    service.kill()
+  }
+})

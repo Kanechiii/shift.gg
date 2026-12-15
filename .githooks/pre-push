@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+runner=$(git config --local --get roundnote.python)
+exec "$runner" -I tools/git_guard.py pre-push "$@"

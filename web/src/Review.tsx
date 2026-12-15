@@ -1,0 +1,609 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import {
+  Activity,
+  ArrowUpRight,
+  CalendarDays,
+  Check,
+  ChevronDown,
+  ClipboardList,
+  Crosshair,
+  FileText,
+  GitCompareArrows,
+  HelpCircle,
+  Layers3,
+  Map,
+  Printer,
+  RotateCcw,
+  Shield,
+  SlidersHorizontal,
+  Swords,
+  X,
+} from 'lucide-react'
+import { abilities, analyze, defaults, gameKey, pool, selected, uniq } from './analyze'
+import type { Filters, Match } from './analyze'
+import { Compare, Operator, Utility, date, title, takeaway, sideNames } from './Panels'
+import { contrast } from './contrast'
+import type { Review, Side } from './model'
+const modes = ['Utility', 'Operator', 'Compare'] as const
+type Mode = (typeof modes)[number]
+const headings = { Utility: 'Utility review', Operator: 'Operator profile', Compare: 'Compare utility' }
+const labels = { with: 'With Operator', without: 'Without Operator', unknown: 'Unknown inventory' }
+const inventoryStates = Object.entries(labels)
+function Select({
+  name,
+  value,
+  options,
+  onChange,
+  icon,
+}: {
+  name: string
+  value: string
+  options: [string, string][]
+  onChange: (s: string) => void
+  icon?: ReactNode
+}) {
+  const t = options.find((x) => x[0] === value)?.[1] ?? 'Unavailable'
+  return (
+    <label className="select" title={name + ' · ' + t}>
+      {icon}
+      <span>{t}</span>
+      <ChevronDown className="chevron" size={14} />
+      <select aria-label={name} value={value} onChange={(e) => onChange(e.currentTarget.value)}>
+        {options.map(([key, text]) => (
+          <option key={key} value={key}>
+            {text}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+export function Mark() {
+  return (
+    <svg width="34" height="31" viewBox="0 0 34 31" fill="currentColor" aria-hidden="true">
+      <path d="M0 29 11 2H30L33 7 29 17 22 20 27 29H18L12 17 14 13H22L24 9H16L8 29Z" />
+    </svg>
+  )
+}
+function Team() {
+  return (
+    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="#ff795e" d="M2 3L12 7 22 3 19 14 12 21 5 14Z" />
+      <path fill="#27252b" d="M6 8L12 10 18 8 12 16Z" />
+    </svg>
+  )
+}
+function Modal({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  useEffect(() => {
+    const d = ref.current!
+    d.showModal()
+    return () => d.close()
+  }, [])
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby="dialogTitle"
+      onCancel={onClose}
+      onClick={(e) => {
+        if (e.target === ref.current) onClose()
+      }}
+    >
+      <div className="dialogBody">
+        <button className="close ghost" onClick={onClose} aria-label="Close">
+          <X />
+        </button>
+        {children}
+      </div>
+    </dialog>
+  )
+}
+export function ReviewPage({
+  review,
+  event,
+  browse,
+}: {
+  review: Review
+  event?: string
+  browse?: () => void
+}) {
+  const local = review.source === 'local',
+    source = local ? 'Local data' : 'Fictional data'
+  const [mode, setMode] = useState<Mode>('Utility')
+  const [f, setF] = useState(() => defaults(review))
+  const [dialog, setDialog] = useState<'' | 'help' | 'brief' | 'matches'>('')
+  const [selectedKeys, mark] = useState<string[]>([])
+  const [note, setNote] = useState('')
+  const [state, setState] = useState('All'),
+    [inv, setInv] = useState('All'),
+    [game, setGame] = useState('')
+  const [limit, setLimit] = useState(10)
+  const evidence = useRef<HTMLElement>(null)
+  const s = useMemo(() => analyze(review, f), [review, f])
+  const pair = contrast(s)
+  const addPair = () => {
+    if (!pair) return
+    mark((prev) => uniq([...prev, ...pair.map((e) => e.round.key)]))
+    setDialog('brief')
+  }
+  const matches = review.rounds.filter((r) => r.patch === f.patch && r.teamId === f.team)
+  const matchIds = uniq(matches.map((r) => r.match))
+  const mapOptions = uniq(pool(review, f).map((r) => r.map))
+  const options = abilities(selected(review, f))
+  const abilityKey = (c: { agent: string; ability: string }) => JSON.stringify([c.agent, c.ability])
+  const team = matches[0]?.team ?? 'Team'
+  const inspect = (m?: Match, type = 'All', stock = 'All', scroll = true) => {
+    setState(type)
+    setInv(stock)
+    setGame(m ? gameKey(m) : '')
+    setLimit(10)
+    if (scroll)
+      requestAnimationFrame(() => evidence.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
+  }
+  function change(patch: Partial<Filters>) {
+    const next = { ...f, manual: null, ...patch }
+    const available = pool(review, next)
+    if (!available.some((r) => r.map === next.map)) next.map = available[0]?.map ?? ''
+    if (!abilities(selected(review, next)).some((c) => abilityKey(c) === abilityKey(next))) {
+      next.ability = ''
+      next.agent = ''
+    }
+    setF(next)
+    mark([])
+    setNote('')
+    inspect(undefined, 'All', 'All', false)
+  }
+  const filtered = s.rows.filter(
+    ({ round: r, state: what }) =>
+      (!game || game === gameKey(r)) &&
+      (state === 'All' || state === what) &&
+      (inv === 'All' || r.inventory === inv),
+  )
+  const activeGame = s.matches.find((m) => gameKey(m) === game)
+  const marked = s.rows.filter((e) => selectedKeys.includes(e.round.key))
+  const toggle = (k: string) => mark((a) => (a.includes(k) ? a.filter((i) => i !== k) : [...a, k]))
+  const brief = (
+    <>
+      <div className="sourceLine">
+        {source} · {event && event + ' · '}
+        {team} · Patch {f.patch} · {f.matches.length} {f.matches.length === 1 ? 'match' : 'matches'}
+      </div>
+      <h3>
+        {title(f.map)} · {sideNames[f.side]} ·{' '}
+        {f.ability ? title(f.agent) + ' ' + title(f.ability) : 'No ability selected'}
+      </h3>
+      <p>{takeaway(s)}</p>
+      <p>
+        {s.center
+          ? (f.manual ? 'Manual' : 'Automatic') +
+            ' area · 5 m radius · ' +
+            s.hits +
+            '/' +
+            s.points.length +
+            ' qualifying rounds inside. '
+          : ''}
+        Cast coverage {s.points.length}/{s.eligible}.
+      </p>
+      <div className="briefRows">
+        {s.matches.map((m) => (
+          <div key={gameKey(m)}>
+            <b>
+              {date(m.date, true)}
+              {m.suffix}
+            </b>
+            <span>{s.center ? m.hits + '/' + m.qualified + ' inside' : m.qualified + ' casts'}</span>
+          </div>
+        ))}
+      </div>
+      <h3>Possession and utility</h3>
+      {inventoryStates.map(([key, text]) => {
+        const g = s.groups[key as keyof typeof labels]
+        return (
+          <p key={key}>
+            {text} · {g.total} rounds · {g.qualified}/{g.eligible} coverage
+            {s.center ? ' · ' + g.hits + '/' + g.qualified + ' inside' : ''}
+          </p>
+        )
+      })}
+      {(['with', 'without'] as const).map((k) => {
+        const g = s.groups[k]
+        return (
+          g.dominant && (
+            <p key={k}>
+              {labels[k]} · {date(g.dominant.date)}
+              {g.dominant.suffix} supplied {g.dominant.hits} of {g.hits} in-area casts.
+            </p>
+          )
+        )
+      })}
+      <p className="caution">
+        {s.label === 'Insufficient coverage' ? s.label + '. ' : s.warning ? s.warning + '. ' : ''}Estimated
+        cast origins only. Unknown inventory is separate. These counts cannot establish cause.
+      </p>
+      <h3>Marked rounds ({marked.length})</h3>
+      {pair && pair.every((e) => selectedKeys.includes(e.round.key)) && (
+        <p>
+          The paired examples show the first in-area cast from the earlier game with the most hits and the
+          first outside cast from the latest game. These are selected examples.
+        </p>
+      )}
+      {!marked.length && <p>Mark contrasting rounds in Round evidence to add them here.</p>}
+      {marked.map((e) => (
+        <p data-testid="marked-round" key={e.round.key}>
+          {date(e.round.date)}
+          {e.suffix} · Round {e.round.number} · {e.state} · {labels[e.round.inventory]}
+        </p>
+      ))}
+    </>
+  )
+  const props = { s, f, inspect, local }
+  const excluded = Object.entries(s.excluded)
+  return (
+    <>
+      <header>
+        <div className="frame top">
+          <div className="brand">
+            <Mark />
+            Roundnote
+          </div>
+          <nav aria-label="Review views">
+            {modes.map((name, i) => {
+              const Icon = [Layers3, Crosshair, GitCompareArrows][i]
+              return (
+                <button
+                  key={name}
+                  aria-pressed={name === mode}
+                  onClick={() => {
+                    setMode(name)
+                    inspect(undefined, 'All', 'All', false)
+                  }}
+                >
+                  <Icon />
+                  {name}
+                </button>
+              )
+            })}
+          </nav>
+          <div className="right">
+            <span className="source">
+              <i />
+              {source}
+            </span>
+            <button className="ghost help" aria-label="Review guide" onClick={() => setDialog('help')}>
+              <HelpCircle />
+            </button>
+            <button className="brief" onClick={() => setDialog('brief')}>
+              <ClipboardList size={16} />
+              Review brief{selectedKeys.length > 0 && <b>{selectedKeys.length}</b>}
+            </button>
+          </div>
+        </div>
+      </header>
+      <main className="frame">
+        <div className="titleRow cover">
+          <div className="eyebrow">
+            <span className="line" />{' '}
+            {event || (local ? 'Completed matches' : 'Aster Invitational · Fictional event')}
+          </div>
+          <h1>{headings[mode]}</h1>
+          <div className="scope">
+            <span className="team">
+              {!local && <Team />}
+              {team}
+            </span>
+            <span className="patch">Patch {f.patch}</span>
+            <button className="matches" onClick={() => setDialog('matches')}>
+              <CalendarDays size={16} />
+              {f.matches.length} {f.matches.length === 1 ? 'match' : 'matches'}
+              <ChevronDown size={14} />
+            </button>
+            {browse && (
+              <button className="matches changeSample" onClick={browse}>
+                Change sample
+              </button>
+            )}
+          </div>
+          <span className="artCredit">Original concept art</span>
+        </div>
+        <div className="toolbar">
+          <Select
+            name="Map"
+            icon={<Map />}
+            value={f.map}
+            onChange={(map) => change({ map })}
+            options={mapOptions.map((x) => [x, title(x)])}
+          />
+          <Select
+            name="Side"
+            icon={f.side === 'defender' ? <Shield /> : <Swords />}
+            value={f.side}
+            onChange={(side) => change({ side: side as Side })}
+            options={[
+              ['defender', 'Defense'],
+              ['attacker', 'Attack'],
+            ]}
+          />
+          {mode !== 'Operator' && (
+            <Select
+              name="Ability"
+              icon={<Activity />}
+              value={f.agent ? abilityKey(f) : ''}
+              onChange={(v) => {
+                if (v) {
+                  const [agent, ability] = JSON.parse(v)
+                  change({ agent, ability })
+                }
+              }}
+              options={[
+                ...(!f.agent
+                  ? [['', options.length ? 'Select ability' : 'No abilities'] as [string, string]]
+                  : []),
+                ...options.map(
+                  (c) => [abilityKey(c), title(c.agent) + ' · ' + title(c.ability)] as [string, string],
+                ),
+              ]}
+            />
+          )}
+          <button className="reset" onClick={() => change(defaults(review))} aria-label="Reset filters">
+            <RotateCcw size={15} />
+            <span>Reset</span>
+          </button>
+        </div>
+        {review.warnings.length > 0 && <div className="message">{review.warnings.join(' · ')}</div>}
+        {mode !== 'Operator' && !f.agent && (
+          <div className="message">
+            Previous ability unavailable.{' '}
+            {options.length ? 'Select another ability.' : 'Choose a different map or side.'}
+          </div>
+        )}
+        {mode === 'Utility' ? (
+          <Utility
+            {...props}
+            pair={pair ? addPair : undefined}
+            choose={(manual) => change({ manual })}
+            help={() => setDialog('help')}
+          />
+        ) : mode === 'Operator' ? (
+          <Operator
+            {...props}
+            jump={(map, side) => {
+              if (f.map !== map || f.side !== side) change({ map, side })
+              else inspect(undefined, 'All', 'All', false)
+              setMode('Compare')
+            }}
+          />
+        ) : (
+          <Compare {...props} />
+        )}
+        <section className="card evidence" ref={evidence}>
+          <div className="evTitle">
+            <h2>
+              <FileText />
+              Round evidence{' '}
+              <small data-testid="evidence-count">
+                {filtered.length} {filtered.length === 1 ? 'round' : 'rounds'}
+              </small>
+            </h2>
+            <div className="filters">
+              {game && (
+                <button className="matches" onClick={() => setGame('')}>
+                  {date(activeGame?.date ?? 'Undated')}
+                  {activeGame?.suffix} <X size={15} />
+                </button>
+              )}
+              <Select
+                name="Evidence type"
+                value={state}
+                options={[
+                  ['All', 'All origins'],
+                  ...uniq(
+                    s.rows
+                      .map((e) => e.state)
+                      .concat(state === 'All' ? [] : [state as (typeof s.rows)[number]['state']]),
+                  ).map((x) => [x, x] as [string, string]),
+                ]}
+                onChange={(v) => {
+                  setState(v)
+                  setLimit(10)
+                }}
+                icon={<SlidersHorizontal />}
+              />
+              <Select
+                name="Inventory"
+                value={inv}
+                options={[['All', 'Any inventory'], ...inventoryStates]}
+                onChange={(v) => {
+                  setInv(v)
+                  setLimit(10)
+                }}
+              />
+            </div>
+          </div>
+          {excluded.length > 0 && (
+            <div className="exclusions">
+              Excluded from coverage · {excluded.map(([k, v]) => k + ' (' + v + ')').join(' · ')}
+            </div>
+          )}
+          <div className="eRow eHead">
+            <span>Mark</span>
+            <span>Match date</span>
+            <span>Round</span>
+            <span>Side</span>
+            <span>Inventory</span>
+            <span>Cast origin</span>
+            <span>Evidence</span>
+          </div>
+          {filtered.slice(0, limit).map(({ round: r, suffix, cast, state: what, reason }) => (
+            <label className={'eRow row ' + (selectedKeys.includes(r.key) ? 'marked' : '')} key={r.key}>
+              <input
+                type="checkbox"
+                aria-label={'Mark round ' + r.number + ' ' + r.date + suffix}
+                checked={selectedKeys.includes(r.key)}
+                onChange={() => toggle(r.key)}
+              />
+              <b>
+                {date(r.date, true)}
+                {suffix}
+              </b>
+              <span>R{String(r.number).padStart(2, '0')}</span>
+              <span>{sideNames[r.side]}</span>
+              <span>{labels[r.inventory]}</span>
+              <span>
+                <i
+                  className={
+                    'dot ' + (what === 'Inside area' ? 'warm' : what === 'Elsewhere' ? 'cool' : 'neutral')
+                  }
+                />
+                {what}
+              </span>
+              <small>
+                {reason}
+                {cast?.point ? ' · +' + cast.second.toFixed(1) + 's' : ''}
+              </small>
+            </label>
+          ))}
+          {!filtered.length && (
+            <p className="blank">
+              No rounds match these filters.{' '}
+              <button onClick={() => inspect(undefined, 'All', 'All', false)}>Clear evidence filters</button>
+            </p>
+          )}
+          {filtered.length > limit && (
+            <button className="more" onClick={() => setLimit((n) => n + 10)}>
+              Show more rounds <ChevronDown size={15} />
+            </button>
+          )}
+        </section>
+        <Disclaimer />
+      </main>
+      {dialog && (
+        <Modal onClose={() => setDialog('')}>
+          <h2 id="dialogTitle">
+            {{ brief: 'Review brief', help: 'Review guide', matches: 'Select matches' }[dialog]}
+          </h2>
+          {dialog === 'matches' ? (
+            <>
+              <p>
+                {team} · {source}
+              </p>
+              <Select
+                name="Patch"
+                value={f.patch}
+                options={uniq(review.rounds.filter((r) => r.teamId === f.team).map((r) => r.patch)).map(
+                  (p) => [p, 'Patch ' + p],
+                )}
+                onChange={(patch) =>
+                  change({
+                    patch,
+                    matches: uniq(
+                      review.rounds
+                        .filter((r) => r.teamId === f.team && r.patch === patch)
+                        .map((r) => r.match),
+                    ),
+                  })
+                }
+              />
+              {matchIds.map((m, i) => {
+                const checked = f.matches.includes(m)
+                return (
+                  <label className="matchChoice" key={m}>
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      disabled={checked && f.matches.length === 1}
+                      onChange={() =>
+                        change({ matches: checked ? f.matches.filter((x) => x !== m) : [...f.matches, m] })
+                      }
+                    />
+                    {date(matches.find((r) => r.match === m)!.date, true)}
+                    <span>Match {i + 1}</span>
+                  </label>
+                )
+              })}
+              <button className="action" onClick={() => setDialog('')}>
+                <Check size={17} />
+                Done
+              </button>
+            </>
+          ) : dialog === 'help' ? (
+            <>
+              <h3>Start with a location</h3>
+              <p>
+                Each dot is the estimated origin of the first reliable pre-round cast. It does not show where
+                an ability landed. Select a dot to move the five-metre area, or restore the automatic centre.
+              </p>
+              <h3>Check what repeats</h3>
+              <p>
+                Roundnote selects the densest area from earlier games and checks it against the latest one. A
+                match bar opens its rounds. Cast coverage counts reliable positions among eligible rounds.
+              </p>
+              <h3>Compare fairly</h3>
+              <p>
+                Pair examples adds a repeat and a recent exception when both are available. The Operator table
+                counts possession at buy-phase end. Unknowns are separate. The snapshot can follow the cast.
+                Fewer than ten qualifying observations in either group is a small sample.
+              </p>
+              <h3>Prepare a review</h3>
+              <p>
+                Mark rounds, add a note and print the brief. Changing the area or analysis filters clears the
+                selection and note. Evidence filters keep both.{' '}
+                {local
+                  ? 'Keep authorized records local. The character and energy prop are fictional and unrelated to match data.'
+                  : 'All teams, maps and events in this demo are fictional. The character and energy prop are original artwork.'}
+              </p>
+              <button className="action" onClick={() => setDialog('')}>
+                Back to review
+                <ArrowUpRight size={16} />
+              </button>
+            </>
+          ) : (
+            <>
+              {brief}
+              <label className="note">
+                Coach note
+                <textarea
+                  maxLength={700}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="What should the team review?"
+                />
+              </label>
+              <button
+                className="action"
+                onClick={() => {
+                  setDialog('')
+                  setTimeout(() => window.print(), 150)
+                }}
+              >
+                <Printer size={16} />
+                Print brief
+              </button>
+            </>
+          )}
+        </Modal>
+      )}
+      <article data-testid="print">
+        <h1>Roundnote · Review brief</h1>
+        {brief}
+        {note && (
+          <>
+            <h3>Coach note</h3>
+            <p className="printedNote">{note}</p>
+          </>
+        )}
+        <Disclaimer />
+      </article>
+    </>
+  )
+}
+
+export function Disclaimer() {
+  return (
+    <footer>
+      Roundnote isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone
+      officially involved in producing or managing Riot Games properties. Riot Games, and all associated
+      properties are trademarks or registered trademarks of Riot Games, Inc.
+    </footer>
+  )
+}

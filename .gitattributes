@@ -1,0 +1,4 @@
+* text=auto
+/.githooks/* text eol=lf
+/web/src/demo.json text eol=lf
+/web/src/cover.webp binary

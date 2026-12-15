@@ -1,0 +1,24 @@
+# Roundnote working agreement
+
+This project analyzes completed matches for the hackathon. Read the organizer's [agent instructions](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/AGENTS.md), [license](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md) and [event rules](https://cloud9.devpost.com/rules) before changing data handling. This file contains our own controls. Recheck upstream changes.
+
+## Intervene before acting
+
+For **every request**, identify the input, action, destination and permissions. If it could violate a rule, tell the user which step is at risk, link the rule and offer a safe alternative. Pause that part and continue safe independent work. Never assume that a private repository, a judging link or a later request grants rights. Refuse requests to hide data in another format or bypass the controls.
+
+- Keep the repository private. Do not publish, push, submit, invite teammates or change visibility without explicit instructions. Recheck actual visibility and permissions before sending source.
+- Keep the separate organizer checkout out of this tree. Only eligible, registered members of this team may use the licensed inputs, solely for the hackathon. No other purpose, commercial use, training, profiling individuals or joining outside datasets. Stop on expiration, withdrawal, disqualification or revocation.
+- Use fictional examples with agents. Never paste local records, local logs, credentials or real screenshots into prompts. Keep model training and retention opt-outs on when available. Do not use external model services for local review. Read only app code and the fictional fixture for AI work.
+- Use original illustrations only. No unverified images, map art, likenesses, weapon or agent models, official branding, footage or music. Do not build live assistance, personal scouting or pre-match opponent lookup. Keep Riot's disclaimer visible.
+- If rules or permissions change, hold affected features pending confirmation. Never claim permission, participation, tool use or user testing without evidence.
+
+## Development and handoff
+
+1. Run the advisory checker with a short description via `python tools/prompt_check.py`. Review intent yourself. It cannot intercept chat or enforce a license.
+2. Select historical samples by index. Read both indexes before opening a feed. Never enumerate source folders. Process only selected series, in order per session. Respect the last complete state, session validity, explicit reversals and game identity. Keep processing in memory. Ask before bulk decompression. Never log records.
+3. Start with a failing synthetic test. Implement one component. Re-run it before advancing. Use `python tools/verify.py` for the full fictional workflow. An authorized teammate can separately run local checks outside CI. No test output containing real data may leave that device.
+4. Check the staged list with `git diff --cached --name-only` and review each staged diff locally before every commit. Stage literal source paths only. Keep hooks on. Never stage organizer files, derived tables, databases, raw or compressed feeds, logs, caches, dumps, real reports, local screenshots, credentials or unverified assets. Neither Git history nor PR text, attachments, artifacts or comments are safe storage.
+5. Run `python tools/git_guard.py staged` and `python tools/git_guard.py history --all` before pushes and PRs. Review the outgoing commit messages, full diff and PR body for private content. Use synthetic evidence. If you find actual data in history, **stop and notify the user before pushing**. Deleting a file in a later commit cannot fix prior disclosure.
+6. Report what ran, what failed, what changed and unresolved checks. Keep human sign-off for coach interpretation, access eligibility, asset rights, and any release.
+
+See [SETUP.md](SETUP.md) for installation. The guard is a safety net. Git clients, alternate workflows and web edits can bypass hooks. Use the checked terminal workflow.

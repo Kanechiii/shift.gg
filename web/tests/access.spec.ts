@@ -1,0 +1,87 @@
+import { expect, test } from '@playwright/test'
+import { readFileSync, readdirSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import demo from '../src/demo.json' with { type: 'json' }
+
+test('standalone file runs offline with a fictional label on screen and paper', async ({ page, context }) => {
+  const requests: string[] = []
+  page.on('request', (req) => {
+    if (req.url().startsWith('http')) requests.push(req.url())
+  })
+  await context.setOffline(true)
+  await page.goto(pathToFileURL(resolve('dist/index.html')).href)
+  await expect(page.getByRole('heading', { name: 'Utility review' })).toBeVisible()
+  const publicReview = await page.evaluate(() => ({ source: document.documentElement.dataset.source }))
+  expect(publicReview.source).toBe('synthetic')
+  await expect(page.locator('header')).toContainText('Fictional data')
+  await page.getByRole('button', { name: 'Compare', exact: true }).click()
+  await page.emulateMedia({ media: 'print' })
+  await expect(page.getByTestId('print')).toBeVisible()
+  await expect(page.getByTestId('print')).toContainText('Fictional data')
+  await expect(page.getByTestId('print').getByText(/isn't endorsed by Riot Games/)).toBeVisible()
+  expect(requests).toEqual([])
+})
+test('one-file build includes fictional fixture and attribution only', () => {
+  expect(readdirSync('dist')).toEqual(['index.html'])
+  const html = readFileSync('dist/index.html', 'utf8')
+  expect(demo.source).toBe('synthetic')
+  expect(demo.rounds.every((r) => r.team === 'Aster GC')).toBe(true)
+  for (const token of [
+    'Cloud9 GC',
+    '13.02',
+    'grid_event_id',
+    'jsonl.zst',
+    'STL_DATA_DIR',
+    'val-ability-supplements',
+    '2026-08-',
+  ])
+    expect(html.includes(token), token).toBe(false)
+  for (const token of [
+    'Aster GC',
+    'The Inter Project Authors',
+    'Lucide Contributors',
+    'Roundnote contributors',
+  ])
+    expect(html.includes(token), token).toBe(true)
+})
+test('local load failure never silently substitutes fictional data', async ({ page }) => {
+  await page.route('**/review.json', (r) => r.fulfill({ status: 503, body: '' }))
+  await page.route('**/', async (r) => {
+    const response = await r.fetch()
+    const body = (await response.text()).replace(
+      '<head>',
+      '<head><meta name="roundnote-source" content="local">',
+    )
+    await r.fulfill({ response, body })
+  })
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Review unavailable' })).toBeVisible()
+  await expect(page.locator('body')).not.toContainText('Fictional data')
+})
+test('same-day sessions stay distinct in charts, evidence and print', async ({ page }) => {
+  const r = demo.rounds[0]
+  const rounds = [2, 1].map((i) => ({ ...r, key: 'fixture' + i, session: i, startedAt: 100 * i }))
+  await page.route('**/review.json', (r) => r.fulfill({ json: { ...demo, source: 'local', rounds } }))
+  await page.route('**/', async (r) => {
+    const response = await r.fetch()
+    const body = (await response.text()).replace(
+      '<head>',
+      '<head><meta name="roundnote-source" content="local">',
+    )
+    await r.fulfill({ response, body })
+  })
+  await page.goto('/')
+  const inspect = page.getByRole('button', { name: /Inspect Nov 2/ })
+  await expect(inspect).toHaveCount(2)
+  for (let i = 0; i < 2; i++) {
+    await inspect.nth(i).click()
+    await expect(page.getByTestId('evidence-count')).toHaveText('1 round')
+    await expect(page.locator('.eRow.row')).toContainText('G' + (i + 1))
+    await page.getByLabel('Mark round').first().check()
+  }
+  const marked = page.getByTestId('print').getByTestId('marked-round')
+  await expect(marked).toHaveCount(2)
+  await expect(marked.first()).toContainText('G1')
+  await expect(marked.last()).toContainText('G2')
+})

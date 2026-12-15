@@ -1,0 +1,78 @@
+"""Run the fictional workflow first. Opt in separately to two private, local-only checks."""
+import argparse
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+from tempfile import TemporaryDirectory
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_env(reference):
+    env = os.environ.copy()
+    env.update(SCOUT_PYTHON=sys.executable, PYTEST_DISABLE_PLUGIN_AUTOLOAD='1')
+    source = env.pop('STL_DATA_DIR', '')
+    if reference:
+        folder = Path(source)
+        if (env.get('CI') or env.get('GITHUB_ACTIONS') or not folder.is_absolute()
+                or folder.resolve().is_relative_to(ROOT) or not folder.is_dir()):
+            raise ValueError('Use a separate, absolute STL_DATA_DIR on an authorized local machine.')
+        env['STL_DATA_DIR'] = source
+    return env
+
+
+def run(args, env, private=False):
+    result = subprocess.run(args, cwd=ROOT, env=env, capture_output=private)
+    if result.returncode:
+        if private:
+            raise SystemExit('Local check failed. Keep diagnostic details private and check access and inputs.')
+        raise SystemExit(result.returncode)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--reference', action='store_true', help='Also verify the authorized four-series sample.')
+    args = parser.parse_args()
+    env = test_env(False)
+    try:
+        local = test_env(True) if args.reference else None
+    except ValueError as error:
+        parser.error(str(error))
+    npm = shutil.which('npm.cmd' if os.name == 'nt' else 'npm')
+    if not npm:
+        parser.error('Install Node.js with npm before running the checks.')
+    web = [npm, '--prefix', 'web']
+    python = sys.executable
+    if (ROOT / '.git').exists():
+        guard = [python, '-I', 'tools/git_guard.py']
+        run([*guard, 'staged'], env)
+        refs = subprocess.run(['git', 'for-each-ref', '--format=%(objectname)'],
+                              cwd=ROOT, capture_output=True, check=True)
+        if refs.stdout.strip() or subprocess.run(['git', 'rev-parse', '--verify', 'HEAD'],
+                                                 cwd=ROOT, capture_output=True).returncode == 0:
+            run([*guard, 'history', '--all'], env)
+        else:
+            print('New repository. Check history after the first commit.', flush=True)
+    else:
+        print('Source archive. Initialize Git to enable index and history checks.', flush=True)
+    run([python, '-m', 'pytest', '-q', 'tests'], env)
+    run([*web, 'test', '--', '--run'], env)
+    run([*web, 'run', 'build'], env)
+    run([python, '-m', 'scout.serve', '--demo', '--no-browser'], env)
+    run([*web, 'run', 'e2e'], env)
+    if local:
+        # Keep any browser failure context in a temporary directory off the source tree.
+        with TemporaryDirectory(prefix='roundnote-local-') as directory:
+            print('Running two private checks. Output withheld.', flush=True)
+            run([*web, 'test', '--', '--run', 'src/reference.test.ts'], local, private=True)
+            print('Reference aggregates passed.', flush=True)
+            run([*web, 'run', 'e2e', '--', 'local.spec.ts', '--output', directory,
+                 '--forbid-only', '--fail-on-flaky-tests'], local, private=True)
+            print('Local browser review passed.', flush=True)
+    print('All requested checks passed.')
+
+
+if __name__ == '__main__':
+    main()

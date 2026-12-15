@@ -1,0 +1,333 @@
+"""Local-only source checks, except the pre-push GitHub privacy check.
+
+Run from the repository root. Review staged names and diffs yourself too.
+Detection of pasted material is heuristic and hooks can be bypassed.
+"""
+
+import argparse
+import hashlib
+import io
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+
+HOOKS = (".githooks/pre-commit", ".githooks/pre-push")
+PINS = {
+    "web/src/demo.json": "c2804cbf43903f1a6fce25ffa19163219bc7935b84e8feab1d734642bf5d767b",
+    "web/src/cover.webp": "c6dc105d9d7ad4ec746d560a7ec97d18cb7dae8998bc9b34a5dafdea73aa5381",
+}
+# Required and optional top-level fields in the few editable JSON files.
+CONFIG = {
+    "schema/review.json": ({"type", "properties", "required"}, {"additionalProperties", "$schema", "$defs"}),
+    "web/package.json": ({"name", "private", "scripts", "dependencies"}, {"version", "type", "devDependencies"}),
+    "web/package-lock.json": ({"lockfileVersion", "packages"}, {"name", "version", "requires"}),
+    "web/tsconfig.json": ({"compilerOptions"}, {"include", "exclude", "files", "extends", "references"}),
+}
+FILES = {
+    ".gitignore", ".gitattributes", "README.md", "AGENTS.md", "AI_SHOWCASE.md",
+    "SETUP.md", "SOURCE_FILES.txt", "LICENSE", "VERIFICATION.md", "THIRD_PARTY_NOTICES.txt",
+    "requirements.txt", "requirements-dev.txt", ".github/pull_request_template.md",
+    ".github/workflows/guard.yml", "tools/roundnote.xml", "web/index.html",
+    "web/playwright.config.ts", "web/vite.config.ts", *HOOKS, *CONFIG, *PINS,
+}
+SOURCE = re.compile(
+    r"(?:scout|tests|tools)/[a-zA-Z_]\w*\.py"
+    r"|(?:docs|prompts)/[a-zA-Z0-9_][\w-]*\.md"
+    r"|\.run/[a-zA-Z0-9][\w .-]*\.run\.xml"
+    r"|web/(?:src/[\w.-]+\.(?:tsx?|css)|tests/[\w.-]+\.tsx?)", re.ASCII,
+)
+UNSAFE_NAME = re.compile(
+    r"/(?:\.|(?:AGENTS|README|LICENSE[^/]*)\.md$)|\.\."
+    r"|\.(?:csv|jsonl?|tsv|zst|parquet|sqlite\w*|log|zip|duckdb|env)\.", re.I,
+)
+# Match material embedded in otherwise approved source, even in commit messages.
+STARTER = re.compile(
+    r"\bGRID\s+Data\s+Starter\b|Instructions\s+for AI coding agents and assistants working with the"
+    r"|Data License\s*\(Proprietary\s*[-–—]\s*All Rights Reserved\)", re.I,
+)
+CREDENTIALS = re.compile(
+    r"-----BEGIN (?:\w+ )*PRIVATE KEY-----|\b(?:gh[pousr]_|github_pat_|sk-)[\w-]{16,}"
+    r"|\b(?:AKIA|ASIA)[A-Z0-9]{16}\b|https?://[^/\s@]+:[^/\s@]+@"
+    r"|\bauthorization\s*:\s*(?:bearer|basic)\s+[\w./+=-]{8,}"
+    r"""|(?:password|secret|token|api[_-]?key|access[_-]?key)\b['"]?\s*[:=]\s*['"]?[\w./+=-]{8,}""",
+    re.I,
+)
+BINARY = re.compile(
+    r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]|[a-zA-Z0-9+/=]{512,}|version https://git-lfs\.github\.com/spec/v1"
+)
+# Look for literal values rather than mere mentions of fields in import code.
+RECORD = re.compile(
+    r"""\b(?:grid_event_id|in_grid|seriesState|includesFullState|interpolated)['"]?\s*:\s*"""
+    r"""(?:['"\d]|\{(?!\s*\})|true|false|null)|"""
+    r"""['"]type['"]\s*:\s*['"](?:grid|series|game|round|player|team)-!?[\w-]+['"]|"""
+    r"""\b(?:series_?id|game_?id|player_?id|match)['"]?\s*:\s*['"]?\d{4,}|"""
+    r"""\boccurredAt['"]?\s*:\s*['"]\d{4}-|['"]source['"]\s*:\s*['"]local['"]|"""
+    r"""['"](?:team_?id|inventory)['"]\s*:\s*['"\d]|['"](?:rounds|events|entries)['"]\s*:\s*\[\s*[{\]]|"""
+    r"""['"]point['"]\s*:\s*\[\s*-?\d""",
+    re.I,
+)
+COLUMNS = set("""
+    seriesid series_id gameid game_id playerid player_id grid_event_id team1_name team2_name
+    session_valid match team game round side inventory agent ability point casts patch
+    occurredat occurred_at in_grid quality events key event stage teamid team_id date maps
+""".split())
+
+
+class Blocked(Exception):
+    """Only fixed, non-sensitive explanations belong here."""
+
+
+def git(*args, data=b""):
+    env = dict(os.environ, GIT_NO_REPLACE_OBJECTS="1", GIT_NO_LAZY_FETCH="1")
+    return subprocess.run(
+        ["git", *args], input=data, check=True, capture_output=True, env=env,
+    ).stdout
+
+
+def check_path(path):
+    if path not in FILES and (not SOURCE.fullmatch(path) or UNSAFE_NAME.search(path)):
+        raise Blocked("Path outside the source allowlist.")
+
+
+def check_text(text):
+    if BINARY.search(text):
+        raise Blocked("Binary, encoded data or LFS pointer.")
+    if STARTER.search(text):
+        raise Blocked("Possible copy of organizer material.")
+    if CREDENTIALS.search(text):
+        raise Blocked("Possible credential.")
+    if RECORD.search(text):
+        raise Blocked("Possible event, supplement, index or extracted review.")
+    for line in text.splitlines():
+        cells = re.split(r"[,;\t|]", line.strip().strip("|").lower())
+        if len(cells) >= 3 and re.fullmatch(r"\w[\w -]*", cells[0].strip(" '\"")):
+            if len(COLUMNS.intersection(c.strip(" '\"") for c in cells)) >= 3:
+                raise Blocked("Possible table of extracted data.")
+
+
+def check_file(path, data):
+    if path in PINS:
+        if hashlib.sha256(data).hexdigest() != PINS[path]:
+            raise Blocked("The fictional demo or approved image has changed.")
+        return
+    text = data.decode("utf-8-sig")
+    check_text(text)
+    if path.startswith(".run/"):
+        try:
+            root = ET.fromstring(text)
+        except ET.ParseError:
+            raise Blocked("Invalid IDE configuration.") from None
+        for element in root.iter():
+            if (element.tag not in {"component", "configuration", "module", "option", "method"}
+                    or (element.text or "").strip() or (element.tail or "").strip()
+                    or (element.tag == "option" and
+                        (set(element.attrib) != {"name", "value"} or element.get("value") not in {
+                            "", "--demo", "true", "false", "$PROJECT_DIR$", "scout.serve"}))):
+                raise Blocked("Keep IDE environment and machine-specific options private.")
+    if path in CONFIG:
+        value = json.loads(text)
+        required, optional = CONFIG[path]
+        if not isinstance(value, dict) or not required <= value.keys() <= required | optional:
+            raise Blocked("Unexpected configuration format.")
+    if path == "SOURCE_FILES.txt":
+        for name in text.splitlines():
+            check_path(name)
+
+
+def size_limit(path):
+    return 16 * 1024 * 1024 if path == "web/src/cover.webp" else 512 * 1024
+
+
+def entries(raw, *, index=False):
+    """Decode NUL-delimited ls-files --stage or ls-tree -r records."""
+    for record in raw.split(b"\0"):
+        if not record:
+            continue
+        meta, name = record.split(b"\t", 1)
+        mode, second, third = meta.split()
+        if mode not in (b"100644", b"100755") or (third != b"0" if index else second != b"blob"):
+            raise Blocked("Symlink, submodule, unresolved merge or non-file.")
+        path = name.decode("ascii")
+        check_path(path)
+        yield path, second if index else third
+
+
+def check_blobs(files):
+    # Check each distinct (path, object) pair. Read sizes before materializing
+    # content, so even a forced add of a large data file fails cheaply.
+    todo = sorted(set(files))
+    for start in range(0, len(todo), 32):
+        batch = todo[start:start + 32]
+        query = b"".join(oid + b"\n" for _, oid in batch)
+        headers = git("cat-file", "--batch-check", data=query).splitlines()
+        for (path, oid), header in zip(batch, headers, strict=True):
+            found, kind, size = header.split()
+            if found != oid or kind != b"blob" or int(size) > size_limit(path):
+                raise Blocked("Missing or oversized source blob.")
+        stream = io.BytesIO(git("cat-file", "--batch", data=query))
+        for (path, _), header in zip(batch, headers, strict=True):
+            if stream.readline() != header + b"\n":
+                raise Blocked("Cannot verify object.")
+            check_file(path, stream.read(int(header.split()[-1])))
+            if stream.read(1) != b"\n":
+                raise Blocked("Incomplete object.")
+
+
+def staged(show=True):
+    names = git("diff", "--cached", "--name-only", "-z", "--no-renames", "--no-ext-diff")
+    check_blobs(entries(git("ls-files", "--stage", "-z"), index=True))
+    if show:
+        print("Checked staged source files")
+        for name in names.split(b"\0"):
+            if name:
+                print(name.decode("ascii"))
+
+
+def read_local(path):
+    check_path(path)
+    file = Path(path)
+    if (any(p.is_symlink() or p.is_junction() for p in (file, *file.parents))
+            or not file.is_file() or file.stat().st_size > size_limit(path)):
+        raise Blocked("Expected an ordinary local source file.")
+    return file.read_bytes()
+
+
+def stage(paths, manifest, dry_run):
+    if bool(paths) == bool(manifest):
+        raise Blocked("Supply reviewed file paths or --manifest SOURCE_FILES.txt.")
+    if manifest:
+        paths = read_local(manifest).decode("utf-8-sig").splitlines()
+    if not paths or len(paths) != len(set(paths)):
+        raise Blocked("Empty or duplicate file list.")
+    staged(show=False)
+    for path in paths:
+        check_file(path, read_local(path))
+    add = ("--literal-pathspecs", "add")
+    git(*add, "--dry-run", "--", *paths)
+    if dry_run:
+        print("Reviewed paths for staging", *paths, sep="\n")
+        return
+    git(*add, "--", *paths)
+    for hook in HOOKS:
+        if hook in paths:
+            git("update-index", "--chmod=+x", "--", hook)
+    staged()
+
+
+def install():
+    for hook in HOOKS:
+        read_local(hook)
+        path = Path(hook)
+        path.chmod(path.stat().st_mode | 0o111)
+    # Git Bash can invoke this exact interpreter even when python is a Store alias.
+    git("config", "--local", "roundnote.python", Path(sys.executable).as_posix())
+    git("config", "--local", "core.hooksPath", ".githooks")
+    print("Installed local pre-commit and pre-push checks.")
+
+
+def history(tips):
+    if git("rev-parse", "--is-shallow-repository").strip() != b"false":
+        raise Blocked("Complete history is required. Use a full clone.")
+    grafts = Path(os.fsdecode(git("rev-parse", "--git-path", "info/grafts").strip()))
+    if grafts.exists():
+        raise Blocked("Cannot verify grafted history.")
+    for tip in tips:
+        # rev-list would silently skip refs pointing directly to blobs or trees.
+        git("rev-parse", "--verify", "--end-of-options", tip + "^{commit}")
+        while git("cat-file", "-t", tip).strip() == b"tag":
+            tag = git("cat-file", "tag", tip).decode()
+            check_text(tag)
+            tip = tag.split("\n", 1)[0].removeprefix("object ")
+    commits = git("rev-list", *tips, "--").decode("ascii").splitlines()
+    files = set()
+    for commit in commits:
+        check_text(git("cat-file", "commit", commit).decode().partition("\n\n")[2])
+        files.update(entries(git("ls-tree", "-r", "-z", commit)))
+    check_blobs(files)
+    print(f"Checked {len(commits)} commits including deleted files.")
+
+
+def private_github(url):
+    match = re.fullmatch(
+        r"(?:https://github\.com/|ssh://git@github\.com/|git@github\.com:)"
+        r"([A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}?)(?:\.git)?/?", url,
+    )
+    if not match or match[1].split("/")[1] in {".", ".."}:
+        raise Blocked("Only direct GitHub HTTPS or SSH destinations are allowed.")
+    repo = match[1]
+
+    def gh(*args):
+        return subprocess.run(
+            ["gh", *args, "--hostname", "github.com"], check=True,
+            capture_output=True, stdin=subprocess.DEVNULL, timeout=20,
+            env=dict(os.environ, GH_PROMPT_DISABLED="1"),
+        ).stdout
+
+    try:
+        gh("auth", "status")
+        result = json.loads(gh("api", "repos/" + repo))
+    except (OSError, subprocess.SubprocessError, ValueError):
+        raise Blocked("Cannot verify destination. Check gh auth status for github.com.") from None
+    if not (isinstance(result, dict) and result.get("private") is True
+            and result.get("visibility") == "private"
+            and str(result.get("full_name")).lower() == repo.lower()):
+        raise Blocked("The exact GitHub repository must be PRIVATE.")
+
+
+def pre_push(url):
+    tips = set()
+    for line in sys.stdin:
+        _, oid, _, old = line.split()
+        if not all(re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", sha) for sha in (oid, old)):
+            raise Blocked("Unrecognized ref update.")
+        if oid.strip("0"):  # Deletions have no outgoing objects.
+            tips.add(oid)
+    if tips:
+        history(tips)
+    private_github(url)
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    modes = parser.add_subparsers(dest="mode", required=True)
+    modes.add_parser("install")
+    modes.add_parser("staged")
+    modes.add_parser("history").add_argument("--all", action="store_true")
+    add = modes.add_parser("stage")
+    add.add_argument("--dry-run", action="store_true")
+    add.add_argument("--manifest", choices=["SOURCE_FILES.txt"])
+    add.add_argument("paths", nargs="*")
+    push = modes.add_parser("pre-push")
+    push.add_argument("remote")
+    push.add_argument("url")
+    args = parser.parse_args(argv)
+    try:
+        if git("rev-parse", "--show-prefix").strip():
+            raise Blocked("Run from the repository root.")
+        if args.mode == "install":
+            install()
+        elif args.mode == "staged":
+            staged()
+        elif args.mode == "stage":
+            stage(args.paths, args.manifest, args.dry_run)
+        elif args.mode == "history":
+            tips = {"HEAD"}
+            if args.all:
+                tips.update(git("for-each-ref", "--format=%(objectname)").decode().splitlines())
+            history(tips)
+        else:
+            pre_push(args.url)
+        return 0
+    except Blocked as error:
+        print("Source check blocked.", error, file=sys.stderr)
+    except (OSError, subprocess.SubprocessError, ValueError, RecursionError):
+        print("Source check blocked. Git or content verification failed.", file=sys.stderr)
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
