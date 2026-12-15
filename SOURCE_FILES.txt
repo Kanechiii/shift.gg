@@ -24,11 +24,13 @@ scout/__init__.py
 scout/catalog.py
 scout/importer.py
 scout/period.py
+scout/preflight.py
 scout/serve.py
 tests/conftest.py
 tests/test_catalog.py
 tests/test_git_guard.py
 tests/test_importer.py
+tests/test_preflight.py
 tests/test_prompts.py
 tests/test_server.py
 tests/test_setup.py

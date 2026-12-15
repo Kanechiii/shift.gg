@@ -15,7 +15,7 @@ Open `web/dist/index.html` from the ZIP, or run `npm --prefix web ci` and `npm -
 
 ## Use the authorized local data
 
-Run `python -m scout.serve` from a configured environment. The picker reads the series and game indexes before opening any compressed match files. Choose one event, team and patch, then one to eight completed matches. The limit keeps the local workload small. Canceling a selection preserves the current review. A failed import never substitutes the fictional example.
+From a configured environment, check the four-match reference with `python -m scout.preflight`. Run `python -m scout.serve` to launch the picker. The picker reads the series and game indexes before opening any compressed match files. Choose one event, team and patch, then one to eight completed matches. The limit keeps the local workload small. Canceling a selection preserves the current review. A failed import never substitutes the fictional example.
 
 The local service binds to `127.0.0.1`. Use a trusted computer. Other processes on that computer can access the service. Keep reports and printed copies private. Stop with Ctrl+C. See [the walkthrough](SETUP.md) for access and setup.
 

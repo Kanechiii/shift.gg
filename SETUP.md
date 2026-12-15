@@ -1,93 +1,76 @@
-# Roundnote · Windows setup
+# Roundnote on Windows
 
-**Start with the fictional preview.** Unzip the source package into a local folder outside OneDrive, Dropbox and existing Git repositories. Open the inner `Roundnote` folder in PyCharm. It contains `README.md`, `scout` and `web`. Keep the parent folder closed in the IDE.
+Open only the Roundnote project in PyCharm. Keep the licensed checkout beside it, outside Git for this project and outside cloud sync. Run the commands in a regular PowerShell terminal. Stop if any command fails.
 
-## 1. Run the preview in PyCharm
+## Check the project
 
-For a quick look, open `web\dist\index.html` in your browser. For development install [Python 3.12](https://www.python.org/downloads/), [Node.js 24](https://nodejs.org/), [Git](https://git-scm.com/downloads), [GitHub CLI](https://cli.github.com/) and [PyCharm](https://www.jetbrains.com/pycharm/). Use the PyCharm PowerShell terminal in the project root. Run one command at a time and stop on errors.
+Use [Python 3.12](https://www.python.org/downloads/), [Node.js 24](https://nodejs.org/), [Git](https://git-scm.com/downloads), [GitHub CLI](https://cli.github.com/) and [PyCharm](https://www.jetbrains.com/pycharm/). This guide assumes an existing clone of the private application. Adjust the first path to match your computer.
 
 ```powershell
-git init -b main
-py -3.12 -m venv .venv
-$py = ".\.venv\Scripts\python.exe"
+Set-Location 'D:\Hackathon2026\roundnote'
+$root = (Get-Location).Path
+if ((git rev-parse --show-prefix) -or $LASTEXITCODE) { throw 'Open the repository root.' }
+git status --short --branch
+gh repo view Kanechiii/roundnote --json nameWithOwner,visibility
+py -3.12 --version
+```
+
+Confirm the intended repository is private. If GitHub CLI needs authentication, use `gh auth login --hostname github.com --web` and repeat the check. If Python is missing, run `winget install --exact --id Python.Python.3.12 --scope user`, then restart PyCharm. Run the following on each new clone. Repeat the interpreter and hook setup after replacing the virtual environment.
+
+```powershell
+if (!(Test-Path '.\.venv\Scripts\python.exe')) { py -3.12 -m venv .venv }
+$py = '.\.venv\Scripts\python.exe'
 & $py -m pip install -r requirements-dev.txt
 & $py -I tools/git_guard.py install
+& $py -I tools/git_guard.py hooks
 npm.cmd --prefix web ci
-npm.cmd --prefix web run build
-& $py -m scout.serve --demo
-```
-
-In **Settings → Python Interpreter**, choose the existing interpreter `.venv\Scripts\python.exe`. Select **Roundnote Demo** and click **Run**. Expect **Fictional data**, Meridian defense and **Pair examples**. Rebuild after editing the web source. Set `$py` again in each fresh terminal.
-
-If the preset is missing, add a [Python run configuration](https://www.jetbrains.com/help/pycharm/run-debug-configuration-python.html) in **Run → Edit Configurations**. Choose **Module name**, enter `scout.serve`, use the project root as working directory and enter `--demo` as the parameter. Leave parameters empty for **Roundnote Local**. Keep paths and secrets out of shared presets.
-
-## 2. Check the project and make the first local commit
-
-Run these checks using fictional inputs. No GRID access is needed. Install Chromium once. The checks use port 4261. On Windows, five symlink tests may skip if the account lacks permission to create links. This leaves those checks unverified on that machine.
-
-```powershell
 npm.cmd --prefix web exec -- playwright install chromium
 & $py tools/verify.py
-Get-Content SOURCE_FILES.txt
-& $py -I tools/git_guard.py stage --dry-run --manifest SOURCE_FILES.txt
 ```
 
-Read every proposed path. Only for the unchanged, reviewed source package, stage the manifest. Inspect the actual list and diff before committing. Press **Q** to close the Git pager.
+The verifier builds the app and runs fictional tests on port 4261. It checks the index, full Git history and active hooks. Five symlink tests can skip on Windows accounts lacking that permission. Set `$root` and `$py` again in each new terminal.
+
+Select the [existing interpreter](https://www.jetbrains.com/help/pycharm/configuring-python-interpreter.html) at `.venv\Scripts\python.exe`. Run **Roundnote Demo**. Confirm **Fictional data** and try **Pair examples**. After editing the frontend, run `npm.cmd --prefix web run build`.
+
+## Get the authorized inputs
+
+Only eligible registered team members with current access should continue. Read the [organizer instructions](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/AGENTS.md) and [license](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md). Each member obtains their own checkout. Keep it out of OneDrive and agent context.
 
 ```powershell
-& $py -I tools/git_guard.py stage --manifest SOURCE_FILES.txt
-git diff --cached --name-only
-git diff --cached --check
-git diff --cached
-& $py -I tools/git_guard.py staged
+$starter = Join-Path (Split-Path -Parent $root) 'stl-hackathon-2026-grid-starter'
 ```
 
-Stop if you see data, credentials, personal settings, unknown media or unexpected changes. Set your Git name and verified email locally if Git has no identity configured. When the review is clean, run the following.
+For the example path, this resolves to `D:\Hackathon2026\stl-hackathon-2026-grid-starter`. If you already have the official checkout, set `$starter` to its absolute path and skip the next block. Never replace an existing folder.
 
 ```powershell
-git commit -m "Initialize Roundnote historical review"
-& $py -I tools/git_guard.py history --all
-```
-
-## 3. Create a private GitHub repository
-
-Use your own signed-in account. Confirm that `Kanechiii` is the intended owner. These commands create an empty **private** repository and set the remote. Skip creation if the repository already exists. For an existing remote, verify the owner, contents and visibility before proceeding.
-
-```powershell
-gh auth login --hostname github.com --git-protocol https --web
-gh auth setup-git --hostname github.com
-gh auth status --hostname github.com
-gh repo create Kanechiii/roundnote --private --source=. --remote=origin
-gh repo view Kanechiii/roundnote --json nameWithOwner,visibility
-git remote get-url --push origin
-```
-
-Only proceed if the owner and remote match, GitHub returns **PRIVATE** and the history check passed. The first push is a separate decision. Run `git push -u origin main` when ready. Leave the repository private during development. The [submission rules](https://cloud9.devpost.com/rules) require public open-source access at submission. Schedule a separate release review before any visibility change.
-
-## 4. Open the permitted local sample
-
-Only eligible registered participants with current access may use the [starter](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter). Read its [instructions](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/AGENTS.md) and [license](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md) first. Each authorized teammate obtains their own copy. Keep it beside the project. Skip cloning if you already have it. These commands download compressed VALORANT inputs and metadata, which can take significant disk space.
-
-```powershell
-$starter = "..\stl-hackathon-2026-grid-starter"
-git clone --filter=blob:none --sparse https://github.com/cloud9esports/stl-hackathon-2026-grid-starter.git $starter
+if (Test-Path -LiteralPath $starter) { throw 'Destination exists. Check the existing checkout.' }
+git clone --depth 1 --filter=blob:none --sparse https://github.com/cloud9esports/stl-hackathon-2026-grid-starter.git $starter
+if ($LASTEXITCODE) { throw 'Starter clone failed.' }
 git -C $starter sparse-checkout set meta val val-ability-supplements
 ```
 
-Run **Roundnote Local** in PyCharm. For a different disk location, set `STL_DATA_DIR` to the absolute checkout path in a local terminal only. The default assumes the sibling folder above.
+This downloads metadata and compressed VALORANT files. Leave them compressed. Roundnote reads the two indexes first and streams selected matches in memory.
+
+## Verify and open the local review
 
 ```powershell
-$env:STL_DATA_DIR = (Resolve-Path $starter).Path
+$env:STL_DATA_DIR = (Resolve-Path -LiteralPath $starter).Path
+& $py -m scout.preflight
+if ($LASTEXITCODE) { throw 'Resolve the local input warning before continuing.' }
 & $py -m scout.serve
 ```
 
-Choose the event, team, patch and matches. Review at `http://127.0.0.1:8765/`. Keep the service on this computer. Stop with **Ctrl+C** and close the tab. To verify the four-series reference, use `& $py tools/verify.py --reference` with the same variable set. Then use `Remove-Item Env:STL_DATA_DIR` to clear the terminal variable. If the indexes are missing or access has ended, use **Demo**. Stop licensed use at the end of judging or earlier if your permission ends.
+The preflight checks both indexes and the compressed headers for four reference pairs. It cannot verify account eligibility or every record. The launcher opens [the local picker](http://127.0.0.1:8765/). Confirm **Local data**, choose **Reference sample**, then **Load 4 matches**. Inspect **Utility**, **Operator**, **Compare** and **Review brief**. Close the tab and stop the server with **Ctrl+C**.
 
-## 5. Protect each change
+**Roundnote Local** in PyCharm finds the default sibling automatically. Terminal environment variables apply only to that terminal and its child processes. For another path, use the terminal launcher above. If the presets are missing, create a [Python run configuration](https://www.jetbrains.com/help/pycharm/run-debug-configuration-python.html) targeting module `scout.serve`, working directory `$PROJECT_DIR$`, with `--demo` for the demo or no arguments for the local picker.
 
-- Describe the task briefly to `& $py tools/prompt_check.py`. Never enter records or tokens. A warning needs review. The checker cannot monitor other chats.
-- Stage individual reviewed paths with `& $py -I tools/git_guard.py stage README.md`, replacing the example path as needed. Repeat the staged list, diff and checks in step 2 before **every** commit. Reinstall hooks on each new clone or after recreating the environment.
-- Before pushing or opening a PR, check the destination and run `& $py -I tools/git_guard.py history --all`. Read outgoing changes, commit messages, the PR body and attachments. Use only fictional evidence. The hook blocks pushes when private visibility cannot be confirmed. Git clients and web edits can bypass local hooks.
-- Keep all organizer files, indexes, extracts, caches, logs, reports and screenshots of real data out of Git, chat, CI and PRs. If data appears in history, **stop and alert the team before pushing**. Removing it in a later commit leaves earlier copies.
+For the complete private reference check, run `& $py tools/verify.py --reference` in the same terminal. Clear the variable afterward with `Remove-Item Env:STL_DATA_DIR`. Do not send logs, screenshots or printed reports from local matches to GitHub, chat or CI. Stop licensed use when permission ends, including any earlier revocation.
 
-[GitHub CLI repository creation](https://cli.github.com/manual/gh_repo_create) · [Git hooks](https://git-scm.com/docs/githooks) · [PyCharm interpreters](https://www.jetbrains.com/help/pycharm/configuring-python-interpreter.html)
+## Before each commit or PR
+
+1. Run `& $py tools/prompt_check.py` with a short task description. Keep records and secrets out of prompts. Check intent manually.
+2. Stage individual reviewed paths with `& $py -I tools/git_guard.py stage README.md`, replacing the example path. Review `git diff --cached --name-only`, `git diff --cached --check` and `git diff --cached`. Run `& $py -I tools/git_guard.py staged`.
+3. Before pushing or opening a PR, run `& $py -I tools/git_guard.py hooks` and `& $py -I tools/git_guard.py history --all`. Check the destination, outgoing changes, messages and PR attachments. Use fictional evidence only.
+4. If organizer files, records, extracts or caches appear in history, **stop and alert the team before pushing**. A deletion commit leaves historical copies. Do not bypass a failed check.
+
+The [submission rules](https://cloud9.devpost.com/rules) require a public open-source repository at submission. Keep this repository private pending explicit release approval.

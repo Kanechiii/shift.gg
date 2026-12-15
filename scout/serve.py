@@ -170,6 +170,8 @@ def main():
         else:
             webbrowser.open(PAGE.as_uri())
         return
+    if os.environ.get('CI') or os.environ.get('GITHUB_ACTIONS'):
+        parser.error('Local inputs are disabled in CI. Use --demo.')
     if not in_period():
         parser.error('The scheduled judging period has closed. Use --demo.')
     if not (args.root / 'val' / 'series.csv').is_file() or not (args.root / 'meta' / 'games.csv').is_file():
