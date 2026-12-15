@@ -157,3 +157,23 @@ def test_nonfinite_catalog_rejected(tmp_path):
     with pytest.raises(ValueError):
         with make_server(None, page, 0, catalog=bad):
             pass
+
+
+@pytest.mark.parametrize('flag', ['CI', 'GITHUB_ACTIONS'])
+def test_ci_allows_offline_demo_and_rejects_local_launcher(tmp_path, monkeypatch, capsys, flag):
+    from scout import serve
+    import sys
+    page = tmp_path / 'index.html'
+    page.write_text('<head></head>', encoding='utf-8')
+    monkeypatch.setattr(serve, 'PAGE', page)
+    monkeypatch.setenv(flag, 'true')
+    monkeypatch.setenv('STL_DATA_DIR', str(tmp_path / 'private-folder'))
+    monkeypatch.setattr(sys, 'argv', ['scout.serve', '--demo', '--no-browser'])
+    serve.main()
+    assert 'Fictional preview ready' in capsys.readouterr().out
+    monkeypatch.setattr(sys, 'argv', ['scout.serve', '--no-browser'])
+    with pytest.raises(SystemExit):
+        serve.main()
+    message = capsys.readouterr().err
+    assert 'disabled in CI' in message
+    assert 'private-folder' not in message

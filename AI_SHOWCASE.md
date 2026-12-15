@@ -25,7 +25,7 @@ Open the offline example from [Setup](SETUP.md). For November 6, inspect the dat
 | Manual | 7 | Round 12 on November 6 and round 15 on November 16 |
 | Pair examples | 1 | The same two rounds in the same order |
 
-These counts measure interface actions in a scripted fictional case. Coach speed and decision quality still need a teammate walkthrough. The [browser regression](web/tests/phase2.spec.ts) compares both briefs directly.
+These counts measure interface actions in a scripted fictional case. Coach speed and decision quality still need a teammate walkthrough. The [browser regression](web/tests/historical-review.spec.ts) compares both briefs directly.
 
 ## Boundaries and evidence
 

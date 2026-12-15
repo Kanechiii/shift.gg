@@ -223,7 +223,7 @@ export function Operator({
             <Crosshair />
             Possession by map
           </h2>
-          <p>At the close of the buy phase. Select a cell to compare utility.</p>
+          <p>Inventory when buying ends. Select a cell to compare utility.</p>
         </div>
         <span>
           <strong>

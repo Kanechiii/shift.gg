@@ -53,6 +53,7 @@ def main():
         if refs.stdout.strip() or subprocess.run(['git', 'rev-parse', '--verify', 'HEAD'],
                                                  cwd=ROOT, capture_output=True).returncode == 0:
             run([*guard, 'history', '--all'], env)
+            run([*guard, 'hooks'], env)
         else:
             print('New repository. Check history after the first commit.', flush=True)
     else:
@@ -63,6 +64,8 @@ def main():
     run([python, '-m', 'scout.serve', '--demo', '--no-browser'], env)
     run([*web, 'run', 'e2e'], env)
     if local:
+        run([python, '-m', 'scout.preflight'], local, private=True)
+        print('Local input headers passed.', flush=True)
         # Keep any browser failure context in a temporary directory off the source tree.
         with TemporaryDirectory(prefix='roundnote-local-') as directory:
             print('Running two private checks. Output withheld.', flush=True)

@@ -322,3 +322,51 @@ def test_ide_settings_must_stay_local(setting):
     write(path, '<component>' + setting + '</component>')
     git('add', '--', path)
     run_guard('staged', ok=False)
+
+
+def setup_hooks():
+    for name in ('pre-commit', 'pre-push'):
+        path = '.githooks/' + name
+        write(path, (ROOT / path).read_bytes())
+    run_guard('install')
+    run_guard('stage', '.githooks/pre-commit', '.githooks/pre-push')
+
+
+def test_hooks_check_catches_inactive_or_changed_hooks():
+    setup_hooks()
+    run_guard('hooks')
+    git('config', '--local', 'core.hooksPath', 'other')
+    run_guard('hooks', ok=False)
+    run_guard('install')
+    git('config', '--local', 'roundnote.python', 'missing-python')
+    run_guard('hooks', ok=False)
+    run_guard('install')
+    write('.githooks/pre-push', '#!/bin/sh\nexit 0\n')
+    run_guard('hooks', ok=False)
+
+
+@pytest.mark.parametrize('action', ['remove', 'demote'])
+def test_tracked_hooks_must_remain_executable_in_git(action):
+    git('config', 'core.filemode', 'false')
+    setup_hooks()
+    write('tools/git_guard.py', GUARD.read_bytes())
+    git('diff', '--cached', '--name-only')
+    git('commit', '-qm', 'Install test hooks')
+    hook = '.githooks/pre-push'
+    if action == 'remove':
+        git('rm', '--cached', hook)
+    else:
+        git('update-index', '--chmod=-x', '--', hook)
+    run_guard('staged', ok=False)
+    run_guard('hooks', ok=False)
+    run_guard('stage', hook)
+    run_guard('hooks')
+
+
+def test_project_tracks_executable_hooks():
+    if not (ROOT / '.git').exists():
+        pytest.skip('Archive has no Git file modes')
+    for name in ('pre-commit', 'pre-push'):
+        entry = git('-C', str(ROOT), 'ls-files', '--stage', '--', '.githooks/' + name)
+        if entry:
+            assert entry.startswith('100755 ')
