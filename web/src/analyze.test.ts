@@ -133,3 +133,40 @@ test('a deselected game no longer contributes a same-day suffix', () => {
   expect(s.center).toBeNull()
   expect(s.rows[0].suffix).toBe('')
 })
+
+test.each([
+  { starts: [100, 200, 300], labels: [' · G1', ' · G3'], ordered: true },
+  { starts: [null, null, null], labels: [' · Game A', ' · Game C'], ordered: false },
+  { starts: [100, null, 300], labels: [' · Game A', ' · Game C'], ordered: true },
+])(
+  'same-day labels survive filtering, with analysis scoped to the selected starts $starts',
+  ({ starts, labels, ordered }) => {
+    const rounds = starts.map((startedAt, i) =>
+      row(i + 1, [i, 0], 'without', {
+        date: '2026-11-06',
+        match: 'm' + (i + 1),
+        game: 'g' + (i + 1),
+        startedAt,
+      }),
+    )
+    const review = { ...demo, rounds }
+    const s = analyze(review, { ...defaults(review), matches: ['m1', 'm3'] })
+    expect(s.matches.map((m) => m.suffix)).toEqual(labels)
+    expect(s.rows.map((r) => r.suffix)).toEqual(labels)
+    expect(!!s.center).toBe(ordered)
+    expect(s.points).toHaveLength(2)
+  },
+)
+
+test('daily numbering spans the team’s other maps but excludes other teams', () => {
+  const game = (i: number, extra: Partial<Round> = {}) =>
+    row(i, [i, 0], 'without', {
+      match: 'm' + i,
+      game: 'g' + i,
+      date: '2026-11-06',
+      startedAt: i * 100,
+      ...extra,
+    })
+  const s = run([game(1), game(2, { teamId: 'unrelated' }), game(3, { map: 'Other map' }), game(4)])
+  expect(s.matches.map((m) => m.suffix)).toEqual([' · G1', ' · G3'])
+})

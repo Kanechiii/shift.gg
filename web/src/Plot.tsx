@@ -198,14 +198,14 @@ export function Plot({ points, center, all, local, map, manual, choose }: Props)
     return x >= vb[0] && x <= vb[0] + vb[2] && y >= vb[1] && y <= vb[1] + vb[3]
   })
   const entry = visible.find((p) => p.round.key === focusedKey) ?? visible[0]
-  return (
+  const plot = (
     <div className={local ? 'plot metricGrid' : 'plot'} data-plot="">
       <svg
         className="arena"
         viewBox={vb.join(' ')}
         aria-label={map + ' estimated cast origins'}
         role="group"
-        aria-description="Use the arrow keys to browse visible casts. Home and End jump to the first and last."
+        aria-describedby={id + 'hint'}
       >
         <defs>
           {['#ff6847', '#46c9ff'].map((color, i) => (
@@ -335,10 +335,25 @@ export function Plot({ points, center, all, local, map, manual, choose }: Props)
       )}
       {hover && visible.includes(hover) && <div className="tooltip">{pointLabel(hover, !!center)}</div>}
       {!visible.length && (
-        <span className="emptyMap">
+        <span className="emptyMap" id={id + 'hint'}>
           {points.length ? 'No casts in view. Fit map to see all.' : 'No qualifying casts'}
         </span>
       )}
     </div>
+  )
+  return (
+    <>
+      {plot}
+      {points.length > 0 && (
+        <div className="mapGuide">
+          {visible.length > 0 && <span id={id + 'hint'}>Use arrow keys to browse casts.</span>}
+          {choose && (
+            <span role="status" aria-label="Map visibility" aria-live="polite" aria-atomic="true">
+              {visible.length} of {points.length} {points.length === 1 ? 'cast' : 'casts'} in view
+            </span>
+          )}
+        </div>
+      )}
+    </>
   )
 }

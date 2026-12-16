@@ -688,15 +688,15 @@ export function ReviewPage({
               <h3>Start with a location</h3>
               <p>
                 Each dot is the estimated origin of the first reliable pre-round cast. It does not show where
-                an ability landed. Tab to the map and use arrow keys to browse visible dots. Select a dot with
-                Enter, Space or a click to move the five-metre area.
+                an ability landed. Tab to the map and use arrow keys to browse visible dots. Home and End jump
+                to the first and last. Select a dot with Enter, Space or a click to move the five-metre area.
               </p>
               <h3>Check what repeats</h3>
               <p>
                 Roundnote selects the densest area from earlier games and checks it against the latest one.
                 Switch between earlier and latest to filter the map and evidence. The bars, timing groups,
-                questions and brief always cover all selected games. Letters distinguish games when their
-                order is unknown.
+                questions and brief always cover all selected games. Same-day labels stay fixed across filters
+                within the loaded team review. Letters distinguish games when the order is unknown.
               </p>
               <p>
                 Cast coverage counts reliable positions among eligible rounds. The earlier range uses each

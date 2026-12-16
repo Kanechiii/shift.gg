@@ -121,29 +121,45 @@ function alias(index: number): string {
   return prefix + String.fromCharCode(65 + (index % 26))
 }
 
-// The display sort breaks ties by ID. Only distinct starts establish same-day order.
-function gameOrder(rounds: Round[]) {
+function gamesByDay(rounds: Round[]) {
   const days = new Map<string, Map<string, Round>>()
   for (const round of rounds) {
     if (!days.has(round.date)) days.set(round.date, new Map())
     days.get(round.date)!.set(gameKey(round), round)
   }
-  const labels = new Map<string, string>()
+  return days
+}
+
+function knownOrder(date: string, games: Map<string, Round>) {
+  if (date === 'Undated') return false
+  if (games.size === 1) return true
+  const starts = [...games.values()].map((r) => r.startedAt)
+  return starts.every(Number.isFinite) && new Set(starts).size === games.size
+}
+
+function gameOrder(rounds: Round[], review: Review, team: string) {
+  const selected = gamesByDay(rounds)
   const times = new Set<number>()
   let ordered = true
-  for (const [date, games] of days) {
-    const starts = [...games.values()].map((r) => r.startedAt)
-    const known =
-      date !== 'Undated' &&
-      (games.size === 1 || (starts.every(Number.isFinite) && new Set(starts).size === games.size))
-    if (!known) ordered = false
-    let i = 0
-    for (const [key, round] of games) {
+  const sharedDates = new Set<string>()
+  for (const [date, games] of selected) {
+    if (!knownOrder(date, games)) ordered = false
+    if (games.size > 1) sharedDates.add(date)
+    for (const round of games.values()) {
       const time = start(round)
       if (!Number.isFinite(time) || times.has(time)) ordered = false
       times.add(time)
-      if (games.size > 1) labels.set(key, known ? ' · G' + (i + 1) : ' · Game ' + alias(i))
-      i++
+    }
+  }
+
+  // The loaded team day supplies stable labels only. It never changes the analysis sample.
+  const labels = new Map<string, string>()
+  if (sharedDates.size) {
+    const days = gamesByDay(review.rounds.filter((r) => r.teamId === team && sharedDates.has(r.date)))
+    for (const [date, games] of days) {
+      const known = knownOrder(date, games)
+      const keys = known ? [...games.values()].sort(compareGames).map(gameKey) : [...games.keys()].sort()
+      keys.forEach((key, i) => labels.set(key, known ? ' · G' + (i + 1) : ' · Game ' + alias(i)))
     }
   }
   return { labels, ordered }
@@ -178,7 +194,7 @@ function summarize(rows: Evidence[]): Group {
 export function analyze(review: Review, f: Filters): Summary {
   const all = pool(review, f)
   const rounds = all.filter((r) => r.map === f.map && r.side === f.side).sort(compareGames)
-  const { labels, ordered } = gameOrder(rounds)
+  const { labels, ordered } = gameOrder(rounds, review, f.team)
   const excluded: Record<string, number> = {}
   const rows: Evidence[] = rounds.map((round) => {
     const suffix = labels.get(gameKey(round)) ?? ''
