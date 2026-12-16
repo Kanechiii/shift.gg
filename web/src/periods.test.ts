@@ -1,3 +1,4 @@
+import { takeaway } from './Panels'
 import { expect, test } from 'vitest'
 import { analyze, defaults, type Summary } from './analyze'
 import { fictional } from './fictional'
@@ -157,4 +158,23 @@ test('a missing possession group suppresses the dominance flag', () => {
   )
   expect(s.label).toBe('Insufficient coverage')
   expect(s.groups.with.dominant).toBeUndefined()
+})
+
+function game(session: number, hits: number, total: number) {
+  return Array.from({ length: total }, (_, i) => round(session, i + 1, 2, i < hits ? [0, 0] : [25, 0]))
+}
+
+test.each([
+  [2, 3, 19, 27],
+  [8, 10, 16, 23],
+])('range respects the printed boundary with %i/%i earlier and %i/%i latest', (hits, total, last, n) => {
+  const s = summary([...game(1, hits, total), ...game(2, 7, 10), ...game(3, last, n)])
+  const q = questions(s, false).variation
+  expect(q.answer).toContain('(70%) was within')
+  expect(q.link?.state).toBeUndefined()
+})
+
+test('the brief does not describe a change between equal displayed shares', () => {
+  const s = summary([...game(1, 7, 10), ...game(2, 19, 27)])
+  expect(takeaway(s)).not.toMatch(/rose from|fell from/)
 })

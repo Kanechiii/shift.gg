@@ -116,17 +116,53 @@ const start = (r: Round) => r.startedAt ?? Date.parse(r.date) / 1000
 export function compareGames(a: Round, b: Round) {
   return start(a) - start(b) || gameKey(a).localeCompare(gameKey(b)) || a.number - b.number
 }
-function sameDayLabels(rounds: Round[]) {
-  const days = new Map<string, Set<string>>()
+function alias(index: number): string {
+  const prefix = index < 26 ? '' : alias(Math.floor(index / 26) - 1)
+  return prefix + String.fromCharCode(65 + (index % 26))
+}
+
+function gamesByDay(rounds: Round[]) {
+  const days = new Map<string, Map<string, Round>>()
   for (const round of rounds) {
-    if (!days.has(round.date)) days.set(round.date, new Set())
-    days.get(round.date)!.add(gameKey(round))
+    if (!days.has(round.date)) days.set(round.date, new Map())
+    days.get(round.date)!.set(gameKey(round), round)
   }
+  return days
+}
+
+function knownOrder(date: string, games: Map<string, Round>) {
+  if (date === 'Undated') return false
+  if (games.size === 1) return true
+  const starts = [...games.values()].map((r) => r.startedAt)
+  return starts.every(Number.isFinite) && new Set(starts).size === games.size
+}
+
+function gameOrder(rounds: Round[], review: Review, team: string) {
+  const selected = gamesByDay(rounds)
+  const times = new Set<number>()
+  let ordered = true
+  const sharedDates = new Set<string>()
+  for (const [date, games] of selected) {
+    if (!knownOrder(date, games)) ordered = false
+    if (games.size > 1) sharedDates.add(date)
+    for (const round of games.values()) {
+      const time = start(round)
+      if (!Number.isFinite(time) || times.has(time)) ordered = false
+      times.add(time)
+    }
+  }
+
+  // The loaded team day supplies stable labels only. It never changes the analysis sample.
   const labels = new Map<string, string>()
-  for (const games of days.values()) {
-    if (games.size > 1) [...games].forEach((key, i) => labels.set(key, ' · G' + (i + 1)))
+  if (sharedDates.size) {
+    const days = gamesByDay(review.rounds.filter((r) => r.teamId === team && sharedDates.has(r.date)))
+    for (const [date, games] of days) {
+      const known = knownOrder(date, games)
+      const keys = known ? [...games.values()].sort(compareGames).map(gameKey) : [...games.keys()].sort()
+      keys.forEach((key, i) => labels.set(key, known ? ' · G' + (i + 1) : ' · Game ' + alias(i)))
+    }
   }
-  return labels
+  return { labels, ordered }
 }
 function summarize(rows: Evidence[]): Group {
   const games = new Map<string, Match>()
@@ -158,11 +194,7 @@ function summarize(rows: Evidence[]): Group {
 export function analyze(review: Review, f: Filters): Summary {
   const all = pool(review, f)
   const rounds = all.filter((r) => r.map === f.map && r.side === f.side).sort(compareGames)
-  const labels = sameDayLabels(
-    review.rounds
-      .filter((r) => r.teamId === f.team && r.patch === f.patch && r.map === f.map)
-      .sort(compareGames),
-  )
+  const { labels, ordered } = gameOrder(rounds, review, f.team)
   const excluded: Record<string, number> = {}
   const rows: Evidence[] = rounds.map((round) => {
     const suffix = labels.get(gameKey(round)) ?? ''
@@ -181,18 +213,6 @@ export function analyze(review: Review, f: Filters): Summary {
   })
   const last = rounds.length ? gameKey(rounds[rounds.length - 1]) : null
   const earlier = rows.flatMap((r) => (r.cast?.point && gameKey(r.round) !== last ? [r.cast.point] : []))
-  // A stable display order alone does not identify which game happened last.
-  const times = new Map(rounds.map((r) => [gameKey(r), start(r)]))
-  const incompleteDay = rounds.some(
-    (r) =>
-      r.startedAt == null &&
-      labels.has(gameKey(r)) &&
-      rounds.some((other) => other.date === r.date && gameKey(other) !== gameKey(r)),
-  )
-  const ordered =
-    !incompleteDay &&
-    [...times.values()].every(Number.isFinite) &&
-    new Set(times.values()).size === times.size
   const center = earlier.length && ordered ? (f.manual ?? densest(earlier)) : null
   const points: Point[] = []
   for (const e of rows) {

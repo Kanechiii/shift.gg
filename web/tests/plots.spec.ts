@@ -109,16 +109,25 @@ test('no reliable cast, result or inventory never appears as zero percent or a g
   await expect(brief).not.toContainText('0%')
 })
 
-async function sameDay(page: import('@playwright/test').Page, missing = false) {
+async function sameDay(
+  page: import('@playwright/test').Page,
+  { missing = false, unknownOrder = false, separateMatches = false, latestOffset = 0 } = {},
+) {
   const base = demo.rounds[0]
   const rounds = [1, 1, 2, 3, 3].map((session, i) => ({
     ...base,
     session,
-    startedAt: 100 * session,
+    match: separateMatches ? 'm' + session : base.match,
+    startedAt: unknownOrder ? null : 100 * session,
     number: [1, 2, 1, 1, 2][i],
     key: 'ex-' + i,
     inventory: 'with',
-    casts: [{ ...base.casts[0], point: missing && session === 3 ? null : [i, 0] }],
+    casts: [
+      {
+        ...base.casts[0],
+        point: missing && session === 3 ? null : [session === 3 ? i + latestOffset : i, 0],
+      },
+    ],
   }))
   await page.route('**/review.json', (r) => r.fulfill({ json: { ...demo, source: 'local', rounds } }))
   await page.route('**/', async (r) => {
@@ -133,7 +142,7 @@ async function sameDay(page: import('@playwright/test').Page, missing = false) {
 test('missing latest positions show unavailable and label earlier baseline in the brief', async ({
   page,
 }) => {
-  await sameDay(page, true)
+  await sameDay(page, { missing: true })
   await expect(page.locator('.metric strong')).toHaveText('—')
   const paper = page.getByTestId('print')
   await expect(paper).not.toContainText('3/3 qualifying rounds inside')
@@ -167,4 +176,168 @@ test('thin possession cells flag small counts and the brief scopes its warning t
   await expect(paper).not.toContainText('supplied')
   await page.getByRole('button', { name: 'Operator', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Meridian defense' })).toContainText('Small sample')
+})
+
+test('narrow map takes two Tabs from the last period control to Zoom in', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  const zoom = page.getByRole('button', { name: 'Zoom in' })
+  await page.getByRole('group', { name: 'Game period' }).getByRole('button').last().focus()
+  await page.keyboard.press('Tab')
+  await expect(page.locator('svg.arena g:focus')).toHaveCount(1)
+  await page.keyboard.press('Tab')
+  await expect(zoom).toBeFocused()
+})
+
+test('zoomed map arrows visit only visible casts and wrap in both directions', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  const plot = page.locator('svg.arena')
+  const pins = plot.locator('g[aria-label]')
+  const casts = await pins.evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const { e: x, f: y } = (node as SVGGElement).transform.baseVal.getItem(0).matrix
+      return { x, y, name: node.getAttribute('aria-label')! }
+    }),
+  )
+  expect(casts).toHaveLength(40)
+  const zoom = page.getByRole('button', { name: 'Zoom in' })
+  for (let i = 0; i < 3; i++) await zoom.click()
+  const [left, top, width, height] = (await plot.getAttribute('viewBox'))!.split(' ').map(Number)
+  const visible = casts
+    .filter(({ x, y }) => x >= left && y >= top && x <= left + width && y <= top + height)
+    .map((cast) => cast.name)
+  expect(visible.length).toBeGreaterThan(1)
+  expect(visible.length).toBeLessThan(casts.length)
+  await expect(pins).toHaveCount(visible.length)
+  const stops = plot.locator('g[tabindex="0"]')
+  expect(await stops.count()).toBe(1)
+  await stops.focus()
+  for (const name of visible) {
+    await expect(plot.locator('g:focus')).toHaveAttribute('aria-label', name)
+    await expect(plot.locator('g:focus')).toBeInViewport()
+    await page.keyboard.press('ArrowRight')
+  }
+  const current = plot.locator('g:focus')
+  await expect(current).toHaveAttribute('aria-label', visible[0])
+  await page.keyboard.press('End')
+  await expect(current).toHaveAttribute('aria-label', visible.at(-1)!)
+  await page.keyboard.press('Home')
+  await expect(current).toHaveAttribute('aria-label', visible[0])
+  await page.keyboard.press('ArrowLeft')
+  await expect(current).toHaveAttribute('aria-label', visible.at(-1)!)
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: 'Zoom out' })).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(current).toHaveAttribute('aria-label', visible.at(-1)!)
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Manual area', { exact: true })).toBeVisible()
+})
+
+test('Tab skips clipped points at maximum zoom on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  const zoom = page.getByRole('button', { name: 'Zoom in' })
+  for (let i = 0; i < 3; i++) await zoom.click()
+  await page.getByRole('group', { name: 'Game period' }).getByRole('button').last().focus()
+  await page.keyboard.press('Tab')
+  const focused = page.locator('svg.arena g:focus')
+  await expect(focused).toHaveCount(1)
+  expect(
+    await focused.evaluate((el) => {
+      const box = (el as SVGGElement).ownerSVGElement!.getBoundingClientRect()
+      const p = el.getBoundingClientRect()
+      const x = p.x + p.width / 2,
+        y = p.y + p.height / 2
+      return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom
+    }),
+  ).toBe(true)
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: 'Zoom out' })).toBeFocused()
+})
+
+test('unknown order uses aliases in the map and brief only while needed', async ({ page }) => {
+  await sameDay(page, { unknownOrder: true, separateMatches: true })
+  const paper = page.getByTestId('print').locator('.briefRows b')
+  const pins = page.locator('svg.arena g[aria-label]')
+  await expect(paper).toHaveText([/Game A/, /Game B/, /Game C/])
+  await expect(pins.first()).toHaveAccessibleName(/Game A/)
+  await page.getByRole('button', { name: '3 matches' }).click()
+  const boxes = page.locator('.matchChoice input')
+  await boxes.nth(2).uncheck()
+  await boxes.nth(1).uncheck()
+  await page.getByRole('button', { name: 'Done' }).click()
+  await expect(paper).toHaveCount(1)
+  await expect(paper).not.toContainText(/Game [A-Z]|G\d/)
+  await expect(pins.first()).not.toHaveAccessibleName(/Game [A-Z]|G\d/)
+})
+
+for (const unknown of [false, true]) {
+  test(
+    'stable same-day labels in evidence and print with ' + (unknown ? 'unknown' : 'known') + ' starts',
+    async ({ page }) => {
+      await sameDay(page, { unknownOrder: unknown, separateMatches: true })
+      await page.getByRole('button', { name: '3 matches' }).click()
+      await page.locator('.matchChoice input').nth(1).uncheck()
+      await page.getByRole('button', { name: 'Done' }).click()
+      const third = unknown ? /Game C/ : /G3/
+      await expect(page.locator('svg.arena g[aria-label]').last()).toHaveAccessibleName(third)
+      const mark = page.getByLabel('Mark round').last()
+      await expect(mark).toHaveAccessibleName(third)
+      await mark.check()
+      await page.emulateMedia({ media: 'print' })
+      const brief = page.getByTestId('print')
+      await expect(brief.locator('.briefRows b')).toHaveText([unknown ? /Game A/ : /G1/, third])
+      await expect(brief.getByTestId('marked-round')).toContainText(third)
+      const pdf = await page.pdf({ format: 'A4' })
+      expect(pdf.length).toBeGreaterThan(5000)
+    },
+  )
+}
+
+test('map visibility announces zoom, period changes and Fit map at 390 px', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  const pins = page.locator('svg.arena g[aria-label]')
+  const status = page.getByRole('status', { name: 'Map visibility' })
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Zoom in' }).click()
+  const n = await pins.count()
+  expect(n).toBeGreaterThan(0)
+  expect(n).toBeLessThan(40)
+  await expect(status).toHaveText(n + ' of 40 casts in view')
+  await expect(status).toBeVisible()
+  await expect(status).toHaveAttribute('aria-live', 'polite')
+  await page.getByRole('button', { name: 'Latest game, 10 casts' }).click()
+  await expect(status).toHaveText((await pins.count()) + ' of 10 casts in view')
+  await page.getByRole('button', { name: 'Fit map' }).click()
+  await expect(status).toHaveText('10 of 10 casts in view')
+})
+
+test('visible keyboard instructions describe each map', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  for (const view of ['Utility', 'Compare']) {
+    await page.getByRole('button', { name: view, exact: true }).click()
+    const plots = page.locator('svg.arena')
+    await expect(plots).toHaveCount(view === 'Utility' ? 1 : 2)
+    for (const plot of await plots.all()) {
+      const id = await plot.getAttribute('aria-describedby')
+      expect(id).toBeTruthy()
+      await expect(page.locator('[id="' + id + '"]')).toBeVisible()
+      await expect(plot).toHaveAccessibleDescription(/arrow keys/i)
+    }
+  }
+})
+
+test('an empty zoom window announces the selected total and how to recover', async ({ page }) => {
+  await sameDay(page, { latestOffset: 30 })
+  await page.getByRole('button', { name: 'Latest game, 2 casts' }).click()
+  for (let i = 0; i < 3; i++) await page.getByRole('button', { name: 'Zoom in' }).click()
+  const plot = page.locator('svg.arena')
+  await expect(plot.locator('g[tabindex]')).toHaveCount(0)
+  await expect(page.getByRole('status', { name: 'Map visibility' })).toHaveText('0 of 2 casts in view')
+  await expect(plot).toHaveAccessibleDescription(/fit map/i)
+  await page.getByRole('button', { name: 'Fit map' }).click()
+  await expect(plot).toHaveAccessibleDescription(/arrow keys/i)
+  await expect(plot.locator('g[tabindex="0"]')).toHaveCount(1)
 })

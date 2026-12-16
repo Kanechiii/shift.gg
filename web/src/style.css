@@ -484,6 +484,22 @@ select option {
   background: #10151de8;
   border-radius: 6px;
 }
+.mapGuide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px 12px;
+  border-top: 1px solid var(--edge);
+  padding: 9px clamp(12px, 2vw, 21px);
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+.mapGuide [role='status'] {
+  color: var(--aqua);
+  font-variant-numeric: tabular-nums;
+}
 .legend {
   gap: 20px;
   padding: 15px 21px;

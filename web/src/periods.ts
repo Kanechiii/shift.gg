@@ -31,7 +31,9 @@ export function splitGames(s: Summary) {
   const rates = earlier.matches.flatMap((m) => (m.qualified ? [(100 * m.hits) / m.qualified] : []))
   const low = Math.min(...rates)
   const high = Math.max(...rates)
-  const position = latest.rate < low ? 'below' : latest.rate > high ? 'above' : 'within'
+  // Classify the same whole percentages that the question displays.
+  const share = Math.round(latest.rate)
+  const position = share < Math.round(low) ? 'below' : share > Math.round(high) ? 'above' : 'within'
   return {
     earlier,
     latest,

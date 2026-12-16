@@ -86,14 +86,16 @@ export function takeaway(s: Summary) {
   if (!last.qualified)
     return `Latest share unavailable. ${before}/${prior} earlier casts were inside the region used to place the area.`
   if (!prior) return 'No earlier location is available.'
-  const change = last.hits / last.qualified - before / prior
+  const earlier = pct(before, prior)
+  const latest = pct(last.hits, last.qualified)
+  const direction = last.hits / last.qualified > before / prior ? 'rose' : 'fell'
+  const trend =
+    earlier === latest ? `rounded to ${latest} in both periods` : `${direction} from ${earlier} to ${latest}`
   return (
     (Math.min(prior, last.qualified) < 10 ? 'Small sample. ' : '') +
     'Area use ' +
-    (change < 0 ? 'fell from ' : change > 0 ? 'rose from ' : 'held at ') +
-    pct(before, prior) +
-    (change ? ' to ' + pct(last.hits, last.qualified) : '') +
-    ' in the latest game (' +
+    trend +
+    ' (latest game ' +
     last.hits +
     '/' +
     last.qualified +
