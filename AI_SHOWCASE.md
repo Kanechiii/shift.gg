@@ -16,7 +16,13 @@ Codex added a fictional test in which a cast is reversed. The importer removed t
 
 In **Review questions**, choose **What changed?** and **Review exceptions**. The seven fictional exceptions open directly. The [browser test](web/tests/scouting.spec.ts) repeats this across four questions and checks that the page makes no requests.
 
-A pooled average can hide variation. We added a fifth question, **Outside the earlier range?** The latest fictional share of 30% falls below all three earlier games (60–80%). Choose **Inspect 7 exceptions** to check the evidence. [Tests](web/tests/periods.spec.ts) keep the scale fixed and withhold the automatic recommendation after a coach moves the area.
+A pooled average can hide variation. Choose **Outside the earlier range?** The latest fictional share of 30% falls below all three earlier games (60–80%). Choose **Inspect 7 exceptions** to check the evidence. [Tests](web/tests/periods.spec.ts) keep the scale fixed and withhold the automatic recommendation after a coach moves the area.
+
+## Testing a coaching suggestion
+
+Could a single cast change the conclusion? In the fictional case, moving one latest cast across the boundary gives 20% or 40%. Both stay below 60–80%. **Open practice pair** then finds two casts at 14.6 seconds without changing the coach’s marks. [Browser tests](web/tests/coaching.spec.ts) check the supporting rounds and printed brief.
+
+A [test Codex wrote](web/src/coaching.test.ts) exposed a tie between two equal timing gaps. Decimal subtraction picked the later round. Comparing integer microseconds restored the earliest pair. The coach decides whether the difference was intentional.
 
 ## What Junie caught
 

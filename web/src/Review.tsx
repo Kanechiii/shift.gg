@@ -21,14 +21,15 @@ import {
   Swords,
   X,
 } from 'lucide-react'
-import { abilities, analyze, defaults, gameKey, pool, selected, uniq } from './analyze'
+import { distance, abilities, analyze, defaults, gameKey, pool, selected, uniq } from './analyze'
 import type { Filters, Match } from './analyze'
 import { Compare, Operator, Utility, PeriodReport, date, title, takeaway, sideNames } from './Panels'
 import { periodLabels, splitGames, type Period } from './periods'
-import { contrast } from './contrast'
+import { contrast, practice } from './contrast'
 import type { Review, Side } from './model'
-import { overview, timing, profile, facts } from './scouting'
-import { questions, topics, type Topic } from './questions'
+import { overview, timing, profile, facts, type EvidenceGroup } from './scouting'
+import { Loadouts, LoadoutBrief, PracticeTopic, PracticeBrief, ReviewFocus } from './Coaching'
+import { consistencyText, questions, reviewFocus, topics, type Topic } from './questions'
 import { CastTiming, Possession, ReviewQuestions } from './Insights'
 import { TeamOverview } from './Overview'
 const modes = ['Team', 'Utility', 'Operator', 'Compare'] as const
@@ -138,15 +139,21 @@ export function ReviewPage({
   const [topic, setTopic] = useState<Topic>('area')
   const [period, setPeriod] = useState<Period>('all')
   const [timeBand, setTimeBand] = useState<number | null>(null)
+  const [group, setGroup] = useState<EvidenceGroup | null>(null)
   const [limit, setLimit] = useState(10)
   const evidence = useRef<HTMLElement>(null)
   const s = useMemo(() => analyze(review, f), [review, f])
   const periods = useMemo(() => splitGames(s), [s])
+  const focus = useMemo(() => reviewFocus(s, periods), [s, periods])
   const scope = period !== 'all' && periods ? periods[period] : s
   const totals = useMemo(() => overview(pool(review, f)), [review, f])
   const stats = useMemo(() => profile(s), [s])
-  const findings = useMemo(() => questions(s, !!f.manual, periods), [s, f.manual, periods])
+  const findings = useMemo(
+    () => questions(s, !!f.manual, periods, stats.economy),
+    [s, f.manual, periods, stats.economy],
+  )
   const bands = timing(s)
+  const plan = useMemo(() => practice(s, periods), [s, periods])
   const pair = s.manual ? null : contrast(s)
   const addPair = () => {
     if (!pair) return
@@ -162,6 +169,7 @@ export function ReviewPage({
   const inspect = (m?: Match, type = 'All', stock = 'All', scroll = true) => {
     setPeriod('all')
     setTimeBand(null)
+    setGroup(null)
     setState(type)
     setInv(stock)
     setGame(m ? gameKey(m) : '')
@@ -197,7 +205,11 @@ export function ReviewPage({
     setTopic('area')
     inspect(undefined, 'All', 'All', false)
   }
-  const visible = timeBand === null ? scope.rows : bands[timeBand].rows
+  function inspectGroup(next: EvidenceGroup) {
+    inspect()
+    setGroup(next)
+  }
+  const visible = group?.rows ?? (timeBand === null ? scope.rows : bands[timeBand].rows)
   const filtered = visible.filter(
     ({ round: r, state: what }) =>
       (!game || game === gameKey(r)) &&
@@ -228,7 +240,9 @@ export function ReviewPage({
         {f.ability ? title(f.agent) + ' ' + title(f.ability) : 'No ability selected'}
       </h3>
       <p>
-        {takeaway(s)} {findings.quality.answer}
+        <b>Review focus · {focus.headline}.</b>{' '}
+        {!s.center || (!s.manual && !s.heldOut) ? takeaway(s) : focus.reason}{' '}
+        {topic !== 'quality' && findings.quality.answer}
       </p>
       <p>
         {periods
@@ -243,6 +257,9 @@ export function ReviewPage({
           'Cast timing · ' + bands.map((b) => b.label + ' (' + b.rows.length + ')').join(' · ')}
       </p>
       {periods && <PeriodReport periods={periods} manual={s.manual} />}
+      {periods && !s.manual && topic !== 'consistency' && (
+        <p>Earlier → latest · {consistencyText(periods)}</p>
+      )}
       <div className="briefRows">
         {s.matches.map((m) => (
           <div key={gameKey(m)}>
@@ -264,6 +281,7 @@ export function ReviewPage({
       <p>
         {findings[topic].answer} {findings[topic].advice}
       </p>
+      {plan && <PracticeBrief plan={plan} />}
       <h3>Possession and utility</h3>
       <p>
         {stats.possession.known
@@ -298,6 +316,7 @@ export function ReviewPage({
           )
         )
       })}
+      <LoadoutBrief economy={stats.economy} />
       <p className="caution">
         {s.label === 'Insufficient coverage'
           ? 'Operator comparison unavailable. '
@@ -309,8 +328,8 @@ export function ReviewPage({
       <h3>Marked rounds ({marked.length})</h3>
       {pair && pair.every((e) => selectedKeys.includes(e.round.key)) && (
         <p>
-          The paired examples show the first in-area cast from the earlier game with the most hits and the
-          first outside cast from the latest game. These are selected examples.
+          The pair shows the first repeat from the earlier game with the most hits and the latest game’s first
+          exception.
         </p>
       )}
       {!marked.length && <p>Mark contrasting rounds in Round evidence to add them here.</p>}
@@ -382,6 +401,9 @@ export function ReviewPage({
           {options.length ? 'Select another ability.' : 'Choose a different map or side.'}
         </div>
       )}
+      {mode === 'Utility' && (
+        <ReviewFocus focus={focus} open={(state) => inspectPeriod('latest', state, true)} />
+      )}
       {mode === 'Utility' ? (
         <Utility
           {...props}
@@ -405,7 +427,12 @@ export function ReviewPage({
       ) : (
         <Compare {...props} />
       )}
-      {mode === 'Operator' && <Possession f={f} stats={stats} inspect={inspect} />}
+      {mode === 'Operator' && (
+        <>
+          <Possession f={f} stats={stats} inspect={inspect} />
+          <Loadouts economy={stats.economy} active={group?.label} open={inspectGroup} />
+        </>
+      )}
       {mode === 'Utility' && (
         <CastTiming
           s={s}
@@ -417,12 +444,14 @@ export function ReviewPage({
           }}
         />
       )}
+      {mode === 'Utility' && plan && <PracticeTopic plan={plan} open={inspectGroup} />}
       {(mode === 'Utility' || mode === 'Compare') && (
         <ReviewQuestions
           topic={topic}
           choose={setTopic}
           finding={findings[topic]}
-          open={({ game, state, inventory, band }) => {
+          open={({ game, state, inventory, band, group }) => {
+            if (group) return inspectGroup(group)
             if (mode === 'Utility' && topic === 'variation') return inspectPeriod('latest', state, true)
             inspect(game, state, inventory)
             if (band != null) setTimeBand(band)
@@ -443,6 +472,15 @@ export function ReviewPage({
               <button className="matches" aria-label="Clear game period" onClick={() => setPeriod('all')}>
                 {periodLabels[period]}
                 <X size={15} />
+              </button>
+            )}
+            {group && (
+              <button
+                className="matches"
+                aria-label={'Clear evidence group · ' + group.label}
+                onClick={() => setGroup(null)}
+              >
+                {group.label} <X size={15} />
               </button>
             )}
             {timeBand !== null && (
@@ -526,6 +564,9 @@ export function ReviewPage({
               <span className="roundFacts">{facts(r)}</span>
               {reason}
               {cast?.point ? ' · +' + cast.second.toFixed(1) + 's' : ''}
+              {cast?.point &&
+                s.center &&
+                ' · ' + distance(cast.point, s.center).toFixed(1) + ' m from centre'}
             </small>
           </label>
         ))}
@@ -702,13 +743,28 @@ export function ReviewPage({
                 Cast coverage counts reliable positions among eligible rounds. The earlier range uses each
                 covered game separately. The range question compares rounded percentages. The change in
                 percentage points (pp) compares the unrounded latest share with all earlier casts pooled. The
-                median measures seconds from round start.
+                median measures seconds from round start. Timing spread is the median absolute difference from
+                each period’s median cast time. It needs at least two casts. Distance measures how far origins
+                were from the same automatic centre in metres.
+              </p>
+              <h3>Check the review focus</h3>
+              <p>
+                The shortcut needs an automatic area, at least two earlier games and ten reliable casts per
+                game. It pauses for unreliable origins or if moving one latest cast across the boundary could
+                change the range comparison. This is a sensitivity check on observed casts.
+              </p>
+              <p>
+                Practice compares the closest cast times up to two seconds apart. The earliest pair breaks
+                ties. It shows two repeats within the range, or a repeat and an exception outside it. Opening
+                the pair preserves your marks.
               </p>
               <h3>Compare fairly</h3>
               <p>
                 Pair examples adds a repeat and a recent exception when both are available. The Operator table
                 counts possession when buying ends. Unknowns are separate. The snapshot can follow the cast.
-                Fewer than ten qualifying observations in either group is a small sample.
+                Fewer than ten qualifying observations in either group is a small sample. The loadout split
+                uses the median of all observed team totals on the selected map and side. Ties go in the upper
+                group. Unknown loadouts stay separate.
               </p>
               <h3>Follow the evidence</h3>
               <p>

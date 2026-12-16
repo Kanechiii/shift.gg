@@ -1,5 +1,12 @@
-import { gameKey, uniq, compareGames, type Summary } from './analyze'
+import { gameKey, uniq, compareGames, type Evidence, type Summary } from './analyze'
 import type { Round } from './model'
+
+export function median(values: number[]) {
+  if (!values.length) return null
+  const sorted = [...values].sort((a, b) => a - b)
+  const mid = Math.floor(sorted.length / 2)
+  return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2
+}
 
 export function count(rows: Round[], field: 'won' | 'planted' = 'won') {
   return {
@@ -63,12 +70,46 @@ function possession(rows: Round[]): Count {
   }
 }
 
-export function profile(s: Summary) {
-  const rounds = s.rows.map((e) => e.round)
+function results(rounds: Round[]) {
   const outcome = (key: Round['inventory']) => count(rounds.filter((r) => r.inventory === key))
   return {
     possession: possession(rounds),
     outcomes: { with: outcome('with'), without: outcome('without'), unknown: outcome('unknown') },
+  }
+}
+
+export type EvidenceGroup = { label: string; rows: Evidence[] }
+
+export function loadoutGroups(s: Summary) {
+  const values = s.rows.flatMap(({ round: r }) => (r.loadout == null ? [] : [r.loadout]))
+  const cutoff = median(values)
+  const groups: (EvidenceGroup & ReturnType<typeof results>)[] = []
+  function add(label: string, rows: Evidence[]) {
+    if (rows.length) groups.push({ label, rows, ...results(rows.map((e) => e.round)) })
+  }
+  if (cutoff != null) {
+    add(
+      'Below median',
+      s.rows.filter(({ round: r }) => r.loadout != null && r.loadout < cutoff),
+    )
+    add(
+      'At or above median',
+      s.rows.filter(({ round: r }) => r.loadout != null && r.loadout >= cutoff),
+    )
+  }
+  add(
+    'Unknown loadout',
+    s.rows.filter(({ round: r }) => r.loadout == null),
+  )
+  return { cutoff, known: values.length, groups }
+}
+export type Economy = ReturnType<typeof loadoutGroups>
+
+export function profile(s: Summary) {
+  const rounds = s.rows.map((e) => e.round)
+  return {
+    ...results(rounds),
+    economy: loadoutGroups(s),
     games: s.matches.map((game) => ({
       game,
       possession: possession(rounds.filter((r) => gameKey(r) === gameKey(game))),

@@ -10,7 +10,7 @@ import {
   Swords,
 } from 'lucide-react'
 import { gameKey } from './analyze'
-import { changeLabel, rangeLabel, periodLabels, type Period, type Periods } from './periods'
+import { spreadLabel, changeLabel, rangeLabel, periodLabels, type Period, type Periods } from './periods'
 import { Plot } from './Plot'
 import type { Summary, Filters, Match, Group } from './analyze'
 import type { Side, XY } from './model'
@@ -291,6 +291,20 @@ export function Utility({
                   {periods.earlier.median.toFixed(1)} s → {periods.latest.median.toFixed(1)} s
                 </b>
               </div>
+              <div>
+                <span>Timing spread</span>
+                <b>
+                  {spreadLabel(periods.earlier.timeSpread)} → {spreadLabel(periods.latest.timeSpread)}
+                </b>
+              </div>
+              {!s.manual && (
+                <div>
+                  <span>Median distance</span>
+                  <b>
+                    {periods.earlier.distance.toFixed(1)} m → {periods.latest.distance.toFixed(1)} m
+                  </b>
+                </div>
+              )}
               {f.manual && <small>Manual area · Exploratory comparison</small>}
               {periods.small && <small>Small sample · Fewer than ten casts in one period</small>}
             </div>

@@ -9,9 +9,10 @@
 Open `web/dist/index.html` from the ZIP, or run `npm --prefix web ci` and `npm --prefix web run build` from a source checkout. The page runs offline.
 
 1. In **Team**, review results across the selected matches. Select **Meridian defense** to open its utility.
-2. Switch between **Earlier games** and **Latest game**. The same area contains 21 of 30 earlier casts and 3 of 10 recent casts. Choose **Outside the earlier range?** and **Inspect 7 exceptions** to open those rounds.
-3. In **Operator**, inspect possession and round wins by group. Select a map and side to **Compare** both groups at the same scale.
-4. Return to **Utility** and choose **Pair examples**. Add a coach note and print **Review brief**. Each selection keeps its own note and marks in memory. Return to the same selection to restore them. Reloading the page or successfully loading a different sample clears drafts.
+2. In **Review focus**, choose **Open 7 exceptions**. The same area contains 21 of 30 earlier casts and 3 of 10 latest casts. **Could one cast change it?** checks whether the latest share could reach the earlier range.
+3. Use **Open practice pair** to compare two casts at 14.6 seconds. This leaves your marks and notes alone.
+4. In **Operator**, select **Below median** to review all 21 rounds in that loadout group. Use **Compare** to view both inventory groups at the same scale.
+5. Return to **Utility**. **Pair examples** marks a repeat and an exception. Add a note and print **Review brief**. Each selection keeps its draft in memory until you reload or load another sample.
 
 Tab enters the map once. Arrow keys cycle through visible casts. Home and End jump to the first and last. Enter or Space moves the area when selection is available. The map shows how many casts in the selected period are visible. Fit map restores all points.
 
@@ -28,14 +29,18 @@ The local service binds to `127.0.0.1`. Use a trusted computer. Other processes 
 | Team | Map counts show games played. Wins require round winners that reconcile with final scores. Attack plants require agreement with the team objective total. Site locations are unavailable. |
 | Mean loadout | Average of observed team loadout values at buy end. Missing or conflicting snapshots stay unknown. |
 | Cast timing | Seconds from round start to the first reliable pre-round cast per ability. The three groups start at 0, 10 and 20 seconds. |
+| Consistency | Timing spread is the median absolute difference from the period’s median time and requires two casts. Median distance uses the same earlier centre for both periods. |
 | Cast coverage | Eligible rounds with a reliable pre-round position divided by all eligible rounds. If the first cast is unreliable, the first later reliable cast supplies both origin and time. Missing sources, invalid boundaries and uncertain or absent agents are excluded. |
 | Origin | Estimated caster position from a joined observation of acceptable quality. The landing location is unknown. Local review uses a 10 m grid. |
 | Area recurrence | Share of qualifying observations within 5 m of the densest earlier observation. Earliest observation breaks ties. The latest game is held out when the order is known. Same-day labels stay fixed across filters within the loaded team review. Numbers indicate known order. Letters are identifiers only. A manually chosen centre is exploratory. |
 | Game periods | The map and evidence follow the selected period. The default headline shows the latest game. A dash means its share is unavailable. The brief compares both periods. The range question compares whole percentages. Change in percentage points uses unrounded rates with all earlier casts pooled. The range uses each earlier game with coverage once and requires two such games. Medians use the qualifying casts in each period. |
 | Possession | Team rounds with observed Operator inventory when buying ends divided by known rounds. Unknown inventory stays separate. The snapshot cannot verify purchases. |
+| Loadout groups | Split all rounds on the selected map and side at the observed team median. Ties go in the upper group. Missing loadout stays separate. Wins use known results. Equipped items contribute to loadout. |
 | Comparison | A group below ten qualifying rounds gets a warning. Empty groups suppress percentages. A concentration flag needs an automatic area, latest coverage, ten qualifying casts per group and at least ten inside the flagged group. Inventory can be observed after a cast, so the results cannot establish cause. |
 
-**Review questions** uses local rules to summarize changes, historical variation, timing, possession groups and missing observations. The brief includes the selected question. A coach decides what the evidence means.
+**Review focus** requires an automatic area, two or more earlier games, at least ten reliable casts per game and no recorded casts left without reliable origins. It withholds the shortcut if moving one latest cast inside or outside would change the rounded range comparison. These are review heuristics. They cannot establish a trend.
+
+**Practice topic** matches the closest times up to two seconds apart, with the earliest pair breaking ties. A share within the range gets two repeats. Outside it, the pair contrasts a repeat with an exception. The brief separates suggestions, the selected question, marked rounds and the coach’s note.
 
 ## Tools and rights
 

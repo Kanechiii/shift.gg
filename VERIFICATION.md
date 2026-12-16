@@ -1,12 +1,12 @@
 # Roundnote verification
 
-**366 fictional checks passed.** The two optional private checks were skipped for this revision.
+**388 fictional checks passed.** The two optional private checks were skipped for this revision.
 
 | Scope | Passed | What the checks cover |
 | --- | ---: | --- |
 | Python | 249 | 96 importer, catalog and server checks, 83 Git checks, 48 prompt checks, 10 input checks and 12 setup checks. |
-| TypeScript | 50 | Team totals, game identity, rounded range boundaries, pooled rates, medians, evidence links, stable game labels across filters and possession groups. |
-| Chromium | 67 | Four views at 12 widths from 320 to 1440 px. Offline art, three fictional maps, scale, keyboard navigation and live cast counts at maximum zoom, accessible period counts, five questions, draft recovery and fictional A4 briefs after match filtering. |
+| TypeScript | 64 | Team totals, stable game labels, rounded ranges, one-cast sensitivity, timing spread, distance, evidence links, practice pair ties and loadout groups. |
+| Chromium | 75 | Four views at 12 widths from 320 to 1440 px. Offline art, three fictional maps, keyboard navigation, zoom counts, period filters, evidence links, draft recovery and all eight questions on A4 with two marked rounds and a short note. |
 | Local reference | Skipped | Reconcile results, timing, possession and coverage for completed games. Check the picker, grid, both periods, review questions, marked rounds, private print view and loopback requests. |
 
 ## Repeat locally
@@ -17,7 +17,7 @@ In temporary repositories, clean commits passed and forced data additions failed
 
 ## Tool record
 
-The Linux run used Python 3.12, Node.js 24, Chromium 158 and PyCharm Community 2022.3.3. We ran PyCharm’s command-line tools on source only. Reinspection cleared the verifier control-flow warning. Remaining suggestions concern spelling, test doubles, XML aliases and regular expressions. The IDE also warned about a package catalog refresh and the optional Zstandard CFFI skeleton. Dependency installation and compressed-stream tests succeeded separately.
+The Linux run used Python 3.12, Node.js 24 and Chromium 158. Earlier source checks used PyCharm Community 2022.3.3 command-line tools. Reinspection cleared the verifier control-flow warning. Remaining suggestions concern spelling, test doubles, XML aliases and regular expressions. The IDE also warned about a package catalog refresh and the optional Zstandard CFFI skeleton. Dependency installation and compressed-stream tests succeeded separately.
 
 ```sh
 "$PYCHARM_HOME/bin/format.sh" -allowDefaults -r -m '*.py' "$PWD/scout" "$PWD/tests" "$PWD/tools"
