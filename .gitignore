@@ -14,6 +14,7 @@ meta/
 val/
 lol/
 val-ability-supplements/
+!/.aiignore
 !/.gitignore
 !/.gitattributes
 !/AGENTS.md

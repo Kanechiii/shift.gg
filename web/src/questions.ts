@@ -1,8 +1,10 @@
 import type { Match, State, Summary } from './analyze'
+import { rangeLabel, splitGames, type Periods } from './periods'
 import { timing } from './scouting'
 
 export const topics = {
   area: 'What changed?',
+  variation: 'Outside the earlier range?',
   timing: 'When were casts recorded?',
   inventory: 'How did the groups compare?',
   quality: 'What is missing?',
@@ -39,6 +41,41 @@ function area(s: Summary): Finding {
       game: latest,
       state: exceptions ? 'Elsewhere' : 'Inside area',
     },
+  }
+}
+
+function variation(periods: Periods | null, manual: boolean): Finding {
+  if (manual)
+    return {
+      answer: 'Manual area. These figures describe a location you chose after seeing the sample.',
+      advice: 'Restore the automatic area to check the latest game against an earlier selection.',
+    }
+  if (!periods?.range)
+    return {
+      answer: 'The range needs reliable origins from at least two earlier games and the latest game.',
+      advice: 'Check game order and position coverage, then widen the sample if possible.',
+    }
+  const { earlier, latest, range } = periods
+  const game = latest.matches[0]
+  const answer = `The latest share (${Math.round(latest.rate)}%) was ${range.position} the earlier range (${rangeLabel(range)} across ${range.games} games). Median time after round start was ${earlier.median.toFixed(1)} s in earlier games and ${latest.median.toFixed(1)} s in the latest.`
+  const warning = periods.small ? 'Small sample. ' : ''
+  if (range.position === 'within')
+    return {
+      answer,
+      advice:
+        warning +
+        'Compare the latest rounds at similar times before treating a difference from the average as a shift.',
+      link: { label: 'Inspect latest game', game },
+    }
+  const lower = range.position === 'below'
+  const n = lower ? game.qualified - game.hits : game.hits
+  const examples = n + ' ' + (lower ? 'exception' : 'repeat') + (n === 1 ? '' : 's')
+  return {
+    answer,
+    advice:
+      warning +
+      `Check the ${examples} against the earlier median time. Look for the same timing in another game before inferring a pattern.`,
+    link: { label: 'Inspect ' + examples, game, state: lower ? 'Elsewhere' : 'Inside area' },
   }
 }
 
@@ -99,6 +136,12 @@ function quality(s: Summary): Finding {
 }
 
 // Each answer uses the current team selection. No model call or free-text upload.
-export function questions(s: Summary): Record<Topic, Finding> {
-  return { area: area(s), timing: when(s), inventory: comparison(s), quality: quality(s) }
+export function questions(s: Summary, manual = false, periods = splitGames(s)): Record<Topic, Finding> {
+  return {
+    area: area(s),
+    variation: variation(periods, manual),
+    timing: when(s),
+    inventory: comparison(s),
+    quality: quality(s),
+  }
 }

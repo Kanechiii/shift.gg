@@ -1,3 +1,4 @@
+.aiignore
 .gitattributes
 .githooks/pre-commit
 .githooks/pre-push
@@ -6,6 +7,7 @@
 .gitignore
 .run/Roundnote Demo.run.xml
 .run/Roundnote Local.run.xml
+.run/Roundnote Verify.run.xml
 AGENTS.md
 AI_SHOWCASE.md
 LICENSE
@@ -16,6 +18,7 @@ THIRD_PARTY_NOTICES.txt
 VERIFICATION.md
 prompts/evidence-review.md
 prompts/index-review.md
+prompts/jetbrains-review.md
 prompts/release-review.md
 requirements-dev.txt
 requirements.txt
@@ -57,6 +60,9 @@ web/src/demo.json
 web/src/fictional.ts
 web/src/main.tsx
 web/src/model.ts
+web/src/periods.css
+web/src/periods.test.ts
+web/src/periods.ts
 web/src/questions.ts
 web/src/reference.test.ts
 web/src/review.css
@@ -69,6 +75,7 @@ web/tests/access.spec.ts
 web/tests/historical-review.spec.ts
 web/tests/layout.spec.ts
 web/tests/local.spec.ts
+web/tests/periods.spec.ts
 web/tests/plots.spec.ts
 web/tests/review.spec.ts
 web/tests/scouting.spec.ts

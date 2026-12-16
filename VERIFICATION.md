@@ -1,13 +1,13 @@
 # Roundnote verification
 
-**297 checks passed with fictional inputs. Two additional checks passed using a separate authorized four-series sample.** The optional tests are skipped in the default run and run separately with `--reference`.
+**326 checks passed with fictional inputs. Two additional checks passed using a separate authorized four-series sample.** The optional tests are skipped in the default run and run separately with `--reference`.
 
 | Scope | Passed | What the checks cover |
 | --- | ---: | --- |
-| Python | 230 | 93 importer, catalog and server checks, 79 Git checks, 39 prompt checks, 10 input checks and 9 setup checks. |
-| TypeScript | 24 | Team totals, game identity, timing, evidence links, uncertain chronology and possession groups. |
-| Chromium | 43 | Four views at 12 widths from 320 to 1440 px. Offline art, three fictional maps, coordinate scale, controls, question links, notes and print. |
-| Local reference | 2 | Reconcile results, timing, possession and coverage for completed games. Check the picker, grid, review questions, marked rounds, private print view and loopback requests. |
+| Python | 244 | 93 importer, catalog and server checks, 81 Git checks, 48 prompt checks, 10 input checks and 12 setup checks. |
+| TypeScript | 33 | Team totals, game identity, earlier ranges, pooled rates, medians, evidence links, uncertain chronology and possession groups. |
+| Chromium | 49 | Four views at 12 widths from 320 to 1440 px. Offline art, three fictional maps, scale, period filters, five questions, notes and a one-page fictional A4 brief. |
+| Local reference | 2 | Reconcile results, timing, possession and coverage for completed games. Check the picker, grid, both periods, review questions, marked rounds, private print view and loopback requests. |
 
 ## Repeat locally
 
@@ -17,12 +17,14 @@ In temporary repositories, clean commits passed and forced data additions failed
 
 ## Tool record
 
-The Linux run used Python 3.12, Node.js 24, Chromium 158 and PyCharm Community 2022.3.3. We ran PyCharm’s command-line tools on source only. The final inspection of the Python application reported spelling suggestions for project and protocol terms. The IDE also warned about a package catalog refresh and the optional Zstandard CFFI skeleton. Dependency installation and compressed-stream tests succeeded separately.
+The Linux run used Python 3.12, Node.js 24, Chromium 158 and PyCharm Community 2022.3.3. We ran PyCharm’s command-line tools on source only. Reinspection cleared the verifier control-flow warning. Remaining suggestions concern spelling, test doubles, XML aliases and regular expressions. The IDE also warned about a package catalog refresh and the optional Zstandard CFFI skeleton. Dependency installation and compressed-stream tests succeeded separately.
 
 ```sh
 "$PYCHARM_HOME/bin/format.sh" -allowDefaults -r -m '*.py' "$PWD/scout" "$PWD/tests" "$PWD/tools"
 "$PYCHARM_HOME/bin/inspect.sh" "$PWD" "$PWD/tools/roundnote.xml" "$PWD/../inspection-results" -d "$PWD/scout" -v2
 ```
+
+The [Junie prompt](prompts/jetbrains-review.md) passed the advisory checker. We tested the exclusion patterns with Git and the verification preset through its Python module. We did not run an authenticated Junie session, inspect a subscription or test AI plugin enforcement.
 
 ## Still open
 

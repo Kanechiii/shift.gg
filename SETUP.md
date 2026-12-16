@@ -30,7 +30,14 @@ npm.cmd --prefix web exec -- playwright install chromium
 
 The verifier builds the app and runs fictional tests on port 4261. It checks the index, full Git history and active hooks. Five symlink tests can skip on Windows accounts lacking that permission. Set `$root` and `$py` again in each new terminal.
 
-Select the [existing interpreter](https://www.jetbrains.com/help/pycharm/configuring-python-interpreter.html) at `.venv\Scripts\python.exe`. Run **Roundnote Demo**. Confirm **Fictional data** and try **Pair examples**. After editing the frontend, run `npm.cmd --prefix web run build`.
+Select the [existing interpreter](https://www.jetbrains.com/help/pycharm/configuring-python-interpreter.html) at `.venv\Scripts\python.exe`. In the run selector, **Roundnote Verify** runs the same fictional checks (module `tools.verify`, no parameters). Then run **Roundnote Demo**. Confirm **Fictional data** and try **Pair examples**. After editing the frontend, run `npm.cmd --prefix web run build`.
+
+## Use JetBrains AI on source only
+
+1. Open a clean application clone in PyCharm, with no licensed checkout, local logs or private environment variables available to the agent. Sign in with the JetBrains account that holds AI Ultimate.
+2. Under **Settings → Tools → AI Assistant → Project Settings**, select **Enable .aiignore**. Keep the supplied file. Turn off cloud code completion, next edit suggestions and third-party agents. These can ignore [file exclusions](https://www.jetbrains.com/help/ai-assistant/disable-ai-assistant.html). Keep [detailed code sharing](https://www.jetbrains.com/help/ai-assistant/how-we-handle-your-code-and-data.html) off.
+3. Use [Junie](https://junie.jetbrains.com/docs/junie-ide-plugin.html) in **Ask** mode with the [review prompt](prompts/jetbrains-review.md). Leave Brave Mode off. Decline requests for commands, network access or external files. Reproduce any finding with a fictional test. Record only work you actually ran.
+4. Before using licensed inputs, close agent sessions. From the JetBrains AI widget choose **Disable AI Assistant → Disable for This Project**. Keep other agents and AI plugins off during the private review.
 
 ## Get the authorized inputs
 

@@ -17,6 +17,7 @@ import xml.etree.ElementTree as ET
 
 HOOKS = (".githooks/pre-commit", ".githooks/pre-push")
 PINS = {
+    ".aiignore": "eea1bfe7929d36bbc418c7ad0dc98cade9ccf8997338c77e0e6fccd72fe0d257",
     "web/src/demo.json": "c2804cbf43903f1a6fce25ffa19163219bc7935b84e8feab1d734642bf5d767b",
     "web/src/cover.webp": "c6dc105d9d7ad4ec746d560a7ec97d18cb7dae8998bc9b34a5dafdea73aa5381",
 }
@@ -112,7 +113,7 @@ def check_text(text):
 def check_file(path, data):
     if path in PINS:
         if hashlib.sha256(data).hexdigest() != PINS[path]:
-            raise Blocked("The fictional demo or approved image has changed.")
+            raise Blocked("A reviewed file has changed. Check the pinned source.")
         return
     text = data.decode("utf-8-sig")
     check_text(text)
@@ -126,7 +127,7 @@ def check_file(path, data):
                     or (element.text or "").strip() or (element.tail or "").strip()
                     or (element.tag == "option" and
                         (set(element.attrib) != {"name", "value"} or element.get("value") not in {
-                            "", "--demo", "true", "false", "$PROJECT_DIR$", "scout.serve"}))):
+                            "", "--demo", "true", "false", "$PROJECT_DIR$", "scout.serve", "tools.verify"}))):
                 raise Blocked("Keep IDE environment and machine-specific options private.")
     if path in CONFIG:
         value = json.loads(text)
@@ -202,6 +203,10 @@ def hooks():
 def staged(show=True, *, preflight=False):
     names = git("diff", "--cached", "--name-only", "-z", "--no-renames", "--no-ext-diff")
     check_blobs(entries(git("ls-files", "--stage", "-z"), index=True))
+    if git("diff", "--cached", "--name-only", "--diff-filter=D", "--no-renames", "--", ".aiignore"):
+        raise Blocked("Keep the JetBrains exclusions in the project.")
+    if not preflight and git("ls-files", "--", ".aiignore"):
+        check_file(".aiignore", read_local(".aiignore"))
     if not preflight and git("diff", "--cached", "--name-only", "--diff-filter=DMRT", "--", *HOOKS):
         hook_modes()
     if show:

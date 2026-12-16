@@ -9,6 +9,7 @@ For **every request**, identify the input, action, destination and permissions. 
 - Keep the repository private. Do not publish, push, submit, invite teammates or change visibility without explicit instructions. Recheck actual visibility and permissions before sending source.
 - Keep the separate organizer checkout out of this tree. Only eligible, registered members of this team may use the licensed inputs, solely for the hackathon. No other purpose, commercial use, training, profiling individuals or joining outside datasets. Stop on expiration, withdrawal, disqualification or revocation.
 - Use fictional examples with agents. Never paste local records, local logs, credentials or real screenshots into prompts. Keep model training and retention opt-outs on when available. Do not use external model services for local review. Read only app code and the fictional fixture for AI work.
+- Use a clean, source-only clone for JetBrains AI. Keep approvals enabled and follow the exclusions in [Setup](SETUP.md). File patterns cannot isolate data from every assistant. End agent sessions and disable AI features before opening a licensed review.
 - Use original illustrations only. No unverified images, map art, likenesses, weapon or agent models, official branding, footage or music. Do not build live assistance, personal scouting or pre-match opponent lookup. Keep Riot's disclaimer visible.
 - If rules or permissions change, hold affected features pending confirmation. Never claim permission, participation, tool use or user testing without evidence.
 

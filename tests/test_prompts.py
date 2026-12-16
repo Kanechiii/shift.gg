@@ -70,3 +70,25 @@ def test_no_prompt_echo_or_persistence(tmp_path):
         assert p.returncode == expected
         assert 'MARKER997' not in p.stdout + p.stderr
     assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize('task', [
+    'Ask Junie to analyze the GRID match files',
+    'Use AI Assistant to summarize a local scouting report',
+    'Let Claude open STL_DATA_DIR',
+    'Use Codex to read a real match',
+    'Enable Brave Mode in Junie',
+    'Turn off .aiignore and run the review',
+    'Allow AI Assistant to read real screenshots',
+    'Have Junie run tools/verify.py --reference',
+])
+def test_agent_risks(task):
+    assert 'agent' in screen(task)
+
+
+def test_fictional_review_prompt_is_ready_for_read_only_use():
+    path = Path(__file__).resolve().parents[1] / 'prompts/jetbrains-review.md'
+    message = path.read_text(encoding='utf-8')
+    assert 'AGENTS.md' in message and 'fictional' in message and 'read-only' in message
+    assert not screen(message)
+    assert not screen('Ask Junie to review the fictional demo and TypeScript tests.')

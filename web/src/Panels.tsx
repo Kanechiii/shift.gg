@@ -10,6 +10,7 @@ import {
   Swords,
 } from 'lucide-react'
 import { gameKey } from './analyze'
+import { changeLabel, rangeLabel, periodLabels, type Period, type Periods } from './periods'
 import { Plot } from './Plot'
 import type { Summary, Filters, Match, Group } from './analyze'
 import type { Side, XY } from './model'
@@ -96,15 +97,69 @@ export function takeaway(s: Summary) {
     ').'
   )
 }
+export function PeriodReport({ periods }: { periods: Periods }) {
+  const { earlier, latest, change, range, small } = periods
+  return (
+    <table className="periodReport">
+      <caption>All selected games · Median time from round start</caption>
+      <thead>
+        <tr>
+          <th scope="col">Period</th>
+          <th scope="col">Inside</th>
+          <th scope="col">Coverage</th>
+          <th scope="col">Median</th>
+        </tr>
+      </thead>
+      <tbody>
+        {[earlier, latest].map((group, index) => (
+          <tr key={index}>
+            <th scope="row">{index === 0 ? 'Earlier' : 'Latest'}</th>
+            <td>
+              {group.hits}/{group.points.length} <b>{Math.round(group.rate)}%</b>
+              <span aria-hidden="true">
+                <i style={{ width: group.rate + '%' }} />
+              </span>
+            </td>
+            <td>
+              {group.points.length}/{group.eligible}
+            </td>
+            <td>{group.median.toFixed(1)} s</td>
+          </tr>
+        ))}
+      </tbody>
+      <tfoot>
+        <tr>
+          <td colSpan={4}>
+            Area change {changeLabel(change)} · Earlier range · {rangeLabel(range)}
+            {small && ' · Small sample'}
+          </td>
+        </tr>
+      </tfoot>
+    </table>
+  )
+}
+
 export function Utility({
   s,
   f,
   local,
   inspect,
   choose,
+  period,
+  periods,
+  scope,
+  inspectPeriod,
   pair,
   help,
-}: Props & { pair?: () => void; choose: (p: XY | null) => void; help: () => void }) {
+}: Props & {
+  period: Period
+  periods: Periods | null
+  scope: Pick<Summary, 'rows' | 'matches' | 'points' | 'eligible' | 'hits'>
+  inspectPeriod: (next: Period, state?: string, scroll?: boolean) => void
+  pair?: () => void
+  choose: (p: XY | null) => void
+  help: () => void
+}) {
   return (
     <div className="workspace">
       <section className="card mapCard">
@@ -120,9 +175,33 @@ export function Utility({
             </button>
           </span>
         </div>
+        {periods && (
+          <div className="periodRail">
+            <div className="periodOptions" role="group" aria-label="Game period">
+              {(Object.keys(periodLabels) as Period[]).map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  aria-label={periodLabels[key]}
+                  aria-pressed={period === key}
+                  onClick={() => {
+                    if (period !== key) inspectPeriod(key)
+                  }}
+                >
+                  {periodLabels[key]}
+                  <b>{key === 'all' ? s.points.length : periods[key].points.length}</b>
+                </button>
+              ))}
+            </div>
+            <span aria-live="polite">
+              {scope.points.length} casts · {scope.matches.length}{' '}
+              {scope.matches.length === 1 ? 'game' : 'games'}
+            </span>
+          </div>
+        )}
         <Plot
           key={JSON.stringify([f.map, f.side, f.matches, f.agent, f.ability, f.patch])}
-          points={s.points}
+          points={scope.points}
           all={s.points}
           map={f.map}
           local={local}
@@ -132,14 +211,14 @@ export function Utility({
         />
         <div className="legend">
           {s.center && (
-            <button onClick={() => inspect(undefined, 'Inside area')}>
+            <button onClick={() => inspectPeriod(period, 'Inside area', true)}>
               <i className="dot warm" />
-              Inside area <b>{s.hits}</b>
+              Inside area <b>{scope.hits}</b>
             </button>
           )}
-          <button onClick={() => inspect(undefined, s.center ? 'Elsewhere' : 'Observed')}>
+          <button onClick={() => inspectPeriod(period, s.center ? 'Elsewhere' : 'Observed', true)}>
             <i className="dot cool" />
-            {s.center ? 'Elsewhere' : 'Observed'} <b>{s.points.length - s.hits}</b>
+            {s.center ? 'Elsewhere' : 'Observed'} <b>{scope.points.length - scope.hits}</b>
           </button>
           <span className="keyHint">
             {s.center ? 'Select a point to move the area' : 'Select more games to compare'}
@@ -151,28 +230,54 @@ export function Utility({
           <div className="cardHead">
             <h2>
               <Crosshair />
-              {s.center ? 'Area recurrence' : 'Cast coverage'}
+              {period !== 'all' ? periodLabels[period] : s.center ? 'Area recurrence' : 'Cast coverage'}
             </h2>
             <button className="ghost" aria-label="How counts work" onClick={help}>
               <CircleHelp size={17} />
             </button>
           </div>
           <div className="metric">
-            <strong>{s.center ? pct(s.hits, s.points.length) : pct(s.points.length, s.eligible)}</strong>
+            <strong>
+              {s.center ? pct(scope.hits, scope.points.length) : pct(s.points.length, s.eligible)}
+            </strong>
             <span>
               <b>
-                {s.center ? s.hits : s.points.length} of {s.center ? s.points.length : s.eligible}
+                {s.center ? scope.hits : s.points.length} of {s.center ? scope.points.length : s.eligible}
               </b>
-              {s.center ? 'qualifying rounds' : 'eligible rounds'}
+              {s.center ? 'casts inside' : 'eligible rounds'}
             </span>
           </div>
-          <p className="takeaway">{takeaway(s)}</p>
+          {periods ? (
+            <div className="trend" role="group" aria-label="Earlier games vs latest game">
+              <div>
+                <span>Earlier → latest</span>
+                <b>
+                  {Math.round(periods.earlier.rate)}% → {Math.round(periods.latest.rate)}%{' '}
+                  <em title="Change in percentage points">{changeLabel(periods.change)}</em>
+                </b>
+              </div>
+              <div>
+                <span>Earlier range</span>
+                <b>{rangeLabel(periods.range)}</b>
+              </div>
+              <div>
+                <span>Median cast time</span>
+                <b>
+                  {periods.earlier.median.toFixed(1)} s → {periods.latest.median.toFixed(1)} s
+                </b>
+              </div>
+              {f.manual && <small>Manual area · Exploratory comparison</small>}
+              {periods.small && <small>Small sample · Fewer than ten casts in one period</small>}
+            </div>
+          ) : (
+            <p className="takeaway">{takeaway(s)}</p>
+          )}
         </div>
         <div className="matchChart">
           <div className="subhead">
             <h3>
               <BarChart3 size={17} />
-              By match
+              By game
             </h3>
             <span>{s.center ? 'Inside / casts' : 'Casts'}</span>
           </div>
@@ -181,10 +286,17 @@ export function Utility({
         <div className="insightBottom">
           <div className="coverage">
             <span>Cast coverage</span>
-            <b>{s.eligible ? s.points.length + ' / ' + s.eligible + ' rounds' : 'No eligible rounds'}</b>
+            <b>
+              {scope.eligible
+                ? scope.points.length + ' / ' + scope.eligible + ' rounds'
+                : 'No eligible rounds'}
+            </b>
           </div>
           <div className="reviewActions">
-            <button className={pair ? 'matches openRows' : 'action'} onClick={() => inspect()}>
+            <button
+              className={pair ? 'matches openRows' : 'action'}
+              onClick={() => inspectPeriod(period, 'All', true)}
+            >
               <ScanSearch size={17} />
               Review rounds {!pair && <ArrowUpRight size={16} />}
             </button>

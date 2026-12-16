@@ -23,7 +23,8 @@ import {
 } from 'lucide-react'
 import { abilities, analyze, defaults, gameKey, pool, selected, uniq } from './analyze'
 import type { Filters, Match } from './analyze'
-import { Compare, Operator, Utility, date, title, takeaway, sideNames } from './Panels'
+import { Compare, Operator, Utility, PeriodReport, date, title, takeaway, sideNames } from './Panels'
+import { periodLabels, splitGames, type Period } from './periods'
 import { contrast } from './contrast'
 import type { Review, Side } from './model'
 import { overview, timing, profile, facts } from './scouting'
@@ -129,13 +130,16 @@ export function ReviewPage({
     [inv, setInv] = useState('All'),
     [game, setGame] = useState('')
   const [topic, setTopic] = useState<Topic>('area')
+  const [period, setPeriod] = useState<Period>('all')
   const [timeBand, setTimeBand] = useState<number | null>(null)
   const [limit, setLimit] = useState(10)
   const evidence = useRef<HTMLElement>(null)
   const s = useMemo(() => analyze(review, f), [review, f])
+  const periods = useMemo(() => splitGames(s), [s])
+  const scope = period !== 'all' && periods ? periods[period] : s
   const totals = useMemo(() => overview(pool(review, f)), [review, f])
   const stats = useMemo(() => profile(s), [s])
-  const findings = useMemo(() => questions(s), [s])
+  const findings = useMemo(() => questions(s, !!f.manual, periods), [s, f.manual, periods])
   const bands = timing(s)
   const pair = contrast(s)
   const addPair = () => {
@@ -150,6 +154,7 @@ export function ReviewPage({
   const abilityKey = (c: { agent: string; ability: string }) => JSON.stringify([c.agent, c.ability])
   const team = matches[0]?.team ?? 'Team'
   const inspect = (m?: Match, type = 'All', stock = 'All', scroll = true) => {
+    setPeriod('all')
     setTimeBand(null)
     setState(type)
     setInv(stock)
@@ -157,6 +162,10 @@ export function ReviewPage({
     setLimit(10)
     if (scroll)
       requestAnimationFrame(() => evidence.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
+  }
+  function inspectPeriod(next: Period, state = 'All', scroll = false) {
+    inspect(undefined, state, 'All', scroll)
+    setPeriod(next)
   }
   function change(patch: Partial<Filters>) {
     const next = { ...f, manual: null, ...patch }
@@ -172,7 +181,7 @@ export function ReviewPage({
     setNote('')
     inspect(undefined, 'All', 'All', false)
   }
-  const visible = timeBand === null ? s.rows : bands[timeBand].rows
+  const visible = timeBand === null ? scope.rows : bands[timeBand].rows
   const filtered = visible.filter(
     ({ round: r, state: what }) =>
       (!game || game === gameKey(r)) &&
@@ -207,8 +216,8 @@ export function ReviewPage({
       </p>
       <p>
         {s.center
-          ? (f.manual ? 'Manual' : 'Automatic') +
-            ' area · 5 m radius · ' +
+          ? (f.manual ? 'Manual area · Exploratory' : 'Automatic area') +
+            ' · 5 m radius · ' +
             s.hits +
             '/' +
             s.points.length +
@@ -217,6 +226,7 @@ export function ReviewPage({
         {s.points.length > 0 &&
           'Cast timing · ' + bands.map((b) => b.label + ' (' + b.rows.length + ')').join(' · ')}
       </p>
+      {periods && <PeriodReport periods={periods} />}
       <div className="briefRows">
         {s.matches.map((m) => (
           <div key={gameKey(m)}>
@@ -290,7 +300,12 @@ export function ReviewPage({
     </>
   )
   const props = { s, f, inspect, local }
-  const excluded = Object.entries(s.excluded)
+  const excluded = Object.entries(
+    scope.rows.reduce<Record<string, number>>((out, e) => {
+      if (e.state === 'Excluded') out[e.reason] = (out[e.reason] ?? 0) + 1
+      return out
+    }, {}),
+  )
   const detail = mode !== 'Team' && (
     <>
       <div className="toolbar">
@@ -346,6 +361,10 @@ export function ReviewPage({
       {mode === 'Utility' ? (
         <Utility
           {...props}
+          period={period}
+          scope={scope}
+          periods={periods}
+          inspectPeriod={inspectPeriod}
           pair={pair ? addPair : undefined}
           choose={(manual) => change({ manual })}
           help={() => setDialog('help')}
@@ -380,6 +399,7 @@ export function ReviewPage({
           choose={setTopic}
           finding={findings[topic]}
           open={({ game, state, inventory, band }) => {
+            if (mode === 'Utility' && topic === 'variation') return inspectPeriod('latest', state, true)
             inspect(game, state, inventory)
             if (band != null) setTimeBand(band)
           }}
@@ -395,6 +415,12 @@ export function ReviewPage({
             </small>
           </h2>
           <div className="filters">
+            {period !== 'all' && (
+              <button className="matches" aria-label="Clear game period" onClick={() => setPeriod('all')}>
+                {periodLabels[period]}
+                <X size={15} />
+              </button>
+            )}
             {timeBand !== null && (
               <button className="matches" aria-label="Clear time filter" onClick={() => setTimeBand(null)}>
                 {bands[timeBand].label}
@@ -413,7 +439,7 @@ export function ReviewPage({
               options={[
                 ['All', 'All origins'],
                 ...uniq(
-                  s.rows
+                  visible
                     .map((e) => e.state)
                     .concat(state === 'All' ? [] : [state as (typeof s.rows)[number]['state']]),
                 ).map((x) => [x, x] as [string, string]),
@@ -636,8 +662,14 @@ export function ReviewPage({
               </p>
               <h3>Check what repeats</h3>
               <p>
-                Roundnote selects the densest area from earlier games and checks it against the latest one. A
-                match bar opens its rounds. Cast coverage counts reliable positions among eligible rounds.
+                Roundnote selects the densest area from earlier games and checks it against the latest one.
+                Switch between earlier and latest to filter the map and evidence. The bars, timing groups,
+                questions and brief always cover all selected games.
+              </p>
+              <p>
+                Cast coverage counts reliable positions among eligible rounds. The earlier range uses each
+                covered game separately. The change in percentage points (pp) compares the latest share with
+                all earlier casts pooled. The median measures seconds from round start.
               </p>
               <h3>Compare fairly</h3>
               <p>

@@ -1,7 +1,6 @@
 """Reproduce the IDE launches and keep the default test run fictional."""
 import os
 from pathlib import Path
-import subprocess
 import sys
 import xml.etree.ElementTree as ET
 
@@ -112,3 +111,44 @@ def test_windows_setup_keeps_the_starter_separate_and_tests_first():
     sequence = [guide.index(step) for step in steps]
     assert sequence == sorted(sequence)
     assert "Join-Path (Split-Path -Parent $root) 'stl-hackathon-2026-grid-starter'" in guide
+
+
+def test_verify_configuration_is_fictional_only():
+    from tools.git_guard import Blocked, check_file
+    name = '.run/Roundnote Verify.run.xml'
+    body = (ROOT / name).read_bytes()
+    check_file(name, body)
+    config = ET.fromstring(body).find('configuration')
+    options = {e.get('name'): e.get('value') for e in config.findall('option')}
+    assert config.get('name') == 'Roundnote Verify' and config.get('type') == 'PythonConfigurationType'
+    assert options['MODULE_MODE'] == options['IS_MODULE_SDK'] == 'true'
+    assert options['SCRIPT_NAME'] == 'tools.verify' and options['PARAMETERS'] == ''
+    assert options['WORKING_DIRECTORY'] == '$PROJECT_DIR$'
+    assert not config.findall('.//env')
+    with pytest.raises(Blocked):
+        check_file(name, body.replace(b'PARAMETERS" value=""', b'PARAMETERS" value="--reference"'))
+
+
+def test_private_checks_need_explicit_option(monkeypatch, tmp_path):
+    from tools import verify
+    for key in ('CI', 'GITHUB_ACTIONS'):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv('STL_DATA_DIR', str(tmp_path))
+    monkeypatch.setattr(sys, 'argv', ['tools/verify.py', '--ref'])
+    monkeypatch.setattr(verify, 'run', lambda *a, **kw: pytest.fail('Unexpected launch'))
+    with pytest.raises(SystemExit) as stopped:
+        verify.main()
+    assert stopped.value.code == 2
+
+
+def test_ide_guide_separates_source_assistance_and_private_review():
+    guide = (ROOT / 'SETUP.md').read_text(encoding='utf-8')
+    section = guide.partition('## Get the authorized inputs')[0]
+    for term in ('Roundnote Verify', 'Roundnote Demo', 'Enable .aiignore', 'cloud code completion',
+                 'next edit suggestions', 'third-party agents', 'prompts/jetbrains-review.md',
+                 'Disable for This Project'):
+        assert term in section
+    manifest = (ROOT / 'SOURCE_FILES.txt').read_text(encoding='utf-8').splitlines()
+    assert {'.aiignore', '.run/Roundnote Verify.run.xml', 'web/src/periods.ts',
+            'web/src/periods.css', 'web/src/periods.test.ts', 'web/tests/periods.spec.ts',
+            'prompts/jetbrains-review.md'} <= set(manifest)
