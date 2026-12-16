@@ -108,3 +108,63 @@ test('no reliable cast, result or inventory never appears as zero percent or a g
   await expect(brief).not.toContainText('0/0')
   await expect(brief).not.toContainText('0%')
 })
+
+async function sameDay(page: import('@playwright/test').Page, missing = false) {
+  const base = demo.rounds[0]
+  const rounds = [1, 1, 2, 3, 3].map((session, i) => ({
+    ...base,
+    session,
+    startedAt: 100 * session,
+    number: [1, 2, 1, 1, 2][i],
+    key: 'ex-' + i,
+    inventory: 'with',
+    casts: [{ ...base.casts[0], point: missing && session === 3 ? null : [i, 0] }],
+  }))
+  await page.route('**/review.json', (r) => r.fulfill({ json: { ...demo, source: 'local', rounds } }))
+  await page.route('**/', async (r) => {
+    const response = await r.fetch()
+    await r.fulfill({
+      response,
+      body: (await response.text()).replace('<head>', '<head><meta name="roundnote-source" content="local">'),
+    })
+  })
+  await page.goto('/')
+}
+test('missing latest positions show unavailable and label earlier baseline in the brief', async ({
+  page,
+}) => {
+  await sameDay(page, true)
+  await expect(page.locator('.metric strong')).toHaveText('—')
+  const paper = page.getByTestId('print')
+  await expect(paper).not.toContainText('3/3 qualifying rounds inside')
+  await expect(paper).toContainText('0/2 reliable')
+  await expect(paper).toContainText(/3\/3 earlier.*place the area/)
+  await expect(paper).not.toContainText('supplied')
+  await expect(page.locator('.finding button')).toHaveCount(0)
+})
+test('same-day point names expose game and state, including keyboard access on comparison plots', async ({
+  page,
+}) => {
+  await sameDay(page)
+  const pins = page.locator('svg.arena g[aria-label]')
+  await expect(pins).toHaveCount(5)
+  const names = await pins.evaluateAll((nodes) => nodes.map((e) => e.getAttribute('aria-label')))
+  expect(new Set(names).size).toBe(5)
+  for (const name of names) expect(name).toMatch(/G[123].*(Inside area|Elsewhere)/)
+  await page.getByRole('button', { name: 'Compare', exact: true }).click()
+  await pins.first().focus()
+  await expect(pins.first()).toBeFocused()
+  await expect(page.locator('.tooltip')).toContainText('G1')
+  await expect(page.locator('.group .flag')).toHaveCount(0)
+})
+
+test('thin possession cells flag small counts and the brief scopes its warning to Operator', async ({
+  page,
+}) => {
+  await sameDay(page)
+  const paper = page.getByTestId('print')
+  await expect(paper).not.toContainText('Insufficient coverage')
+  await expect(paper).not.toContainText('supplied')
+  await page.getByRole('button', { name: 'Operator', exact: true }).click()
+  await expect(page.getByRole('button', { name: 'Meridian defense' })).toContainText('Small sample')
+})

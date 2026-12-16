@@ -32,14 +32,16 @@ def run(args, env, private=False):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument('--reference', action='store_true', help='Also verify the authorized four-series sample.')
     args = parser.parse_args()
     env = test_env(False)
-    try:
-        local = test_env(True) if args.reference else None
-    except ValueError as error:
-        parser.error(str(error))
+    local = None
+    if args.reference:
+        try:
+            local = test_env(True)
+        except ValueError as error:
+            parser.error(str(error))
     npm = shutil.which('npm.cmd' if os.name == 'nt' else 'npm')
     if not npm:
         parser.error('Install Node.js with npm before running the checks.')

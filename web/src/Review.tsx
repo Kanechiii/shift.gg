@@ -13,7 +13,7 @@ import {
   GitCompareArrows,
   HelpCircle,
   Layers3,
-  Map,
+  Map as MapIcon,
   Printer,
   RotateCcw,
   Shield,
@@ -23,7 +23,8 @@ import {
 } from 'lucide-react'
 import { abilities, analyze, defaults, gameKey, pool, selected, uniq } from './analyze'
 import type { Filters, Match } from './analyze'
-import { Compare, Operator, Utility, date, title, takeaway, sideNames } from './Panels'
+import { Compare, Operator, Utility, PeriodReport, date, title, takeaway, sideNames } from './Panels'
+import { periodLabels, splitGames, type Period } from './periods'
 import { contrast } from './contrast'
 import type { Review, Side } from './model'
 import { overview, timing, profile, facts } from './scouting'
@@ -109,6 +110,10 @@ function Modal({ onClose, children }: { onClose: () => void; children: ReactNode
     </dialog>
   )
 }
+function draftKey(f: Filters) {
+  return JSON.stringify([f.team, f.patch, [...f.matches].sort(), f.map, f.side, f.agent, f.ability, f.manual])
+}
+
 export function ReviewPage({
   review,
   event,
@@ -125,19 +130,24 @@ export function ReviewPage({
   const [dialog, setDialog] = useState<'' | 'help' | 'brief' | 'matches'>('')
   const [selectedKeys, mark] = useState<string[]>([])
   const [note, setNote] = useState('')
+  const drafts = useRef(new Map<string, { keys: string[]; note: string }>())
+  const [previous, setPrevious] = useState<Filters | null>(null)
   const [state, setState] = useState('All'),
     [inv, setInv] = useState('All'),
     [game, setGame] = useState('')
   const [topic, setTopic] = useState<Topic>('area')
+  const [period, setPeriod] = useState<Period>('all')
   const [timeBand, setTimeBand] = useState<number | null>(null)
   const [limit, setLimit] = useState(10)
   const evidence = useRef<HTMLElement>(null)
   const s = useMemo(() => analyze(review, f), [review, f])
+  const periods = useMemo(() => splitGames(s), [s])
+  const scope = period !== 'all' && periods ? periods[period] : s
   const totals = useMemo(() => overview(pool(review, f)), [review, f])
   const stats = useMemo(() => profile(s), [s])
-  const findings = useMemo(() => questions(s), [s])
+  const findings = useMemo(() => questions(s, !!f.manual, periods), [s, f.manual, periods])
   const bands = timing(s)
-  const pair = contrast(s)
+  const pair = s.manual ? null : contrast(s)
   const addPair = () => {
     if (!pair) return
     mark((prev) => uniq([...prev, ...pair.map((e) => e.round.key)]))
@@ -150,6 +160,7 @@ export function ReviewPage({
   const abilityKey = (c: { agent: string; ability: string }) => JSON.stringify([c.agent, c.ability])
   const team = matches[0]?.team ?? 'Team'
   const inspect = (m?: Match, type = 'All', stock = 'All', scroll = true) => {
+    setPeriod('all')
     setTimeBand(null)
     setState(type)
     setInv(stock)
@@ -157,6 +168,10 @@ export function ReviewPage({
     setLimit(10)
     if (scroll)
       requestAnimationFrame(() => evidence.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
+  }
+  function inspectPeriod(next: Period, state = 'All', scroll = false) {
+    inspect(undefined, state, 'All', scroll)
+    setPeriod(next)
   }
   function change(patch: Partial<Filters>) {
     const next = { ...f, manual: null, ...patch }
@@ -166,13 +181,23 @@ export function ReviewPage({
       next.ability = ''
       next.agent = ''
     }
+    // Keep drafts in this mounted sample only. Never carry one selection's evidence into another.
+    const currentKey = draftKey(f)
+    const nextKey = draftKey(next)
+    if (currentKey !== nextKey) {
+      const hasDraft = !!(selectedKeys.length || note)
+      if (hasDraft) drafts.current.set(currentKey, { keys: selectedKeys, note })
+      else drafts.current.delete(currentKey)
+      const saved = drafts.current.get(nextKey)
+      mark(saved?.keys ?? [])
+      setNote(saved?.note ?? '')
+      setPrevious(hasDraft && !saved ? f : null)
+    }
     setF(next)
     setTopic('area')
-    mark([])
-    setNote('')
     inspect(undefined, 'All', 'All', false)
   }
-  const visible = timeBand === null ? s.rows : bands[timeBand].rows
+  const visible = timeBand === null ? scope.rows : bands[timeBand].rows
   const filtered = visible.filter(
     ({ round: r, state: what }) =>
       (!game || game === gameKey(r)) &&
@@ -206,17 +231,18 @@ export function ReviewPage({
         {takeaway(s)} {findings.quality.answer}
       </p>
       <p>
-        {s.center
-          ? (f.manual ? 'Manual' : 'Automatic') +
-            ' area · 5 m radius · ' +
+        {periods
+          ? (f.manual ? 'Manual area · Exploratory' : 'Automatic area') +
+            ' · 5 m radius · ' +
             s.hits +
             '/' +
             s.points.length +
-            ' qualifying rounds inside. '
+            ' qualifying rounds inside across all selected games. '
           : ''}
         {s.points.length > 0 &&
           'Cast timing · ' + bands.map((b) => b.label + ' (' + b.rows.length + ')').join(' · ')}
       </p>
+      {periods && <PeriodReport periods={periods} manual={s.manual} />}
       <div className="briefRows">
         {s.matches.map((m) => (
           <div key={gameKey(m)}>
@@ -225,7 +251,11 @@ export function ReviewPage({
               {m.suffix}
             </b>
             <span>
-              {s.center && m.qualified ? m.hits + '/' + m.qualified + ' inside' : m.qualified + ' casts'}
+              {s.center && m.qualified
+                ? m.hits + '/' + m.qualified + ' inside'
+                : m.eligible
+                  ? m.qualified + '/' + m.eligible + ' reliable'
+                  : 'No eligible rounds'}
             </span>
           </div>
         ))}
@@ -269,8 +299,12 @@ export function ReviewPage({
         )
       })}
       <p className="caution">
-        {s.label === 'Insufficient coverage' ? s.label + '. ' : s.warning ? s.warning + '. ' : ''}Estimated
-        cast origins only. Unknown inventory is separate. These counts cannot establish cause.
+        {s.label === 'Insufficient coverage'
+          ? 'Operator comparison unavailable. '
+          : s.warning
+            ? 'Operator comparison · ' + s.warning + '. '
+            : ''}
+        Estimated cast origins only. Unknown inventory is separate. These counts cannot establish cause.
       </p>
       <h3>Marked rounds ({marked.length})</h3>
       {pair && pair.every((e) => selectedKeys.includes(e.round.key)) && (
@@ -290,13 +324,18 @@ export function ReviewPage({
     </>
   )
   const props = { s, f, inspect, local }
-  const excluded = Object.entries(s.excluded)
+  const excluded = Object.entries(
+    scope.rows.reduce<Record<string, number>>((out, e) => {
+      if (e.state === 'Excluded') out[e.reason] = (out[e.reason] ?? 0) + 1
+      return out
+    }, {}),
+  )
   const detail = mode !== 'Team' && (
     <>
       <div className="toolbar">
         <Select
           name="Map"
-          icon={<Map />}
+          icon={<MapIcon />}
           value={f.map}
           onChange={(map) => change({ map })}
           options={mapOptions.map((x) => [x, title(x)])}
@@ -346,6 +385,10 @@ export function ReviewPage({
       {mode === 'Utility' ? (
         <Utility
           {...props}
+          period={period}
+          scope={scope}
+          periods={periods}
+          inspectPeriod={inspectPeriod}
           pair={pair ? addPair : undefined}
           choose={(manual) => change({ manual })}
           help={() => setDialog('help')}
@@ -380,6 +423,7 @@ export function ReviewPage({
           choose={setTopic}
           finding={findings[topic]}
           open={({ game, state, inventory, band }) => {
+            if (mode === 'Utility' && topic === 'variation') return inspectPeriod('latest', state, true)
             inspect(game, state, inventory)
             if (band != null) setTimeBand(band)
           }}
@@ -395,6 +439,12 @@ export function ReviewPage({
             </small>
           </h2>
           <div className="filters">
+            {period !== 'all' && (
+              <button className="matches" aria-label="Clear game period" onClick={() => setPeriod('all')}>
+                {periodLabels[period]}
+                <X size={15} />
+              </button>
+            )}
             {timeBand !== null && (
               <button className="matches" aria-label="Clear time filter" onClick={() => setTimeBand(null)}>
                 {bands[timeBand].label}
@@ -413,7 +463,7 @@ export function ReviewPage({
               options={[
                 ['All', 'All origins'],
                 ...uniq(
-                  s.rows
+                  visible
                     .map((e) => e.state)
                     .concat(state === 'All' ? [] : [state as (typeof s.rows)[number]['state']]),
                 ).map((x) => [x, x] as [string, string]),
@@ -453,7 +503,7 @@ export function ReviewPage({
           <label className={'eRow row ' + (selectedKeys.includes(r.key) ? 'marked' : '')} key={r.key}>
             <input
               type="checkbox"
-              aria-label={'Mark round ' + r.number + ' ' + r.date + suffix}
+              aria-label={`Mark round ${r.number} ${r.date}${suffix} · Side ${sideNames[r.side]} · Inventory ${labels[r.inventory]} · Cast origin ${what}`}
               checked={selectedKeys.includes(r.key)}
               onChange={() => toggle(r.key)}
             />
@@ -560,6 +610,12 @@ export function ReviewPage({
           </div>
           <span className="artCredit">Original concept art</span>
         </div>
+        {previous && !selectedKeys.length && !note && (
+          <div className="message draftNotice" role="status">
+            Previous notes and marks saved in memory for this sample.
+            <button onClick={() => change(previous)}>Return to saved selection</button>
+          </div>
+        )}
         {review.warnings.length > 0 && <div className="message">{uniq(review.warnings).join(' · ')}</div>}
         {mode === 'Team' && (
           <TeamOverview
@@ -636,8 +692,14 @@ export function ReviewPage({
               </p>
               <h3>Check what repeats</h3>
               <p>
-                Roundnote selects the densest area from earlier games and checks it against the latest one. A
-                match bar opens its rounds. Cast coverage counts reliable positions among eligible rounds.
+                Roundnote selects the densest area from earlier games and checks it against the latest one.
+                Switch between earlier and latest to filter the map and evidence. The bars, timing groups,
+                questions and brief always cover all selected games.
+              </p>
+              <p>
+                Cast coverage counts reliable positions among eligible rounds. The earlier range uses each
+                covered game separately. The change in percentage points (pp) compares the latest share with
+                all earlier casts pooled. The median measures seconds from round start.
               </p>
               <h3>Compare fairly</h3>
               <p>
@@ -652,8 +714,9 @@ export function ReviewPage({
               </p>
               <h3>Prepare a review</h3>
               <p>
-                Mark rounds, add a note and print the brief. Changing the area or analysis filters clears the
-                selection and note. Evidence filters keep both.{' '}
+                Mark rounds, add a note and print the brief. Each selection keeps its own marks and note in
+                memory. Return to that selection to restore them. Loading a new sample or reloading the page
+                clears all drafts.{' '}
                 {local
                   ? 'Keep authorized records local. The character and energy prop are fictional and unrelated to match data.'
                   : 'All teams, maps and events in this demo are fictional. The character and energy prop are original artwork.'}

@@ -63,7 +63,11 @@ test.skipIf(!process.env.STL_DATA_DIR)(
       const entries = observations.filter((o) => o.round.inventory === key)
       expect([group.qualified, group.hits]).toEqual(count(entries))
     }
-    expect(s.groups.without.dominant).toBeDefined()
+    const group = s.groups.without
+    const concentrated = group.matches.find((m) => m.hits > group.hits / 2)
+    expect(concentrated).toBeDefined()
+    const supported = s.heldOut && s.groups.with.qualified >= 10 && group.hits >= 10
+    expect(group.dominant).toEqual(supported ? concentrated : undefined)
     expect(s.maps.length).toBe(new Set(review.rounds.map((r) => r.map)).size)
     for (const map of s.maps) {
       for (const side of ['attacker', 'defender'] as const) {

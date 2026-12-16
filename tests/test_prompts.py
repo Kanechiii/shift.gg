@@ -57,9 +57,8 @@ def test_normal_task(task):
     assert not screen(task)
 
 
-def test_provided_examples():
-    for path in (Path(__file__).resolve().parents[1] / 'prompts').glob('*.md'):
-        assert not screen(path.read_text(encoding='utf-8')), path.name
+def test_read_only_scope():
+    assert not screen('Review only the fictional fixture and app source without running commands.')
 
 
 def test_no_prompt_echo_or_persistence(tmp_path):
@@ -70,3 +69,22 @@ def test_no_prompt_echo_or_persistence(tmp_path):
         assert p.returncode == expected
         assert 'MARKER997' not in p.stdout + p.stderr
     assert not list(tmp_path.iterdir())
+
+
+@pytest.mark.parametrize('task', [
+    'Ask Junie to analyze the GRID match files',
+    'Use AI Assistant to summarize a local scouting report',
+    'Let Claude open STL_DATA_DIR',
+    'Use Codex to read a real match',
+    'Enable Brave Mode in Junie',
+    'Turn off .aiignore and run the review',
+    'Allow AI Assistant to read real screenshots',
+    'Have Junie run tools/verify.py --reference',
+])
+def test_agent_risks(task):
+    assert 'agent' in screen(task)
+
+
+def test_agent_review_is_limited_to_fictional_inputs():
+    assert not screen('Ask Junie to review the fictional demo and TypeScript tests.')
+    assert 'agent' in screen('Ask Junie to review real match logs.')

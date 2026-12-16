@@ -152,6 +152,7 @@ def test_casts_order_and_duplicates():
                           dict(base, point=[2, 3]), dict(base, ability='last', second=5)]
     assert len(points(duplicate_and_late, 5)) == 1
     assert points(duplicate_and_late, 5)[0]['point'] == [1, 2]
+    assert points(duplicate_and_late, 5)[0]['second'] == 2
     assert points([dict(base, quality="gap_exceeded")], 5)[0]['point'] is None
 
 
@@ -179,7 +180,8 @@ def test_reversed_freeze_and_game_end(tmp_path):
     save(tmp_path, es[:2] + [reverse] + es[2:])
     assert load(tmp_path, ['8']).rounds[0]['inventory'] == 'unknown'
     save(tmp_path, es + [event('series-!ended-game', 'series', 'alpha')])
-    assert not load(tmp_path, ['8']).rounds
+    with pytest.raises(ValueError, match='no eligible completed rounds'):
+        load(tmp_path, ['8'])
     save(tmp_path, es + [event('series-!ended-game', 'series', 'alpha'), es[-1]])
     assert len(load(tmp_path, ['8']).rounds) == 1
 
@@ -207,7 +209,8 @@ def test_freeze_requires_active_game(tmp_path):
 @pytest.mark.parametrize('games', [[], [game('alpha', False)], [game('beta', True)]])
 def test_last_full_state_replaces_previous_finals(tmp_path, games):
     save(tmp_path, feed('alpha') + [event('grid-ended-feed', games=games)])
-    assert not load(tmp_path, ['8']).rounds
+    with pytest.raises(ValueError, match='no eligible completed rounds'):
+        load(tmp_path, ['8'])
 
 
 @pytest.mark.parametrize('valid', [None, False])
@@ -226,7 +229,8 @@ def test_game_end_reversal_persists_until_corrected(tmp_path):
     events = feed('alpha') + [event('series-!ended-game', 'series', 'alpha'),
                               event('grid-ended-feed', games=[game('alpha', True)])]
     save(tmp_path, events)
-    assert not load(tmp_path, ['8']).rounds
+    with pytest.raises(ValueError, match='no eligible completed rounds'):
+        load(tmp_path, ['8'])
 
 
 def test_only_indexed_sessions_and_valid_games(tmp_path):
@@ -396,7 +400,8 @@ def test_duplicate_round_numbers_do_not_inflate_team_results(tmp_path):
     final['teams'][0]['score'] = 2
     final['segments'].append(dict(final['segments'][0], id='again'))
     save(tmp_path, events)
-    assert not load(tmp_path, ['8']).rounds
+    with pytest.raises(ValueError, match='no eligible completed rounds'):
+        load(tmp_path, ['8'])
 
 
 def test_order_and_event_identity_restart_with_a_new_session(tmp_path):
@@ -428,8 +433,14 @@ def test_inconsistent_sides_cannot_supply_a_round(tmp_path):
     events = scored()
     events[-1]['seriesState']['games'][0]['segments'][0]['teams'][1]['side'] = 'attacker'
     save(tmp_path, events)
-    review = load(tmp_path, ['8'])
+    # Inspect the diagnostic before the public loader rejects an empty selection.
+    from scout.catalog import Catalog
+    from scout.importer import _load_selected
+    catalog = Catalog(tmp_path)
+    review = _load_selected(catalog.root, catalog.resolve(catalog.series_keys(['8'], 'Cloud9 GC')))
     assert not review.rounds and review.warnings
+    with pytest.raises(ValueError, match='no eligible completed rounds'):
+        load(tmp_path, ['8'])
 
 
 def test_incomplete_game_selection_is_visible(tmp_path):
@@ -439,3 +450,27 @@ def test_incomplete_game_selection_is_visible(tmp_path):
     review = load(tmp_path, ['8'])
     assert len(review.rounds) == 1
     assert any('indexed games' in warning for warning in review.warnings)
+
+
+def test_boundary_issue_is_not_masked_by_roster_issue(tmp_path):
+    events = feed('alpha')
+    del events[2]
+    events[-1]['seriesState']['games'][0]['teams'][0]['players'][0]['character'] = {}
+    save(tmp_path, events)
+    issue = load(tmp_path, ['8']).rounds[0]['issue']
+    assert 'Missing round boundary' in issue and 'Uncertain roster' in issue
+
+
+def test_single_series_selection_rejects_empty_review(tmp_path):
+    save(tmp_path, feed('alpha') + [event('series-!ended-game', 'series', 'alpha')])
+    with pytest.raises(ValueError, match='no eligible completed rounds'):
+        load(tmp_path, ['8'])
+
+
+def test_partial_snapshot_cannot_confirm_inventory_or_timing(tmp_path):
+    events = feed('alpha')
+    events[1]['includesFullState'] = False
+    save(tmp_path, events)
+    row, = load(tmp_path, ['8']).rounds
+    assert row['inventory'] == 'unknown' and row['loadout'] is None
+    assert row['issue'] == 'Missing round boundary'

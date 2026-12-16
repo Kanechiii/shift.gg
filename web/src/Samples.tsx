@@ -28,7 +28,7 @@ function Picker({
   catalog: Catalog
   current: Loaded | null
   onClose: () => void
-  onLoad: (value: Loaded | null) => void
+  onLoad: (value: Loaded) => void
 }) {
   const { entries, reference } = catalog
   const preset = current?.keys ?? reference
@@ -70,7 +70,6 @@ function Picker({
     if (!keys.length || busy) return
     setBusy(true)
     setError('')
-    onLoad(null)
     try {
       const answer = await fetch('/selection.json', {
         method: 'POST',
@@ -199,7 +198,7 @@ function Picker({
             {busy
               ? 'Reading the selected matches…'
               : current && !same
-                ? 'Loading a different sample clears the current note and marks.'
+                ? 'A successful sample change clears all notes and marks.'
                 : keys.length + ' of 8 selected'}
           </span>
           {current && (
@@ -252,13 +251,18 @@ export function SampleApp({ catalog }: { catalog: Catalog }) {
           onClose={() => toggle(false)}
           onLoad={(v) => {
             load(v)
-            if (v) toggle(false)
+            toggle(false)
           }}
         />
       )}
       {loaded && (
         <div hidden={choosing}>
-          <ReviewPage review={loaded.review} event={loaded.event} browse={() => toggle(true)} />
+          <ReviewPage
+            key={JSON.stringify(loaded.keys)}
+            review={loaded.review}
+            event={loaded.event}
+            browse={() => toggle(true)}
+          />
         </div>
       )}
     </>

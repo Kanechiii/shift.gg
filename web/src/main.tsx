@@ -6,6 +6,7 @@ import type { Review } from './model'
 import './style.css'
 import './review.css'
 import './scouting.css'
+import './periods.css'
 
 const root = createRoot(document.getElementById('root')!)
 async function fetchLocal(path: string) {

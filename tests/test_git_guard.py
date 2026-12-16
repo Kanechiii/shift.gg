@@ -38,7 +38,7 @@ def repo(tmp_path, monkeypatch):
     shutil.copyfile(ROOT / ".gitignore", ".gitignore")
 
 
-def write(path, content=b"original\n"):
+def write(path, content: str | bytes = b"original\n"):
     file = Path(path)
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_bytes(content.encode() if isinstance(content, str) else content)
@@ -79,7 +79,7 @@ def test_source_and_inline_fictional_tests_are_accepted():
     paths = [
         "README.md", "AGENTS.md", "LICENSE", "VERIFICATION.md", "AI_SHOWCASE.md",
         "SETUP.md", ".github/pull_request_template.md", ".github/workflows/guard.yml",
-        ".run/Local review.run.xml", "tools/build.py", "docs/notes.md", "prompts/plan.md",
+        ".run/Local review.run.xml", "tools/build.py", "docs/notes.md",
         "web/src/Review.tsx", "web/src/analyze.test.ts", "web/src/style.css",
         "web/tests/access.spec.ts", "scout/serve.py", "tests/test_importer.py",
     ]
@@ -254,10 +254,12 @@ def test_nested_tags_to_an_otherwise_clean_commit_are_checked(monkeypatch):
     assert pre_push(monkeypatch, git("rev-parse", "outer")) == 1
 
 
-def pre_push(monkeypatch, oid, url=URL, response=PRIVATE, authenticated=True):
+def pre_push(monkeypatch, oid, url=URL, response=..., authenticated=True):
     """Only Git itself is real. No command in this test can contact GitHub."""
     from tools import git_guard
 
+    if response is ...:
+        response = PRIVATE.copy()
     command = subprocess.run
 
     def local_only(args, **kwargs):
@@ -370,3 +372,51 @@ def test_project_tracks_executable_hooks():
         entry = git('-C', str(ROOT), 'ls-files', '--stage', '--', '.githooks/' + name)
         if entry:
             assert entry.startswith('100755 ')
+
+
+def test_jetbrains_rules_allow_only_project_source_and_fiction(repo):
+    # Exercise the documented pattern syntax in a disposable repository, without reading any inputs.
+    write(".gitignore", (ROOT / ".aiignore").read_bytes())
+    blocked = [
+        "val/file.py", "web/src/.env.ts", "meta/index.csv", "web/src/extract.csv.ts",
+        "data/sample.json", "local/README.md", "web/dist/index.html", "tools/report.json",
+        "config.env", ".idea/workspace.xml", "web/src/review.json", "web/src/private.jsonl.zst",
+        "web/src/logs/raw.ts", "web/test-results/trace.zip", "web/playwright-report/index.html",
+        "web/src/note.log.ts", ".venv/site.py", "web/src/cover.webp", ".run/Roundnote Local.run.xml",
+        "scout/cache.db.py", "scout/session.duckdb.py", "tests/report.pdf.py", "web/src/token.pem.ts", "prompts/review.md",
+    ]
+    allowed = ["AGENTS.md", "scout/importer.py", "tests/test_importer.py", "web/src/demo.json",
+               "web/src/Review.tsx", "schema/review.json", "web/tests/review.spec.ts",
+               "web/src/periods.ts"]
+    actual = git("check-ignore", "--no-index", "--", *blocked, *allowed)
+    assert set(actual.splitlines()) == set(blocked)
+
+
+def test_reviewed_jetbrains_rules_are_guarded(repo):
+    rules = (ROOT / ".aiignore").read_bytes()
+    write(".aiignore", rules)
+    git("add", "--", ".aiignore")
+    run_guard("staged")
+    git("commit", "-qm", "Set reviewed exclusions")
+    write(".aiignore", rules + b"!*.csv\n")
+    run_guard("staged", ok=False)
+    git("add", "--", ".aiignore")
+    run_guard("staged", ok=False)
+    git("rm", "-f", "--", ".aiignore")
+    run_guard("staged", ok=False)
+
+
+def test_unquoted_round_extract_is_rejected():
+    path = "web/src/extract.ts"
+    fields = ["map: 'basin'", "side: 'defender'", "inventory: 'with'", "point: " + str([12.5, 40.1]), "second: 3.2"]
+    commit(path, "export const rounds = [{ " + ", ".join(fields) + " }]")
+    run_guard("staged", ok=False)
+    run_guard("history", "--all", ok=False)
+
+
+def test_review_prompts_are_excluded_from_the_index():
+    path = "prompts/plan.md"
+    write(path)
+    assert git("check-ignore", "--", path) == path
+    git("add", "-f", "--", path)
+    run_guard("staged", ok=False)

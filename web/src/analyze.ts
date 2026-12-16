@@ -19,7 +19,7 @@ export interface Evidence {
   reason: string
   cast?: Cast
 }
-export type Point = { round: Round; xy: XY; inside: boolean }
+export type Point = { round: Round; suffix: string; second: number; xy: XY; inside: boolean }
 export interface Stats {
   total: number
   eligible: number
@@ -35,6 +35,8 @@ export interface Match extends Stats {
 }
 export type Group = Stats & { matches: Match[]; dominant?: Match }
 export type Summary = {
+  manual: boolean
+  heldOut: Pick<Stats, 'hits' | 'qualified'> | null
   center: XY | null
   points: Point[]
   rows: Evidence[]
@@ -151,7 +153,6 @@ function summarize(rows: Evidence[]): Group {
     }
   }
   s.matches = [...games.values()]
-  s.dominant = s.matches.find((m) => m.hits > s.hits / 2)
   return s
 }
 export function analyze(review: Review, f: Filters): Summary {
@@ -202,13 +203,24 @@ export function analyze(review: Review, f: Filters): Summary {
       e.state = inside ? 'Inside area' : 'Elsewhere'
       e.reason = inside ? 'Within 5 m of centre' : 'Beyond 5 m from centre'
     }
-    points.push({ round: e.round, xy, inside })
+    points.push({ round: e.round, suffix: e.suffix, second: e.cast!.second, xy, inside })
   }
   const group = (status: Inventory) => summarize(rows.filter((e) => e.round.inventory === status))
   const groups = { with: group('with'), without: group('without'), unknown: group('unknown') }
   const size = Math.min(groups.with.qualified, groups.without.qualified)
   const { matches, eligible, hits } = summarize(rows)
+  const latest = matches.at(-1)
+  const manual = !!(center && f.manual)
+  // One game's share is meaningful only in a supported automatic comparison.
+  if (center && !manual && latest?.qualified && size >= 10) {
+    for (const g of [groups.with, groups.without]) {
+      if (g.hits >= 10) g.dominant = g.matches.find((m) => m.hits > g.hits / 2)
+    }
+  }
   return {
+    manual,
+    heldOut:
+      center && !manual && latest?.qualified ? { hits: latest.hits, qualified: latest.qualified } : null,
     center,
     groups,
     hits,

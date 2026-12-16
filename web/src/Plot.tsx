@@ -166,6 +166,11 @@ type Props = {
   manual: boolean
   choose?: (xy: XY | null) => void
 }
+function pointLabel(p: Point, area: boolean) {
+  const state = area ? (p.inside ? 'Inside area' : 'Elsewhere') : 'Recorded'
+  return `${p.round.date}${p.suffix} · round ${p.round.number} · ${state} · +${p.second.toFixed(1)} s`
+}
+
 export function Plot({ points, center, all, local, map, manual, choose }: Props) {
   const [zoom, setZoom] = useState(1)
   const [hover, setHover] = useState<Point | null>(null)
@@ -244,13 +249,13 @@ export function Plot({ points, center, all, local, map, manual, choose }: Props)
           const [x, y] = view(p.xy)
           const interactive = !!(choose && center)
           const select = () => interactive && choose?.(p.xy)
-          const label = (interactive ? 'Centre on ' : 'Cast on ') + p.round.date + ' round ' + p.round.number
+          const label = (interactive ? 'Centre on ' : 'Cast on ') + pointLabel(p, !!center)
           return (
             <g
               key={p.round.key}
               transform={'translate(' + x + ' ' + y + ')'}
               role={interactive ? 'button' : 'img'}
-              tabIndex={interactive ? 0 : undefined}
+              tabIndex={0}
               aria-label={label}
               onFocus={() => setHover(p)}
               onBlur={() => setHover(null)}
@@ -302,12 +307,7 @@ export function Plot({ points, center, all, local, map, manual, choose }: Props)
           </button>
         </div>
       )}
-      {hover && points.includes(hover) && (
-        <div className="tooltip">
-          {hover.round.date} · R{hover.round.number} ·{' '}
-          {hover.inside ? 'Inside area' : center ? 'Elsewhere' : 'Recorded'}
-        </div>
-      )}
+      {hover && points.includes(hover) && <div className="tooltip">{pointLabel(hover, !!center)}</div>}
       {!points.length && <span className="emptyMap">No qualifying casts</span>}
     </div>
   )

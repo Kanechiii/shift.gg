@@ -15,7 +15,7 @@ function game(session: number, ...points: (XY | null)[]): Round[] {
     ...first,
     key: `${session}-${i + 1}`,
     session,
-    startedAt: Date.parse(first.date) + session * 3600000,
+    startedAt: Date.parse(first.date) / 1000 + session * 3600,
     number: i + 1,
     casts: [{ ...first.casts[0], point }],
   }))

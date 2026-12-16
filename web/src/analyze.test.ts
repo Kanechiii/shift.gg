@@ -29,7 +29,7 @@ test('empty groups and small samples carry different warnings', () => {
   expect(empty.label).toBe('Insufficient coverage')
   const seven = run(Array.from({ length: 17 }, (_, i) => row(i, [0, 0], i < 7 ? 'with' : 'without')))
   expect(seven.warning).toBe('Small sample')
-  expect(seven.groups.with.dominant?.date).toBe('2026-01-01')
+  expect(seven.groups.with.dominant).toBeUndefined()
 })
 test('keep the baseline fixed, include the radius boundary and sort chronologically', () => {
   const s = run([row(7, [44, 30]), row(0, [3, 5]), row(1, [6, 9]), row(8, [44, 30]), row(9, [44, 30])])
@@ -87,4 +87,19 @@ test('same-day game order uses the start time and separates repeated session IDs
   expect(s.matches.map((m) => m.total)).toEqual([1, 1, 1])
   expect(s.center).toEqual([1, 2])
   expect(s.matches.map((m) => m.hits)).toEqual([1, 1, 0])
+})
+
+test('the latest share warns about small samples independently of possession coverage', async () => {
+  const { takeaway } = await import('./Panels')
+  const s = run([row(1, [0, 0]), row(7, [20, 0])])
+  expect(takeaway(s)).toMatch(/small sample/i)
+  expect(s.heldOut).toEqual({ hits: 0, qualified: 1 })
+})
+
+test('dominance needs ten observations in each group and ten in-area casts in the flagged group', () => {
+  const rows = Array.from({ length: 20 }, (_, i) => row(i, [0, 0], i < 10 ? 'with' : 'without'))
+  expect(run(rows).groups.with.dominant?.game).toBe('a')
+  expect(run(rows.slice(0, 19)).groups.with.dominant).toBeUndefined()
+  rows[9] = row(9, [25, 0], 'with')
+  expect(run(rows).groups.with.dominant).toBeUndefined()
 })

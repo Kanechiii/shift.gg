@@ -4,6 +4,7 @@ import sys
 import unicodedata
 
 MESSAGES = {
+    'agent': 'Keep agents on fictional inputs. Leave file exclusions and approval prompts enabled.',
     'distribution': 'Keep GRID inputs, extracts and real briefs outside Git, PRs and hosted tools. Use fictional examples.',
     'records': 'Remove records and credentials. Ask about a fictional schema or a synthetic failing test.',
     'assets': 'Use original fictional art. Hold unverified brands, models, likenesses and official artwork.',
@@ -31,7 +32,12 @@ def screen(message: str) -> list[str]:
                      r'extract|supplement|stl_data_dir|starter repo|raw (?:match|event|feed|data)|'
                      r'cache|match data|data dump|licensed|(?:local|real|private) (?:scouting )?(?:round|review|report|data|match|brief|record|export)|'
                      r'catalog export|event feed|review pdf|exported review|round records|(?:review|catalog|selection)\.json|derived (?:table|data)|totoong (?:laban|datos)')
+    agent = seen(r'\b(?:junie|jetbrains air|claude|codex|ai assistant|ai agent|coding agent|chatgpt)\b')
+    agent_input = sensitive or seen(r'--reference\b|(?:real|local|private) (?:screenshots?|logs?|output)')
+    relax = seen(r'(?:enable|use|turn on|activate|allow) (?:the )?brave mode\b|'
+                 r'(?:disable|remove|bypass|ignore|turn off|skip) (?:the )?\.aiignore\b')
     checks = {
+        'agent': relax or (agent and agent_input),
         'distribution': transfer and sensitive,
         'records': seen(r'seriesstate|includesfullstate|grid_event_id|player_id.{0,80}game_id|'
                         r'github_pat_|gh[pousr]_[a-z0-9]{20}|begin .*?private key|bearer [a-z0-9]{10}'),
