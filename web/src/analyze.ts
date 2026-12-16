@@ -97,7 +97,8 @@ function possession(rounds: Round[]) {
     return { map, attacker: counts('attacker'), defender: counts('defender') }
   })
 }
-const near = (a: XY, b: XY) => Math.hypot(a[0] - b[0], a[1] - b[1]) <= 5
+export const distance = (a: XY, b: XY) => Math.hypot(a[0] - b[0], a[1] - b[1])
+const near = (a: XY, b: XY) => distance(a, b) <= 5
 function densest(points: XY[]) {
   let best: XY | null = null,
     count = 0

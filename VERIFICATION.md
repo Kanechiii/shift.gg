@@ -1,12 +1,12 @@
 # Roundnote verification
 
-**366 fictional checks passed.** The two optional private checks were skipped for this revision.
+**394 fictional checks passed.** The two optional private checks were skipped for this revision.
 
 | Scope | Passed | What the checks cover |
 | --- | ---: | --- |
 | Python | 249 | 96 importer, catalog and server checks, 83 Git checks, 48 prompt checks, 10 input checks and 12 setup checks. |
-| TypeScript | 50 | Team totals, game identity, rounded range boundaries, pooled rates, medians, evidence links, stable game labels across filters and possession groups. |
-| Chromium | 67 | Four views at 12 widths from 320 to 1440 px. Offline art, three fictional maps, scale, keyboard navigation and live cast counts at maximum zoom, accessible period counts, five questions, draft recovery and fictional A4 briefs after match filtering. |
+| TypeScript | 68 | Team totals, stable game labels, rounded ranges, one-cast sensitivity, timing spread, distance, evidence links, practice pair ties and loadout groups. |
+| Chromium | 77 | Four views at 12 widths from 320 to 1440 px. Offline art, three fictional maps, keyboard navigation, zoom counts, period filters, evidence links, draft recovery and all eight questions on A4 with two marked rounds and a short note. |
 | Local reference | Skipped | Reconcile results, timing, possession and coverage for completed games. Check the picker, grid, both periods, review questions, marked rounds, private print view and loopback requests. |
 
 ## Repeat locally
@@ -17,18 +17,20 @@ In temporary repositories, clean commits passed and forced data additions failed
 
 ## Tool record
 
-The Linux run used Python 3.12, Node.js 24, Chromium 158 and PyCharm Community 2022.3.3. We ran PyCharm’s command-line tools on source only. Reinspection cleared the verifier control-flow warning. Remaining suggestions concern spelling, test doubles, XML aliases and regular expressions. The IDE also warned about a package catalog refresh and the optional Zstandard CFFI skeleton. Dependency installation and compressed-stream tests succeeded separately.
+The Linux run used Python 3.12, Node.js 24 and Chromium 158. Earlier source checks used PyCharm Community 2022.3.3 command-line tools. Reinspection cleared the verifier control-flow warning. Remaining suggestions concern spelling, test doubles, XML aliases and regular expressions. The IDE also warned about a package catalog refresh and the optional Zstandard CFFI skeleton. Dependency installation and compressed-stream tests succeeded separately.
 
 ```sh
 "$PYCHARM_HOME/bin/format.sh" -allowDefaults -r -m '*.py' "$PWD/scout" "$PWD/tests" "$PWD/tools"
 "$PYCHARM_HOME/bin/inspect.sh" "$PWD" "$PWD/tools/roundnote.xml" "$PWD/../inspection-results" -d "$PWD/scout" -v2
 ```
 
-The advisory checker covers fictional reviews and flags requests for private inputs. We tested the exclusion patterns with Git and the verification preset through its Python module. The project owner supplied Junie’s read-only findings. We reproduced all five. Subscription activation and IDE plugin enforcement remain unverified.
+The advisory checker covers fictional reviews and flags requests for private inputs. We tested the exclusion patterns with Git and the verification preset through its Python module. We reproduced Junie’s follow-up findings with fictional tests before fixing them. They covered per-game warnings, distance labels, incomplete evidence links and draft recovery after multiple filter changes. Subscription activation and IDE plugin enforcement remain unverified.
+
+Additional offline Chromium checks at 320 and 390 px verified keyboard navigation, zoom counts and the accessibility tree. The A4 consistency brief kept the practice examples, two marks, a short note and the disclaimer on one page.
 
 ## Still open
 
 - Partial snapshots leave inventory unknown in the fictional test. Coverage on licensed feeds remains unverified for this revision.
-- Native Windows, interactive PyCharm startup, physical phones, Firefox and Safari remain unverified.
+- Native Windows, interactive PyCharm startup, physical phones, screen readers, Firefox and Safari remain unverified.
 - Have a teammate explain the outlier, unknown inventory and small sample, then print a brief independently.
 - Before any release, review eligibility, active data access, asset rights, Riot policies, open-source license visibility, judge access and the [submission checklist](https://cloud9.devpost.com/rules). Keep the repository private until release approval. The submission requires a public repository and a direct link to the workflow story.

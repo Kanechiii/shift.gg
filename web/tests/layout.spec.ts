@@ -5,7 +5,7 @@ async function layout(page: Page, width: number) {
     const out: string[] = []
     if (document.documentElement.scrollWidth > w) out.push('page')
     for (const el of document.querySelectorAll<HTMLElement>(
-      'header,.card,.gridrow,.flowButtons,.finding,dialog,button,.evTitle,.topics,.trend,.periodRail,.periodOptions,.periodReport,.titleRow,.scope,.eRow,.filters,.plot',
+      'header,.card,.gridrow,.flowButtons,.finding,dialog,button,.evTitle,.topics,.trend,.periodRail,.periodOptions,.periodReport,.titleRow,.scope,.eRow,.filters,.plot,.focusText,.practiceRounds,.loadoutRate',
     )) {
       const b = el.getBoundingClientRect()
       if (!b.width || !b.height) continue
@@ -27,6 +27,12 @@ for (const width of [320, 375, 440, 600, 760, 761, 820, 900, 981, 1024, 1280, 14
       await expect(button).toHaveAttribute('aria-pressed', 'true')
       await layout(page, width)
       if (tab === 'Utility') {
+        await page.getByRole('button', { name: 'Open practice pair' }).click()
+        await layout(page, width)
+        await page.getByRole('button', { name: 'How did loadouts compare?' }).click()
+        await page.getByRole('button', { name: 'Check known inventory' }).click()
+        await expect(page.getByTestId('evidence-count')).toHaveText('42 rounds')
+        await layout(page, width)
         await page.getByRole('button', { name: /^Latest game, 10 casts$/ }).click()
         await page.getByRole('button', { name: 'Outside the earlier range?' }).click()
         await layout(page, width)

@@ -41,6 +41,7 @@ web/index.html
 web/package-lock.json
 web/package.json
 web/playwright.config.ts
+web/src/Coaching.tsx
 web/src/Insights.tsx
 web/src/Overview.tsx
 web/src/Panels.tsx
@@ -49,6 +50,8 @@ web/src/Review.tsx
 web/src/Samples.tsx
 web/src/analyze.test.ts
 web/src/analyze.ts
+web/src/coaching.css
+web/src/coaching.test.ts
 web/src/contrast.test.ts
 web/src/contrast.ts
 web/src/cover.webp
@@ -68,6 +71,7 @@ web/src/scouting.test.ts
 web/src/scouting.ts
 web/src/style.css
 web/tests/access.spec.ts
+web/tests/coaching.spec.ts
 web/tests/historical-review.spec.ts
 web/tests/layout.spec.ts
 web/tests/local.spec.ts

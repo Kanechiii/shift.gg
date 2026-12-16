@@ -16,11 +16,19 @@ Codex added a fictional test in which a cast is reversed. The importer removed t
 
 In **Review questions**, choose **What changed?** and **Review exceptions**. The seven fictional exceptions open directly. The [browser test](web/tests/scouting.spec.ts) repeats this across four questions and checks that the page makes no requests.
 
-A pooled average can hide variation. We added a fifth question, **Outside the earlier range?** The latest fictional share of 30% falls below all three earlier games (60–80%). Choose **Inspect 7 exceptions** to check the evidence. [Tests](web/tests/periods.spec.ts) keep the scale fixed and withhold the automatic recommendation after a coach moves the area.
+A pooled average can hide variation. Choose **Outside the earlier range?** The latest fictional share of 30% falls below all three earlier games (60–80%). Choose **Inspect 7 exceptions** to check the evidence. [Tests](web/tests/periods.spec.ts) keep the scale fixed and withhold the automatic recommendation after a coach moves the area.
+
+## Testing a coaching suggestion
+
+Could a single cast change the conclusion? In the fictional case, moving one latest cast across the boundary gives 20% or 40%. Both stay below 60–80%. **Open practice pair** then finds two casts at 14.6 seconds without changing the coach’s marks. [Browser tests](web/tests/coaching.spec.ts) check the supporting rounds and printed brief.
+
+A [test Codex wrote](web/src/coaching.test.ts) exposed a tie between two equal timing gaps. Decimal subtraction picked the later round. Comparing integer microseconds restored the earliest pair. The coach decides whether the difference was intentional.
 
 ## What Junie caught
 
 In a read-only review, Junie predicted a misleading 100% headline. We reproduced it with three fictional earlier casts and two latest casts without reliable positions. All three earlier casts helped define the area. None could verify whether it repeated. The [browser regression](web/tests/plots.spec.ts) now requires a dash for the latest share and **0/2 reliable** in the brief. A separate [test](web/tests/periods.spec.ts) checks that moving the area removes directional findings and keeps its exploratory label in print.
+
+Junie also flagged a timing tie. On fictional Forge attack, two time bands each contained 12 casts. **Review timing** opened only the first 12. We reproduced the gap in Chromium and changed the link to open all 24 in round order. The [test](web/tests/coaching.spec.ts) also checks that clearing the filter restores all 33 rounds.
 
 ## What PyCharm caught
 
@@ -45,4 +53,4 @@ These counts measure interface actions in a scripted fictional case. Coach speed
 
 - See [Verification](VERIFICATION.md) for checks and limitations.
 - AI assisted development. The dashboard calculates results locally and makes no AI requests.
-- We used PyCharm Community’s command-line formatter and inspections, Codex for implementation and tests, and OpenAI image generation for the fictional cover. We checked Junie’s five static findings with fictional regressions.
+- We used PyCharm Community’s command-line formatter and inspections, Codex for implementation and tests, and OpenAI image generation for the fictional cover. We checked Junie’s static findings with fictional regressions.
