@@ -474,3 +474,263 @@ def test_partial_snapshot_cannot_confirm_inventory_or_timing(tmp_path):
     row, = load(tmp_path, ['8']).rounds
     assert row['inventory'] == 'unknown' and row['loadout'] is None
     assert row['issue'] == 'Missing round boundary'
+
+
+@pytest.mark.parametrize('problem', ['opponent', 'duplicate', 'round_flag', 'number', 'round_id'])
+def test_only_unambiguous_indexed_finals_contribute(tmp_path, problem):
+    events = map_pair()
+    finals = events[-1]['seriesState']['games']
+    segment = finals[0]['segments'][0]
+    if problem == 'opponent':
+        finals[0]['teams'][1]['id'] = segment['teams'][1]['id'] = 'unindexed'
+    elif problem == 'duplicate':
+        finals.append(finals[0])
+    elif problem == 'round_flag':
+        segment['finished'] = 'false'
+    elif problem == 'number':
+        segment['sequenceNumber'] = True
+    else:
+        segment['id'] = None
+    save(tmp_path, events)
+    review = load(tmp_path, ['8'])
+    assert [r['game'] for r in review.rounds] == ['beta']
+    assert review.warnings
+
+
+@pytest.mark.parametrize('field', ['includesFullState', 'started', 'valid'])
+def test_ambiguous_freeze_snapshot_cannot_confirm_team_observations(tmp_path, field):
+    events = scored()
+    freeze = events[1]
+    if field == 'started':
+        freeze['seriesState']['games'][0][field] = 'false'
+    elif field == 'valid':
+        freeze['seriesState'][field] = False
+    else:
+        freeze[field] = 'false'
+    save(tmp_path, events)
+    row, = load(tmp_path, ['8']).rounds
+    assert (row['inventory'], row['loadout'], row['casts']) == ('unknown', None, [])
+    assert row['issue'] == 'Missing round boundary'
+    assert row['won'] is True and row['planted'] is True
+
+
+@pytest.mark.parametrize('stamp', ['2026-08-11T10:00:00', 'unusable', 1])
+def test_bad_game_clock_cannot_invent_a_date(tmp_path, stamp):
+    events = scored()
+    events[-1]['seriesState']['games'][0]['startedAt'] = stamp
+    save(tmp_path, events)
+    row, = load(tmp_path, ['8']).rounds
+    assert row['date'] == 'Undated' and row['startedAt'] is None
+
+
+def test_missing_optional_roster_keeps_independent_team_observations(tmp_path):
+    events = scored()
+    del events[-1]['seriesState']['games'][0]['teams'][0]['players']
+    save(tmp_path, events)
+    row, = load(tmp_path, ['8']).rounds
+    assert row['issue'] == 'Uncertain roster' and row['casts'] == []
+    assert row['won'] is True and row['loadout'] == 12345
+
+
+def test_reversing_another_game_does_not_erase_the_active_round(tmp_path):
+    events = scored()
+    events.insert(1, event('game-!started-round', 'other', '1'))
+    save(tmp_path, events)
+    row, = load(tmp_path, ['8']).rounds
+    assert row['loadout'] == 12345
+
+
+@pytest.mark.parametrize('fault', ['time', 'position', 'quality', 'coordinate'])
+def test_unreliable_origin_keeps_the_cast_and_explains_the_gap(tmp_path, fault):
+    events = scored()
+    events.insert(1, event('player-used-ability', '0', 'echo', id='first'))
+    save(tmp_path, events)
+    row = dict(grid_event_id='first', game_id='beta', player_id='0', in_grid=True, ability='echo',
+               occurred_at='2026-08-11T10:00:01Z', quality='ok', interpolated=dict(position=dict(x=0, y=0)))
+    if fault == 'time':
+        row['occurred_at'] = 'private-marker'
+    elif fault == 'position':
+        row['interpolated'] = 'private-marker'
+    elif fault == 'quality':
+        row['quality'] = 'private-marker'
+    else:
+        row['interpolated']['position']['x'] = True
+    folder = tmp_path / 'val-ability-supplements'
+    folder.mkdir()
+    (folder / '8.jsonl.zst').write_bytes(zstandard.ZstdCompressor().compress(json.dumps(row).encode()))
+    review = load(tmp_path, ['8'])
+    result, = review.rounds
+    cast, = result['casts']
+    assert cast['point'] is None and cast['second'] == 1 and result['won'] is True
+    assert any('cast origins' in w for w in review.warnings)
+    assert 'private-marker' not in repr(review)
+
+
+def test_quality_warnings_are_distinct_and_explain_unknowns(tmp_path):
+    events = map_pair()
+    for final in events[-1]['seriesState']['games']:
+        final['startedAt'] = 'no timezone'
+    for freeze in (events[1], events[5]):
+        freeze['seriesState']['games'][0]['teams'][0]['players'] = []
+    save(tmp_path, events)
+    warnings = load(tmp_path, ['8']).warnings
+    assert len(set(warnings)) == len(warnings)
+    for topic in ('start time', 'buy-end', 'round results'):
+        assert any(topic in w for w in warnings)
+
+
+def test_clean_game_has_no_quality_warnings(tmp_path):
+    events = scored()
+    save(tmp_path, events)
+    review = load(tmp_path, ['8'])
+    # Existing round-level exclusion is independent of team and date diagnostics.
+    assert review.rounds[0]['issue'] == 'Missing ability supplement'
+    assert not review.warnings
+
+
+@pytest.mark.parametrize('part', ['checksum', 'next_frame'])
+def test_truncated_stream_never_returns_a_plausible_final(tmp_path, part):
+    save(tmp_path, scored())
+    path = tmp_path / 'val/events_8_grid.jsonl.zst'
+    complete = zstandard.ZstdCompressor(write_checksum=True).compress(
+        zstandard.ZstdDecompressor().decompress(path.read_bytes()))
+    path.write_bytes(complete[:-1] if part == 'checksum' else complete + complete[:6])
+    with pytest.raises(ValueError, match='unreadable'):
+        load(tmp_path, ['8'])
+
+
+def test_stream_accepts_split_and_unterminated_utf8_lines(tmp_path):
+    from scout.importer import stream
+    path = tmp_path / 'fiction.zst'
+    message = json.dumps('a' * 5000 + 'é', ensure_ascii=False).encode()
+    compressor = zstandard.ZstdCompressor()
+    chunks = [b'\n' + message[:-2], message[-2:] + b'\r\n', b'  \n42']
+    path.write_bytes(b''.join(compressor.compress(chunk) for chunk in chunks))
+    assert list(stream(path)) == ['a' * 5000 + 'é', 42]
+
+
+def test_ambiguous_freeze_game_keeps_independent_results(tmp_path):
+    events = scored()
+    games = events[1]['seriesState']['games']
+    games.append(game('beta', False))
+    save(tmp_path, events)
+    row, = load(tmp_path, ['8']).rounds
+    assert row['won'] is True and row['inventory'] == 'unknown'
+    assert row['loadout'] is None and row['issue'] == 'Missing round boundary'
+
+
+def test_unrepresentable_loadout_is_not_rounded_for_the_browser(tmp_path):
+    events = scored()
+    events[1]['seriesState']['games'][0]['teams'][0]['loadoutValue'] = 2**53 + 1
+    save(tmp_path, events)
+    assert load(tmp_path, ['8']).rounds[0]['loadout'] is None
+
+
+@pytest.mark.parametrize('drop', ['score', 'team_id', 'round_teams', 'round_team_id', 'round_type',
+                                  'segments', 'teams', 'bad_score', 'bad_team', 'bad_segment'])
+def test_damaged_final_keeps_other_games_and_selected_series(tmp_path, drop):
+    from scout.importer import Diagnostic
+
+    events = map_pair()
+    final = events[-1]['seriesState']['games'][0]
+    segment = final['segments'][0]
+    if drop == 'score':
+        del final['teams'][0]['score']
+    elif drop == 'team_id':
+        del final['teams'][1]['id']
+    elif drop == 'round_teams':
+        del segment['teams']
+    elif drop == 'round_team_id':
+        del segment['teams'][1]['id']
+    elif drop == 'round_type':
+        del segment['type']
+    elif drop == 'bad_score':
+        final['teams'][0]['score'] = True
+    elif drop == 'bad_team':
+        segment['teams'] = [None, None]
+    elif drop == 'bad_segment':
+        final['segments'] = [None]
+    else:
+        del final[drop]
+    write_indexes(tmp_path, [game_row('alpha'), game_row('beta'), game_row('gamma', '9')])
+    write_feed(tmp_path, events)
+    write_feed(tmp_path, feed('gamma'), '9')
+    review = load(tmp_path, ['8', '9'])
+    assert sorted(r['game'] for r in review.rounds) == ['beta', 'gamma']
+    assert Diagnostic.OMITTED in review.warnings
+    assert {Diagnostic.SCORE, Diagnostic.TEAMS}.intersection(review.warnings)
+
+
+@pytest.mark.parametrize('drop', ['teams', 'team_id', 'round_id', 'segments', 'bad_teams', 'wrong_team'])
+def test_incomplete_freeze_preserves_only_independent_results(tmp_path, drop):
+    events = scored()
+    freeze = events[1]['seriesState']['games'][0]
+    if drop == 'team_id':
+        del freeze['teams'][0]['id']
+    elif drop == 'round_id':
+        del freeze['segments'][0]['id']
+    elif drop == 'bad_teams':
+        freeze['teams'] = None
+    elif drop == 'wrong_team':
+        freeze['teams'][1]['id'] = 'unindexed'
+    else:
+        del freeze[drop]
+    save(tmp_path, events)
+    row, = load(tmp_path, ['8']).rounds
+    assert row['won'] is True and row['planted'] is True
+    assert row['issue'] == 'Missing round boundary'
+    assert (row['inventory'], row['loadout'], row['casts']) == ('unknown', None, [])
+
+
+@pytest.mark.parametrize('ending', [b'', b'\n'])
+def test_line_limit_applies_before_parsing_even_across_frames(tmp_path, ending):
+    from scout.importer import stream
+    path = tmp_path / 'oversized.zst'
+    compress = zstandard.ZstdCompressor().compress
+    first = b'"' + b'x' * (1024 * 1024 - 2)
+    path.write_bytes(compress(first) + compress(b'x"' + ending))
+    with pytest.raises(ValueError, match='line'):
+        list(stream(path))
+    path.write_bytes(compress(first) + compress(b'"\n42'))
+    assert [len(v) if isinstance(v, str) else v for v in stream(path)] == [len(first) - 1, 42]
+
+
+def test_supplement_retains_only_join_and_observation_fields(tmp_path, monkeypatch):
+    from scout import importer
+
+    events = scored()
+    events.insert(1, event('player-used-ability', '0', 'echo', id='first'))
+    save(tmp_path, events)
+    row = dict(grid_event_id='first', game_id='beta', player_id='0', in_grid=True, ability='echo',
+               occurred_at='2026-08-11T10:00:01Z', quality='ok', unused='discard-me',
+               interpolated=dict(unused='discard-me', position=dict(x=100, y=-50, unused='discard-me')))
+    folder = tmp_path / 'val-ability-supplements'
+    folder.mkdir()
+    (folder / '8.jsonl.zst').write_bytes(zstandard.ZstdCompressor().compress(json.dumps(row).encode()))
+    sessions = importer._sessions
+
+    def inspect(path, entry, supplement):
+        assert 'discard-me' not in repr(supplement)
+        yield from sessions(path, entry, supplement)
+
+    monkeypatch.setattr(importer, '_sessions', inspect)
+    result, = load(tmp_path, ['8']).rounds
+    assert result['casts'][0]['point'] == [1, -.5]
+
+
+def test_highly_compressed_line_is_stopped_before_full_expansion(tmp_path):
+    from scout.importer import _blocks, stream
+
+    path = tmp_path / 'repeated.zst'
+    path.write_bytes(zstandard.ZstdCompressor().compress(b' ' * (4 * 1024 * 1024)))
+    assert len(next(_blocks(path))) <= 1024 * 1024
+    with pytest.raises(ValueError, match='line'):
+        list(stream(path))
+
+
+def test_oversized_selected_input_has_a_private_error(tmp_path):
+    save(tmp_path, feed('alpha'))
+    path = tmp_path / 'val/events_8_grid.jsonl.zst'
+    path.write_bytes(zstandard.ZstdCompressor().compress(b' ' * (1024 * 1024 + 1)) + path.read_bytes())
+    with pytest.raises(ValueError, match='^Selected files are missing or unreadable[.]$'):
+        load(tmp_path, ['8'])

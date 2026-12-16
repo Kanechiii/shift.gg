@@ -22,6 +22,12 @@ From a configured environment, check the four-match reference with `python -m sc
 
 The local service binds to `127.0.0.1`. Use a trusted computer. Other processes on that computer can access the service. Keep reports and printed copies private. Stop with Ctrl+C. See [the walkthrough](SETUP.md) for access and setup.
 
+### What the local service checks
+
+The picker and direct review use the same [review schema](schema/review.json). Each review covers one team and patch. A game is identified by match, session and game ID. Keep that identity when comparing rounds. A missing cast origin stays empty, and a confirmed zero loadout stays zero. Warnings cover the loaded sample. Each round’s issue explains its exclusion from utility analysis.
+
+If a selection fails, check the two indexes and the selected files privately. A damaged final game triggers a warning. Every selected series must still contribute a completed round. Conflicting indexes, incomplete compressed streams and lines over 1 MiB block the import. Retry the selection or cancel to keep the current draft.
+
 ## Read the numbers
 
 | Measure | Meaning |
