@@ -199,7 +199,8 @@ export function ReviewPage({
       const saved = drafts.current.get(nextKey)
       mark(saved?.keys ?? [])
       setNote(saved?.note ?? '')
-      setPrevious(hasDraft && !saved ? f : null)
+      if (saved) setPrevious(null)
+      else if (hasDraft) setPrevious(f)
     }
     setF(next)
     setTopic('area')
@@ -450,10 +451,10 @@ export function ReviewPage({
           topic={topic}
           choose={setTopic}
           finding={findings[topic]}
-          open={({ game, state, inventory, band, group }) => {
+          open={({ game, state, band, group }) => {
             if (group) return inspectGroup(group)
             if (mode === 'Utility' && topic === 'variation') return inspectPeriod('latest', state, true)
-            inspect(game, state, inventory)
+            inspect(game, state)
             if (band != null) setTimeBand(band)
           }}
         />
@@ -744,8 +745,8 @@ export function ReviewPage({
                 covered game separately. The range question compares rounded percentages. The change in
                 percentage points (pp) compares the unrounded latest share with all earlier casts pooled. The
                 median measures seconds from round start. Timing spread is the median absolute difference from
-                each period’s median cast time. It needs at least two casts. Distance measures how far origins
-                were from the same automatic centre in metres.
+                each period’s median cast time. It needs at least two casts. Both periods use the same centre.
+                Earlier casts helped place it, so a larger latest distance alone cannot establish a shift.
               </p>
               <h3>Check the review focus</h3>
               <p>

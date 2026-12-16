@@ -1,5 +1,13 @@
 import type { Match, State, Summary } from './analyze'
-import { assess, rangeLabel, spreadLabel, splitGames, type Periods } from './periods'
+import {
+  assess,
+  coverageWarning,
+  distanceLabel,
+  rangeLabel,
+  spreadLabel,
+  splitGames,
+  type Periods,
+} from './periods'
 import { timing, loadoutGroups, type Count, type Economy, type EvidenceGroup } from './scouting'
 
 export const topics = {
@@ -18,7 +26,6 @@ export type Link = {
   game?: Match
   state?: State
   band?: number
-  inventory?: 'with'
   group?: EvidenceGroup
 }
 export type Finding = { answer: string; advice: string; link?: Link }
@@ -95,7 +102,7 @@ export function reviewFocus(s: Summary, periods = splitGames(s)) {
   return { ...assessment, coverage, headline, link: latestEvidence(periods, 'Open') }
 }
 
-function variation(periods: Periods | null, manual: boolean): Finding {
+function variation(periods: Periods | null, manual: boolean, warning: string): Finding {
   if (manual)
     return {
       answer:
@@ -110,7 +117,6 @@ function variation(periods: Periods | null, manual: boolean): Finding {
   const { earlier, latest, range } = periods
   const link = latestEvidence(periods, 'Inspect')
   const answer = `The latest share (${Math.round(latest.rate)}%) was ${range.position} the earlier range (${rangeLabel(range)} across ${range.games} games). Median time after round start was ${earlier.median.toFixed(1)} s in earlier games and ${latest.median.toFixed(1)} s in the latest.`
-  const warning = periods.small ? 'Small sample. ' : ''
   if (range.position === 'within')
     return {
       answer,
@@ -141,7 +147,13 @@ function comparison(s: Summary): Finding {
     advice:
       caution(Math.min(a.qualified, b.qualified)) +
       'Review both groups by game. Possession can be recorded after a cast, so a difference cannot establish cause.',
-    link: { label: 'Review possession', inventory: 'with' },
+    link: {
+      label: 'Review possession',
+      group: {
+        label: 'Both inventory groups',
+        rows: s.rows.filter((e) => e.cast?.point && e.round.inventory !== 'unknown'),
+      },
+    },
   }
 }
 
@@ -154,6 +166,12 @@ function when(s: Summary): Finding {
   const bands = timing(s)
   const top = Math.max(...bands.map((b) => b.rows.length))
   const leaders = bands.filter((b) => b.rows.length === top)
+  const link: Link = { label: 'Review timing' }
+  if (leaders.length === 1) link.band = bands.indexOf(leaders[0])
+  else {
+    const tied = new Set(leaders.flatMap((band) => band.rows))
+    link.group = { label: 'Tied timing bands', rows: s.rows.filter((row) => tied.has(row)) }
+  }
   return {
     answer:
       leaders.map((b) => b.label).join(' and ') +
@@ -165,7 +183,7 @@ function when(s: Summary): Finding {
     advice:
       caution(s.points.length) +
       'Compare individual times from round start. Each round contributes only its first reliable cast.',
-    link: { label: 'Review timing', band: bands.indexOf(leaders[0]) },
+    link,
   }
 }
 
@@ -202,18 +220,18 @@ function sensitivity(s: Summary, periods: Periods | null): Finding {
   }
 }
 
-function consistency(s: Summary, periods: Periods | null): Finding {
+function consistency(s: Summary, periods: Periods | null, warning: string): Finding {
   if (!periods)
     return {
       answer: 'Consistency comparison unavailable.',
       advice: 'Choose ordered games with reliable origins in both periods.',
     }
-  const { earlier, latest, small } = periods
+  const { earlier, latest } = periods
   return {
     answer: `${earlier.points.length} earlier and ${latest.points.length} latest casts. ${consistencyText(periods)}`,
     advice:
-      (small ? 'Small sample. ' : '') +
-      'Spread measures the typical difference from each period’s median cast time. Distance uses the same earlier centre.',
+      warning +
+      'Spread measures the typical difference from each period’s median cast time. The earlier casts helped set the centre, so their distances can be smaller by design.',
     link: {
       label: 'Check reliable casts',
       group: { label: 'Reliable casts', rows: s.rows.filter((e) => e.cast?.point) },
@@ -221,9 +239,10 @@ function consistency(s: Summary, periods: Periods | null): Finding {
   }
 }
 
-export function consistencyText({ earlier, latest }: Periods) {
+export function consistencyText(periods: Periods) {
+  const { earlier, latest } = periods
   const spread = (x: number | null) => (x == null ? 'unavailable' : spreadLabel(x))
-  return `Timing spread · ${spread(earlier.timeSpread)} → ${spread(latest.timeSpread)}. Median distance · ${earlier.distance.toFixed(1)} m → ${latest.distance.toFixed(1)} m.`
+  return `Timing spread · ${spread(earlier.timeSpread)} → ${spread(latest.timeSpread)}. Median distance · ${distanceLabel(periods)}.`
 }
 
 function loadout(s: Summary, economy: Economy): Finding {
@@ -253,12 +272,14 @@ export function questions(
   economy = loadoutGroups(s),
 ): Record<Topic, Finding> {
   const exploratory = manual || s.manual
-  const range = variation(periods, exploratory)
+  const coverage = coverageWarning(periods)
+  const warning = coverage ? coverage.reason + ' ' : ''
+  const range = variation(periods, exploratory, warning)
   return {
     area: exploratory ? range : area(s),
     variation: range,
     sensitivity: exploratory ? range : sensitivity(s, periods),
-    consistency: exploratory ? range : consistency(s, periods),
+    consistency: exploratory ? range : consistency(s, periods, warning),
     loadout: loadout(s, economy),
     timing: when(s),
     inventory: exploratory ? range : comparison(s),

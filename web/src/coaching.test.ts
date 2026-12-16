@@ -118,6 +118,9 @@ test('timing spread uses the period median and distances keep the unchanged earl
   const p = splitGames(sample(rounds))!
   expect(p.earlier).toMatchObject({ median: 2, timeSpread: 1.5, distance: 0 })
   expect(p.latest).toMatchObject({ median: 3, timeSpread: 2, distance: 3.5 })
+  const distance = questions(sample(rounds)).consistency.answer.split('Median distance')[1]
+  expect(distance).toMatch(/earlier.*placed.*0\.0 m.*latest.*3\.5 m/i)
+  expect(distance).not.toContain('→')
   const one = splitGames(sample([...rounds.slice(0, 5), { ...rounds[5], casts: [] }]))!
   expect(one.latest).toMatchObject({ median: 0, timeSpread: null, distance: 5 })
   expect(one.latest.points).toHaveLength(1)
@@ -231,4 +234,48 @@ test('sensitivity describes a bounded change when every cast is on the same side
   expect(outside.answer).toContain('0–10%')
   expect(inside.answer).toContain('90–100%')
   for (const result of [outside, inside]) expect(result.answer).toMatch(/at most one/i)
+})
+
+test('a pooled sample cannot hide a small game in the range and consistency answers', () => {
+  const s = sample([...game(1, 1, 1), ...game(2, 12, 20), ...game(3, 4, 12)])
+  expect(assess(s).level).toBe('thin')
+  const q = questions(s)
+  expect(q.variation.answer).toContain('60–100%')
+  for (const finding of [q.variation, q.consistency, q.sensitivity])
+    expect.soft(finding.advice).toContain(assess(s).reason)
+  expect(splitGames(s)?.small).toBe(true)
+})
+
+test('range and consistency flag unreliable positions even with ten reliable casts per game', () => {
+  const lost = { ...game(3, 1, 11)[10], casts: [{ ...seed.casts[0], point: null }] }
+  const s = sample([...three, lost])
+  expect(assess(s).level).toBe('gaps')
+  const q = questions(s)
+  for (const finding of [q.variation, q.consistency, q.sensitivity])
+    expect.soft(finding.advice).toContain(assess(s).reason)
+})
+
+test('tied timing bands open all leaders in round order and omit nonleaders', () => {
+  const rounds = game(1, 5, 5)
+  const times = [15, 5, 21, 15, 5]
+  rounds.forEach((r, i) => {
+    r.casts[0].second = times[i]
+  })
+  const q = questions(sample(rounds)).timing
+  expect(q.answer).toContain('tied at 2/5')
+  expect(q.link?.group?.rows.map((e) => e.round.number)).toEqual([1, 2, 4, 5])
+  expect(q.link?.band).toBeUndefined()
+  const tie = questions(sample(rounds.filter((r) => r.number !== 3))).timing
+  expect(tie.link?.group?.rows).toHaveLength(4)
+})
+
+test('possession comparison opens both denominators without missing positions or unknown inventory', () => {
+  const q = questions(demo).inventory
+  const rows = q.link?.group?.rows
+  expect(rows?.length).toBe(demo.groups.with.qualified + demo.groups.without.qualified)
+  expect(rows?.map((e) => e.round.key)).toEqual(
+    demo.rows.filter((e) => e.cast?.point && e.round.inventory !== 'unknown').map((e) => e.round.key),
+  )
+  expect(rows?.filter((e) => e.round.inventory === 'with')).toHaveLength(13)
+  expect(rows?.filter((e) => e.round.inventory === 'without')).toHaveLength(25)
 })

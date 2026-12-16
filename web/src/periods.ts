@@ -52,10 +52,15 @@ export function splitGames(s: Summary) {
     latest,
     range: rates.length < 2 ? null : { low, high, games: rates.length, position },
     change: latest.rate - earlier.rate,
-    small: Math.min(earlier.points.length, latest.points.length) < 10,
+    small: s.matches.some((game) => game.qualified < 10),
+    gaps: s.rows.some((row) => row.state === 'Unreliable position'),
   }
 }
 export type Periods = NonNullable<ReturnType<typeof splitGames>>
+
+export function distanceLabel({ earlier, latest }: Periods) {
+  return `Earlier (placed area) ${earlier.distance.toFixed(1)} m · Latest ${latest.distance.toFixed(1)} m`
+}
 
 export function spreadLabel(value: number | null) {
   return value === null ? '—' : value.toFixed(1) + ' s'
@@ -73,6 +78,20 @@ export function changeLabel(change: number) {
   const magnitude = Math.abs(change)
   const amount = magnitude < 0.05 ? '<0.1' : +magnitude.toFixed(1)
   return (change < 0 ? '−' : '+') + amount + ' pp'
+}
+
+export function coverageWarning(periods: Periods | null) {
+  if (periods?.small)
+    return {
+      level: 'thin',
+      reason: 'Small sample. At least one game has fewer than 10 reliable casts.',
+    } as const
+  if (periods?.gaps)
+    return {
+      level: 'gaps',
+      reason: 'Some recorded casts have no reliable origin. Review those gaps first.',
+    } as const
+  return null
 }
 
 type Assessment = {
@@ -104,18 +123,8 @@ export function assess(s: Summary, periods = splitGames(s)): Assessment {
   )
   const changes = rates.some((rate) => positionOf(rate, range.low, range.high) !== range.position)
   const check = { low: rates[0], high: rates[1], changes }
-  if (s.matches.some((m) => m.qualified < 10))
-    return {
-      level: 'thin',
-      reason: 'Small sample. At least one game has fewer than 10 reliable casts.',
-      check,
-    }
-  if (s.rows.some((e) => e.state === 'Unreliable position'))
-    return {
-      level: 'gaps',
-      reason: 'Some recorded casts have no reliable origin. Review those gaps first.',
-      check,
-    }
+  const warning = coverageWarning(periods)
+  if (warning) return { ...warning, check }
   if (changes)
     return {
       level: 'sensitive',
