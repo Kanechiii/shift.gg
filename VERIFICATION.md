@@ -1,12 +1,12 @@
 # Roundnote verification
 
-**345 fictional checks passed.** The two optional private checks were skipped for this revision.
+**357 fictional checks passed.** The two optional private checks were skipped for this revision.
 
 | Scope | Passed | What the checks cover |
 | --- | ---: | --- |
 | Python | 249 | 96 importer, catalog and server checks, 83 Git checks, 48 prompt checks, 10 input checks and 12 setup checks. |
-| TypeScript | 38 | Team totals, game identity, earlier ranges, pooled rates, medians, evidence links, uncertain chronology and possession groups. |
-| Chromium | 58 | Four views at 12 widths from 320 to 1440 px. Offline art, three fictional maps, scale, keyboard access, accessible period counts, five questions, draft recovery and a fictional A4 brief. |
+| TypeScript | 46 | Team totals, game identity, rounded range boundaries, pooled rates, medians, evidence links, selection-aware game labels and possession groups. |
+| Chromium | 62 | Four views at 12 widths from 320 to 1440 px. Offline art, three fictional maps, scale, keyboard navigation at maximum zoom, accessible period counts, five questions, draft recovery and a fictional A4 brief. |
 | Local reference | Skipped | Reconcile results, timing, possession and coverage for completed games. Check the picker, grid, both periods, review questions, marked rounds, private print view and loopback requests. |
 
 ## Repeat locally

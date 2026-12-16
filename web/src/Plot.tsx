@@ -174,6 +174,7 @@ function pointLabel(p: Point, area: boolean) {
 export function Plot({ points, center, all, local, map, manual, choose }: Props) {
   const [zoom, setZoom] = useState(1)
   const [hover, setHover] = useState<Point | null>(null)
+  const [focusedKey, setFocusedKey] = useState<string | null>(null)
   const id = useId().replace(/[^a-z0-9]/gi, '')
   const xs = all.map((p) => p.xy[0]),
     ys = all.map((p) => p.xy[1])
@@ -192,9 +193,20 @@ export function Plot({ points, center, all, local, map, manual, choose }: Props)
   const view = (p: XY): XY => (local ? [p[0], 2 * mid[1] - p[1]] : p)
   if (local && zoom !== 1) vb[1] = view(aim)[1] - h / zoom / 2
   const active = center ? view(center) : null
+  const visible = points.filter(({ xy }) => {
+    const [x, y] = view(xy)
+    return x >= vb[0] && x <= vb[0] + vb[2] && y >= vb[1] && y <= vb[1] + vb[3]
+  })
+  const entry = visible.find((p) => p.round.key === focusedKey) ?? visible[0]
   return (
     <div className={local ? 'plot metricGrid' : 'plot'} data-plot="">
-      <svg className="arena" viewBox={vb.join(' ')} aria-label={map + ' estimated cast origins'} role="group">
+      <svg
+        className="arena"
+        viewBox={vb.join(' ')}
+        aria-label={map + ' estimated cast origins'}
+        role="group"
+        aria-description="Use the arrow keys to browse visible casts. Home and End jump to the first and last."
+      >
         <defs>
           {['#ff6847', '#46c9ff'].map((color, i) => (
             <radialGradient key={color} id={id + i}>
@@ -221,7 +233,7 @@ export function Plot({ points, center, all, local, map, manual, choose }: Props)
         ) : (
           <Arena name={map} />
         )}
-        {points.map((p) => {
+        {visible.map((p) => {
           const [x, y] = view(p.xy)
           return (
             <circle
@@ -245,7 +257,7 @@ export function Plot({ points, center, all, local, map, manual, choose }: Props)
             <path d="M-6 0H-4.5M6 0H4.5M0 -6V-4.5M0 6V4.5" />
           </g>
         )}
-        {points.map((p) => {
+        {visible.map((p, index) => {
           const [x, y] = view(p.xy)
           const interactive = !!(choose && center)
           const select = () => interactive && choose?.(p.xy)
@@ -255,17 +267,31 @@ export function Plot({ points, center, all, local, map, manual, choose }: Props)
               key={p.round.key}
               transform={'translate(' + x + ' ' + y + ')'}
               role={interactive ? 'button' : 'img'}
-              tabIndex={0}
+              tabIndex={p === entry ? 0 : -1}
               aria-label={label}
-              onFocus={() => setHover(p)}
+              onFocus={() => {
+                setFocusedKey(p.round.key)
+                setHover(p)
+              }}
               onBlur={() => setHover(null)}
               onMouseEnter={() => setHover(p)}
               onMouseLeave={() => setHover(null)}
               onKeyDown={(e) => {
+                if (e.altKey || e.ctrlKey || e.metaKey) return
                 if (interactive && ['Enter', ' '].includes(e.key)) {
                   e.preventDefault()
                   select()
+                  return
                 }
+                const count = visible.length
+                let next: number
+                if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (index + 1) % count
+                else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (index + count - 1) % count
+                else if (e.key === 'Home') next = 0
+                else if (e.key === 'End') next = count - 1
+                else return
+                e.preventDefault()
+                e.currentTarget.ownerSVGElement?.querySelectorAll<SVGGElement>('g[tabindex]')[next]?.focus()
               }}
               onClick={select}
             >
@@ -307,8 +333,12 @@ export function Plot({ points, center, all, local, map, manual, choose }: Props)
           </button>
         </div>
       )}
-      {hover && points.includes(hover) && <div className="tooltip">{pointLabel(hover, !!center)}</div>}
-      {!points.length && <span className="emptyMap">No qualifying casts</span>}
+      {hover && visible.includes(hover) && <div className="tooltip">{pointLabel(hover, !!center)}</div>}
+      {!visible.length && (
+        <span className="emptyMap">
+          {points.length ? 'No casts in view. Fit map to see all.' : 'No qualifying casts'}
+        </span>
+      )}
     </div>
   )
 }

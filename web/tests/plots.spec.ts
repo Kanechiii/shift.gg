@@ -109,12 +109,13 @@ test('no reliable cast, result or inventory never appears as zero percent or a g
   await expect(brief).not.toContainText('0%')
 })
 
-async function sameDay(page: import('@playwright/test').Page, missing = false) {
+async function sameDay(page: import('@playwright/test').Page, missing = false, unknownOrder = false) {
   const base = demo.rounds[0]
   const rounds = [1, 1, 2, 3, 3].map((session, i) => ({
     ...base,
     session,
-    startedAt: 100 * session,
+    match: unknownOrder ? 'm' + session : base.match,
+    startedAt: unknownOrder ? null : 100 * session,
     number: [1, 2, 1, 1, 2][i],
     key: 'ex-' + i,
     inventory: 'with',
@@ -167,4 +168,98 @@ test('thin possession cells flag small counts and the brief scopes its warning t
   await expect(paper).not.toContainText('supplied')
   await page.getByRole('button', { name: 'Operator', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Meridian defense' })).toContainText('Small sample')
+})
+
+test('narrow map takes two Tabs from the last period control to Zoom in', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  const zoom = page.getByRole('button', { name: 'Zoom in' })
+  await page.getByRole('group', { name: 'Game period' }).getByRole('button').last().focus()
+  await page.keyboard.press('Tab')
+  await expect(page.locator('svg.arena g:focus')).toHaveCount(1)
+  await page.keyboard.press('Tab')
+  await expect(zoom).toBeFocused()
+})
+
+test('zoomed map arrows visit only visible casts and wrap in both directions', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  const plot = page.locator('svg.arena')
+  const pins = plot.locator('g[aria-label]')
+  const casts = await pins.evaluateAll((nodes) =>
+    nodes.map((node) => {
+      const { e: x, f: y } = (node as SVGGElement).transform.baseVal.getItem(0).matrix
+      return { x, y, name: node.getAttribute('aria-label')! }
+    }),
+  )
+  expect(casts).toHaveLength(40)
+  const zoom = page.getByRole('button', { name: 'Zoom in' })
+  for (let i = 0; i < 3; i++) await zoom.click()
+  const [left, top, width, height] = (await plot.getAttribute('viewBox'))!.split(' ').map(Number)
+  const visible = casts
+    .filter(({ x, y }) => x >= left && y >= top && x <= left + width && y <= top + height)
+    .map((cast) => cast.name)
+  expect(visible.length).toBeGreaterThan(1)
+  expect(visible.length).toBeLessThan(casts.length)
+  await expect(pins).toHaveCount(visible.length)
+  const stops = plot.locator('g[tabindex="0"]')
+  expect(await stops.count()).toBe(1)
+  await stops.focus()
+  for (const name of visible) {
+    await expect(plot.locator('g:focus')).toHaveAttribute('aria-label', name)
+    await expect(plot.locator('g:focus')).toBeInViewport()
+    await page.keyboard.press('ArrowRight')
+  }
+  const current = plot.locator('g:focus')
+  await expect(current).toHaveAttribute('aria-label', visible[0])
+  await page.keyboard.press('End')
+  await expect(current).toHaveAttribute('aria-label', visible.at(-1)!)
+  await page.keyboard.press('Home')
+  await expect(current).toHaveAttribute('aria-label', visible[0])
+  await page.keyboard.press('ArrowLeft')
+  await expect(current).toHaveAttribute('aria-label', visible.at(-1)!)
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: 'Zoom out' })).toBeFocused()
+  await page.keyboard.press('Shift+Tab')
+  await expect(current).toHaveAttribute('aria-label', visible.at(-1)!)
+  await page.keyboard.press('Enter')
+  await expect(page.getByText('Manual area', { exact: true })).toBeVisible()
+})
+
+test('Tab skips clipped points at maximum zoom on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  const zoom = page.getByRole('button', { name: 'Zoom in' })
+  for (let i = 0; i < 3; i++) await zoom.click()
+  await page.getByRole('group', { name: 'Game period' }).getByRole('button').last().focus()
+  await page.keyboard.press('Tab')
+  const focused = page.locator('svg.arena g:focus')
+  await expect(focused).toHaveCount(1)
+  expect(
+    await focused.evaluate((el) => {
+      const box = (el as SVGGElement).ownerSVGElement!.getBoundingClientRect()
+      const p = el.getBoundingClientRect()
+      const x = p.x + p.width / 2,
+        y = p.y + p.height / 2
+      return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom
+    }),
+  ).toBe(true)
+  await page.keyboard.press('Tab')
+  await expect(page.getByRole('button', { name: 'Zoom out' })).toBeFocused()
+})
+
+test('unknown order uses aliases in the map and brief only while needed', async ({ page }) => {
+  await sameDay(page, false, true)
+  const paper = page.getByTestId('print').locator('.briefRows b')
+  const pins = page.locator('svg.arena g[aria-label]')
+  await expect(paper).toHaveText([/Game A/, /Game B/, /Game C/])
+  await expect(pins.first()).toHaveAccessibleName(/Game A/)
+  await page.getByRole('button', { name: '3 matches' }).click()
+  const boxes = page.locator('.matchChoice input')
+  await boxes.nth(2).uncheck()
+  await boxes.nth(1).uncheck()
+  await page.getByRole('button', { name: 'Done' }).click()
+  await expect(paper).toHaveCount(1)
+  await expect(paper).not.toContainText(/Game [A-Z]|G\d/)
+  await expect(pins.first()).not.toHaveAccessibleName(/Game [A-Z]|G\d/)
 })

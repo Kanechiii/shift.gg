@@ -116,17 +116,37 @@ const start = (r: Round) => r.startedAt ?? Date.parse(r.date) / 1000
 export function compareGames(a: Round, b: Round) {
   return start(a) - start(b) || gameKey(a).localeCompare(gameKey(b)) || a.number - b.number
 }
-function sameDayLabels(rounds: Round[]) {
-  const days = new Map<string, Set<string>>()
+function alias(index: number): string {
+  const prefix = index < 26 ? '' : alias(Math.floor(index / 26) - 1)
+  return prefix + String.fromCharCode(65 + (index % 26))
+}
+
+// The display sort breaks ties by ID. Only distinct starts establish same-day order.
+function gameOrder(rounds: Round[]) {
+  const days = new Map<string, Map<string, Round>>()
   for (const round of rounds) {
-    if (!days.has(round.date)) days.set(round.date, new Set())
-    days.get(round.date)!.add(gameKey(round))
+    if (!days.has(round.date)) days.set(round.date, new Map())
+    days.get(round.date)!.set(gameKey(round), round)
   }
   const labels = new Map<string, string>()
-  for (const games of days.values()) {
-    if (games.size > 1) [...games].forEach((key, i) => labels.set(key, ' · G' + (i + 1)))
+  const times = new Set<number>()
+  let ordered = true
+  for (const [date, games] of days) {
+    const starts = [...games.values()].map((r) => r.startedAt)
+    const known =
+      date !== 'Undated' &&
+      (games.size === 1 || (starts.every(Number.isFinite) && new Set(starts).size === games.size))
+    if (!known) ordered = false
+    let i = 0
+    for (const [key, round] of games) {
+      const time = start(round)
+      if (!Number.isFinite(time) || times.has(time)) ordered = false
+      times.add(time)
+      if (games.size > 1) labels.set(key, known ? ' · G' + (i + 1) : ' · Game ' + alias(i))
+      i++
+    }
   }
-  return labels
+  return { labels, ordered }
 }
 function summarize(rows: Evidence[]): Group {
   const games = new Map<string, Match>()
@@ -158,11 +178,7 @@ function summarize(rows: Evidence[]): Group {
 export function analyze(review: Review, f: Filters): Summary {
   const all = pool(review, f)
   const rounds = all.filter((r) => r.map === f.map && r.side === f.side).sort(compareGames)
-  const labels = sameDayLabels(
-    review.rounds
-      .filter((r) => r.teamId === f.team && r.patch === f.patch && r.map === f.map)
-      .sort(compareGames),
-  )
+  const { labels, ordered } = gameOrder(rounds)
   const excluded: Record<string, number> = {}
   const rows: Evidence[] = rounds.map((round) => {
     const suffix = labels.get(gameKey(round)) ?? ''
@@ -181,18 +197,6 @@ export function analyze(review: Review, f: Filters): Summary {
   })
   const last = rounds.length ? gameKey(rounds[rounds.length - 1]) : null
   const earlier = rows.flatMap((r) => (r.cast?.point && gameKey(r.round) !== last ? [r.cast.point] : []))
-  // A stable display order alone does not identify which game happened last.
-  const times = new Map(rounds.map((r) => [gameKey(r), start(r)]))
-  const incompleteDay = rounds.some(
-    (r) =>
-      r.startedAt == null &&
-      labels.has(gameKey(r)) &&
-      rounds.some((other) => other.date === r.date && gameKey(other) !== gameKey(r)),
-  )
-  const ordered =
-    !incompleteDay &&
-    [...times.values()].every(Number.isFinite) &&
-    new Set(times.values()).size === times.size
   const center = earlier.length && ordered ? (f.manual ?? densest(earlier)) : null
   const points: Point[] = []
   for (const e of rows) {

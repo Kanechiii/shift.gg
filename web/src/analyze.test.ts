@@ -103,3 +103,33 @@ test('dominance needs ten observations in each group and ten in-area casts in th
   rows[9] = row(9, [25, 0], 'with')
   expect(run(rows).groups.with.dominant).toBeUndefined()
 })
+
+test.each([
+  ['2026-11-06', null, null],
+  ['Undated', null, null],
+  ['2026-11-06', 100, 100],
+  ['2026-11-06', 100, null],
+] as const)('same-day labels do not imply order on %s with starts %s and %s', (date, a, b) => {
+  const s = run([
+    row(1, [0, 0], 'without', { match: 'm1', game: 'g-b', startedAt: a, date }),
+    row(7, [0, 0], 'without', { match: 'm2', game: 'g-a', startedAt: b, date }),
+  ])
+  expect(s.center).toBeNull()
+  const suffixes = s.rows.map((r) => r.suffix)
+  expect(new Set(suffixes).size).toBe(2)
+  for (const suffix of suffixes) expect(suffix).toMatch(/Game [A-Z]/)
+})
+
+test('a deselected game no longer contributes a same-day suffix', () => {
+  const date = '2026-11-06'
+  const review = {
+    ...demo,
+    rounds: [
+      row(1, [0, 0], 'without', { match: 'm1', game: 'g-b', startedAt: null, date }),
+      row(7, [0, 0], 'without', { match: 'm2', game: 'g-a', startedAt: null, date }),
+    ],
+  }
+  const s = analyze(review, { ...defaults(review), matches: ['m1'] })
+  expect(s.center).toBeNull()
+  expect(s.rows[0].suffix).toBe('')
+})
