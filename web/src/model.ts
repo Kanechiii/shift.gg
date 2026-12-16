@@ -21,6 +21,9 @@ export interface Round {
   number: number
   side: Side
   agents: string[]
+  won?: boolean | null
+  planted?: boolean | null
+  loadout?: number | null
   inventory: Inventory
   issue: string
   casts: Cast[]

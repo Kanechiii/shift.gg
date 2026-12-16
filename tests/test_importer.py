@@ -59,7 +59,7 @@ def write_indexes(root, games, series=None):
 def write_feed(root, events, series='8'):
     folder = root / 'val'
     folder.mkdir(exist_ok=True, parents=True)
-    data = [dict(seriesId=series, occurredAt=f'2026-08-11T10:00:{n:02}.000Z', events=[e])
+    data = [dict(seriesId=series, sequenceNumber=n + 1, occurredAt=f'2026-08-11T10:00:{n:02}.000Z', events=[e])
             for n, e in enumerate(events)]
     (folder / f'events_{series}_grid.jsonl.zst').write_bytes(zstandard.ZstdCompressor().compress(
         "\n".join(map(json.dumps, data)).encode()))
@@ -309,3 +309,133 @@ def test_repeated_game_id_needs_supplement_from_its_own_session(tmp_path):
     a, b = load(tmp_path, ['8']).rounds
     assert not a['issue']
     assert b['issue'] == 'Missing ability supplement'
+
+
+def scored():
+    events = feed('beta')
+    final = events[-1]['seriesState']['games'][0]
+    team = final['teams'][0]
+    attack, defense = final['segments'][0]['teams']
+    attack['won'], defense['won'] = True, False
+    for row in (team, attack):
+        row['objectives'] = [dict(type='plantBomb', completionCount=1)]
+    events[1]['seriesState']['games'][0]['teams'][0]['loadoutValue'] = 12345
+    return events
+
+
+def test_team_observations_come_from_the_correct_snapshots(tmp_path):
+    events = scored()
+    events[-1]['seriesState']['games'][0]['teams'][0]['loadoutValue'] = 0
+    save(tmp_path, events)
+    row, = load(tmp_path, ['8']).rounds
+    assert (row['won'], row['planted'], row['loadout']) == (True, True, 12345)
+    events = feed('alpha')
+    save(tmp_path, events)
+    row, = load(tmp_path, ['8']).rounds
+    assert (row['won'], row['planted'], row['loadout']) == (None, None, None)
+
+
+def test_conflicts_are_unknown_and_observed_zero_is_preserved(tmp_path):
+    events = scored()
+    final = events[-1]['seriesState']['games'][0]
+    attack, defense = final['segments'][0]['teams']
+    attack['won'], defense['won'] = False, True
+    attack['objectives'] = []
+    events.insert(2, feed('beta')[1])
+    save(tmp_path, events)
+    row, = load(tmp_path, ['8']).rounds
+    assert (row['won'], row['planted'], row['loadout']) == (None, None, None)
+    final['teams'][0]['objectives'][0]['completionCount'] = 0
+    events[2]['seriesState']['games'][0]['teams'][0]['loadoutValue'] = 0
+    events.insert(2, event('round-!ended-freezetime', '1'))
+    save(tmp_path, events)
+    row, = load(tmp_path, ['8']).rounds
+    assert row['planted'] is False and row['loadout'] == 0
+
+
+@pytest.mark.parametrize('value', [False, -1, '0', 1.2])
+def test_invalid_loadout_is_unknown(tmp_path, value):
+    events = scored()
+    events[1]['seriesState']['games'][0]['teams'][0]['loadoutValue'] = value
+    save(tmp_path, events)
+    assert load(tmp_path, ['8']).rounds[0]['loadout'] is None
+
+
+@pytest.mark.parametrize('field', ['sequence', 'event'])
+def test_invalid_feed_order_or_duplicate_event_is_rejected(tmp_path, field):
+    events = feed('alpha')
+    if field == 'event':
+        events[0]['id'] = events[1]['id'] = 'twice'
+    save(tmp_path, events)
+    if field == 'sequence':
+        path = tmp_path / 'val/events_8_grid.jsonl.zst'
+        from scout.importer import stream
+        lines = [json.dumps(dict(row, sequenceNumber=n)) for row, n in zip(stream(path), [1, 3, 2, 4])]
+        path.write_bytes(zstandard.ZstdCompressor().compress('\n'.join(lines).encode()))
+    with pytest.raises(ValueError):
+        load(tmp_path, ['8'])
+
+
+def test_ambiguous_cast_join_is_unavailable(tmp_path):
+    events = feed('alpha')
+    events.insert(1, event('player-used-ability', '0', 'tripwire', id='cast1'))
+    save(tmp_path, events)
+    folder = tmp_path / 'val-ability-supplements'
+    folder.mkdir()
+    row = dict(grid_event_id='cast1', game_id='alpha', player_id='0', in_grid=True, ability='tripwire',
+               occurred_at='2026-08-11T10:00:01.000Z', quality='ok', interpolated={'position': {'x': 5, 'y': 0}})
+    rows = [row, dict(row, interpolated={'position': {'x': 50, 'y': 0}})]
+    (folder / '8.jsonl.zst').write_bytes(zstandard.ZstdCompressor().compress('\n'.join(map(json.dumps, rows)).encode()))
+    result, = load(tmp_path, ['8']).rounds
+    assert result['casts'][0]['point'] is None and result['issue']
+
+
+def test_duplicate_round_numbers_do_not_inflate_team_results(tmp_path):
+    events = scored()
+    final = events[-1]['seriesState']['games'][0]
+    final['teams'][0]['score'] = 2
+    final['segments'].append(dict(final['segments'][0], id='again'))
+    save(tmp_path, events)
+    assert not load(tmp_path, ['8']).rounds
+
+
+def test_order_and_event_identity_restart_with_a_new_session(tmp_path):
+    from scout.importer import stream
+    events = scored()
+    events[0]['id'] = 'reused'
+    save(tmp_path, events + [event('grid-started-feed')] + events)
+    path = tmp_path / 'val/events_8_grid.jsonl.zst'
+    lines = [json.dumps(dict(row, sequenceNumber=n)) for row, n in zip(stream(path), [1, 2, 3, 4, 1, 2, 3, 4, 5])]
+    path.write_bytes(zstandard.ZstdCompressor().compress('\n'.join(lines).encode()))
+    assert [r['session'] for r in load(tmp_path, ['8']).rounds] == [1, 2]
+
+
+def test_canceled_cast_cannot_supply_coverage(tmp_path):
+    events = feed('alpha')
+    events[1:1] = [event('player-used-ability', '0', 'tripwire', id='cast1'),
+                   event('player-!used-ability', '0', 'tripwire')]
+    save(tmp_path, events)
+    folder = tmp_path / 'val-ability-supplements'
+    folder.mkdir()
+    row = dict(grid_event_id='cast1', game_id='alpha', player_id='0', in_grid=True, ability='tripwire',
+               occurred_at='2026-08-11T10:00:01.000Z', quality='ok', interpolated={'position': {'x': 5, 'y': 0}})
+    (folder / '8.jsonl.zst').write_bytes(zstandard.ZstdCompressor().compress(json.dumps(row).encode()))
+    result, = load(tmp_path, ['8']).rounds
+    assert result['issue'] == 'Missing ability supplement' and not result['casts']
+
+
+def test_inconsistent_sides_cannot_supply_a_round(tmp_path):
+    events = scored()
+    events[-1]['seriesState']['games'][0]['segments'][0]['teams'][1]['side'] = 'attacker'
+    save(tmp_path, events)
+    review = load(tmp_path, ['8'])
+    assert not review.rounds and review.warnings
+
+
+def test_incomplete_game_selection_is_visible(tmp_path):
+    events = map_pair()
+    events[-1]['seriesState']['games'].pop(0)
+    save(tmp_path, events)
+    review = load(tmp_path, ['8'])
+    assert len(review.rounds) == 1
+    assert any('indexed games' in warning for warning in review.warnings)

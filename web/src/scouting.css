@@ -1,0 +1,379 @@
+.teamTotals,
+.teamGrid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 18px;
+}
+.teamTotals {
+  padding: 22px 26px;
+}
+.teamTotals div,
+.teamGrid p,
+.keyRow,
+.historyGame span,
+.teamGrid small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.teamTotals strong {
+  display: block;
+  color: var(--text);
+  font-size: clamp(25px, 2.4vw, 34px);
+  letter-spacing: -0.05em;
+}
+.teamTotals div:nth-child(2) strong {
+  color: var(--accent);
+}
+.teamGrid {
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  align-items: start;
+}
+.teamGrid small {
+  display: block;
+  font-size: 12px;
+}
+.teamGrid .gridrow {
+  overflow-wrap: anywhere;
+}
+.teamGrid .gridrow button:last-child i,
+.strip .win,
+.keyRow span:first-child:before {
+  background: var(--aqua);
+}
+.history {
+  padding: 22px 24px;
+  overflow-wrap: anywhere;
+}
+.history p {
+  margin: 5px 0 11px;
+}
+.keyRow,
+.historyGame > div,
+.strip {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.keyRow {
+  margin-bottom: 14px;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 12px;
+}
+.keyRow span:before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  background: #606875;
+  border-radius: 2px;
+  margin-right: 6px;
+}
+.strip .loss,
+.keyRow span:nth-child(2):before {
+  background: var(--accent);
+}
+.historyGame {
+  padding: 12px 0;
+  border-top: 1px solid var(--edge);
+  font-size: 13px;
+}
+.historyGame > div:first-child {
+  flex-wrap: wrap;
+  gap: 3px 10px;
+}
+.historyGame strong {
+  margin-left: auto;
+}
+.historyGame .strip {
+  margin-top: 7px;
+  gap: 2px;
+}
+.strip i {
+  flex: 1;
+  height: 10px;
+  background: #606875;
+  border-radius: 2px;
+}
+@media (max-width: 1000px) {
+  .teamGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .teamTotals {
+    padding: 18px;
+  }
+}
+@media (min-width: 761px) and (max-width: 980px) {
+  .top {
+    gap: 14px;
+  }
+  nav {
+    gap: 12px;
+  }
+  nav button svg {
+    display: none;
+  }
+}
+@media (max-width: 760px) {
+  .teamTotals {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .teamGrid small,
+  .teamTotals small {
+    font-size: 11px;
+  }
+  .history {
+    padding: 18px;
+  }
+}
+@media (max-width: 440px) {
+  nav button svg {
+    display: none;
+  }
+  .teamTotals {
+    padding: 15px;
+    gap: 12px;
+  }
+  .teamTotals div {
+    font-size: 12px;
+  }
+}
+.metricGrid {
+  background: radial-gradient(ellipse at 50% 47%, #1e2a39 0%, #11171f 67%, #0f141b);
+}
+.scaleLabel {
+  position: absolute;
+  bottom: 12px;
+  left: 14px;
+  font-size: 11px;
+  color: #c5d2e3;
+  pointer-events: none;
+}
+.metricGrid:has(.tooltip) .scaleLabel {
+  visibility: hidden;
+}
+.flowCard {
+  display: grid;
+  grid-template-columns: minmax(220px, 1fr) minmax(0, 2fr);
+  align-items: center;
+  padding: 20px 24px;
+  gap: 14px 24px;
+  margin-top: 18px;
+}
+.flowCard p {
+  color: var(--muted);
+  font-size: 13px;
+  margin-top: 6px;
+}
+.flowButtons {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.flowButtons button {
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  font-weight: 520;
+  background: #1a2029;
+  padding: 13px 16px;
+  border: 1px solid #303743;
+  border-radius: 9px;
+}
+.flowButtons button:hover:not(:disabled),
+.flowButtons [aria-pressed='true'] {
+  border-color: #65d6fb;
+  background: #192834;
+}
+.flowButtons span:first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13px;
+  gap: 5px;
+}
+.flowButtons small,
+.flowButtons span:first-child svg {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 450;
+}
+.flowButtons strong {
+  font-size: 19px;
+  font-weight: 620;
+}
+.flowButtons .bar {
+  height: 5px;
+}
+.flowButtons .bar i {
+  background: var(--aqua);
+}
+.flowCard .flowFoot {
+  grid-column: 1/-1;
+  margin-top: 0;
+  font-size: 12px;
+}
+@media (max-width: 880px) {
+  .flowCard {
+    grid-template-columns: 1fr;
+    padding: 17px;
+  }
+}
+@media (max-width: 550px) {
+  .flowButtons {
+    grid-template-columns: 1fr;
+    gap: 7px;
+  }
+  .flowButtons button {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 42px;
+    padding: 9px 13px;
+  }
+  .flowButtons .bar {
+    display: none;
+  }
+  .flowButtons strong {
+    font-size: 15px;
+  }
+}
+.roundFacts {
+  font-weight: 540;
+  color: #e1e5ee;
+  margin-bottom: 2px;
+}
+.operatorFacts .bars {
+  min-width: 0;
+}
+.operatorFacts .flowButtons button {
+  justify-content: space-between;
+}
+@media (max-width: 550px) {
+  .operatorFacts .flowButtons button {
+    display: grid;
+    grid-template-columns: 1fr auto;
+  }
+  .operatorFacts .flowButtons button > small {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 380px) {
+  .operatorFacts .flowButtons button {
+    grid-template-columns: 1fr;
+  }
+}
+.guidance {
+  padding: 21px 24px;
+  margin-top: 18px;
+}
+.guidance > div {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.guidance > div > span,
+.guidance p {
+  font-size: 13px;
+  color: var(--muted);
+}
+.guidance .topics {
+  justify-content: flex-start;
+  gap: 8px;
+  margin: 17px 0;
+}
+.topics button {
+  font-size: 13px;
+  font-weight: 530;
+  padding: 9px 13px;
+  border-radius: 20px;
+  min-height: 38px;
+  border: 1px solid #343d4b;
+  color: #c2cbda;
+}
+.topics button:hover {
+  background: #242a34;
+}
+.topics button[aria-pressed='true'] {
+  background: #fa785315;
+  border-color: #e1836a;
+  color: #ffab94;
+}
+.finding {
+  background: #19222e;
+  border-left: 3px solid var(--aqua);
+  border-radius: 0 8px 8px 0;
+  padding: 15px 18px;
+}
+.finding > div {
+  flex: 1 1 390px;
+}
+.finding strong {
+  font-weight: 590;
+}
+.finding p {
+  margin-top: 4px;
+}
+.finding button.matches {
+  margin: 0;
+  min-height: 38px;
+}
+@media (max-width: 600px) {
+  .guidance {
+    padding: 16px;
+  }
+  .guidance .topics {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+  }
+  .topics button {
+    font-size: 12px;
+    padding: 9px 6px;
+    border-radius: 8px;
+    height: 100%;
+  }
+  .finding {
+    padding: 12px;
+  }
+}
+dialog:has(.note) {
+  width: min(620px, 94vw);
+}
+.dialogBody,
+article {
+  overflow-wrap: anywhere;
+}
+@media print {
+  article h1 {
+    font-size: 19pt;
+    margin-bottom: 5pt;
+  }
+  article h3 {
+    font-size: 11pt;
+    margin: 9pt 0 2pt;
+    break-after: avoid;
+  }
+  article p,
+  article div,
+  article .briefRows div {
+    font-size: 9.5pt;
+    line-height: 1.35;
+    margin: 3pt 0;
+  }
+  article .briefRows div {
+    padding-bottom: 2pt;
+    border-color: #ccc;
+    break-inside: avoid;
+  }
+  article footer {
+    font-size: 8pt;
+    padding-top: 6pt;
+  }
+  article .sourceLine {
+    font-weight: 600;
+  }
+}

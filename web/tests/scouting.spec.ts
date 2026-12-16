@@ -1,0 +1,120 @@
+import { expect, test } from '@playwright/test'
+
+test.beforeEach(async ({ page }) => {
+  await page.goto('/')
+})
+
+test('team overview follows match selection and opens a map and side', async ({ page }) => {
+  await page.getByRole('button', { name: 'Team', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Team overview' })).toBeVisible()
+  const panel = page.getByRole('region', { name: 'Team totals' })
+  await expect(panel).toContainText('220 rounds')
+  await page.getByRole('button', { name: '4 matches' }).click()
+  const matches = page.getByRole('dialog').getByRole('checkbox')
+  for (let i = 3; i > 0; i--) await matches.nth(i).uncheck()
+  await page.getByRole('button', { name: 'Done' }).click()
+  await expect(panel).toContainText('66 rounds')
+  await page.getByRole('button', { name: 'Review Basin attack' }).press('Enter')
+  await expect(page.getByRole('heading', { name: 'Utility review' })).toBeVisible()
+  await expect(page.getByLabel('Map', { exact: true })).toHaveValue('Basin')
+  await expect(page.getByLabel('Side', { exact: true })).toHaveValue('attacker')
+  await expect(page.getByTestId('evidence-count')).toHaveText('11 rounds')
+})
+
+test('timing drill-down is reversible and keeps marks without changing the map sample', async ({ page }) => {
+  await page.getByLabel('Mark round').first().check()
+  const timing = page.getByRole('region', { name: 'Cast timing' })
+  await timing.getByRole('button').nth(1).click()
+  await expect(page.getByTestId('evidence-count')).toHaveText('16 rounds')
+  await expect(page.getByRole('button', { name: /Centre on/ })).toHaveCount(40)
+  await page.getByRole('button', { name: 'Clear time filter' }).click()
+  await expect(page.getByTestId('evidence-count')).toHaveText('44 rounds')
+  await expect(page.getByLabel('Mark round').first()).toBeChecked()
+  await expect(timing.getByRole('button').last()).toBeDisabled()
+  await timing.getByRole('button').first().click()
+  await page.getByLabel('Map', { exact: true }).selectOption('Forge')
+  await expect(page.getByRole('button', { name: 'Clear time filter' })).toHaveCount(0)
+  await expect(page.getByTestId('evidence-count')).toHaveText('33 rounds')
+})
+
+test('Operator results and per-game history lead back to the correct evidence', async ({ page }) => {
+  await page.getByRole('button', { name: 'Operator', exact: true }).click()
+  const panel = page.getByRole('region', { name: 'Possession results' })
+  await expect(panel).toContainText('Meridian · Defense')
+  await panel.getByRole('button', { name: 'Show rounds with Operator', exact: true }).click()
+  await expect(page.getByLabel('Inventory', { exact: true })).toHaveValue('with')
+  await expect(page.locator('.eRow.row').first()).toContainText(/Won|Lost/)
+  await expect(page.locator('.eRow.row').first()).toContainText('loadout')
+  await panel.getByRole('button', { name: /Review possession on Nov 2/ }).click()
+  await expect(page.getByLabel('Inventory', { exact: true })).toHaveValue('All')
+  await expect(page.getByTestId('evidence-count')).toHaveText('11 rounds')
+  await page.getByLabel('Side', { exact: true }).selectOption('attacker')
+  await expect(panel).toContainText('Meridian · Attack')
+  await expect(page.locator('.eRow.row').first()).toContainText(/Plant|No plant/)
+  await expect(page.getByTestId('evidence-count')).toHaveText('44 rounds')
+})
+
+test('coach questions change with the evidence and never send a request', async ({ page }) => {
+  const outbound: string[] = []
+  page.on('request', (r) => outbound.push(r.url()))
+  const q = page.getByRole('region', { name: 'Review questions' })
+  await expect(q).toContainText('21/30')
+  await q.getByRole('button', { name: 'Review exceptions' }).click()
+  await expect(page.getByTestId('evidence-count')).toHaveText('7 rounds')
+  await expect(page.getByLabel('Evidence type')).toHaveValue('Elsewhere')
+  await q.getByRole('button', { name: 'When were casts recorded?' }).click()
+  await expect(q).toContainText('24/40')
+  await q.getByRole('button', { name: 'Review timing' }).click()
+  await expect(page.getByTestId('evidence-count')).toHaveText('24 rounds')
+  await q.getByRole('button', { name: 'How did the groups compare?' }).click()
+  await q.getByRole('button', { name: 'Review possession' }).click()
+  await expect(page.getByLabel('Inventory', { exact: true })).toHaveValue('with')
+  await q.getByRole('button', { name: 'What is missing?' }).click()
+  await q.getByRole('button', { name: 'Review gaps' }).click()
+  await expect(page.getByTestId('evidence-count')).toHaveText('4 rounds')
+  await page.getByRole('button', { name: '4 matches' }).click()
+  const matches = page.getByRole('dialog').getByRole('checkbox')
+  for (let i = 3; i > 0; i--) await matches.nth(i).uncheck()
+  await page.getByRole('button', { name: 'Done' }).click()
+  await expect(q).toContainText('two chronologically')
+  await expect(q).not.toContainText('21/30')
+  await expect(q.getByRole('button', { name: 'Review exceptions' })).toHaveCount(0)
+  expect(outbound).toEqual([])
+})
+
+test('the brief carries team totals, chosen question, evidence, cautions and the coach note to paper', async ({
+  page,
+}) => {
+  await page.getByRole('button', { name: 'When were casts recorded?' }).click()
+  await page.getByRole('button', { name: 'Pair examples' }).click()
+  const modal = page.getByRole('dialog')
+  const paper = page.getByTestId('print')
+  await page.getByLabel('Coach note').fill('Review the two examples independently.')
+  for (const text of [
+    'Team summary',
+    '10 games',
+    '220 rounds',
+    '53/110',
+    '24/40',
+    'When were casts recorded?',
+    '14/42',
+    'Unknown inventory · 2 rounds',
+    'Estimated cast origins only',
+  ]) {
+    await expect(modal).toContainText(text)
+    await expect(paper).toContainText(text)
+  }
+  await expect(modal.getByTestId('marked-round').first()).toContainText('loadout')
+  await page.emulateMedia({ media: 'print' })
+  await expect(paper).toBeVisible()
+  await expect(page.locator('header')).toBeHidden()
+  await expect(paper).toContainText('Review the two examples independently.')
+  const pdf = await page.pdf({ format: 'A4' })
+  expect(pdf.length).toBeGreaterThan(5000)
+  await page.emulateMedia({ media: 'screen' })
+  await page.keyboard.press('Escape')
+  await page.getByLabel('Map', { exact: true }).selectOption('Forge')
+  await expect(paper).not.toContainText('Review the two examples independently.')
+  await expect(paper).not.toContainText('When were casts recorded?')
+  await expect(paper.getByTestId('marked-round')).toHaveCount(0)
+})

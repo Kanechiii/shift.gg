@@ -1,5 +1,6 @@
 import { test, expect } from 'vitest'
 import { execFileSync } from 'node:child_process'
+import { overview, timing, profile } from './scouting'
 import { analyze, defaults } from './analyze'
 import type { Review } from './model'
 import schema from '../../schema/review.json'
@@ -18,12 +19,28 @@ test.skipIf(!process.env.STL_DATA_DIR)(
       }),
     )
     expect(new Ajv().validate(schema, review)).toBe(true)
+    expect(review.rounds.every((r) => typeof r.won === 'boolean')).toBe(true)
+    expect(review.rounds.some((r) => r.loadout != null && r.loadout > 0)).toBe(true)
+    expect(review.rounds.some((r) => r.planted === true)).toBe(true)
+    expect(review.rounds.every((r) => r.side === 'attacker' || r.planted == null)).toBe(true)
+    const team = overview(review.rounds)
+    expect(team.results.yes).toBe(review.rounds.filter((r) => r.won).length)
+    expect(team.plants.yes).toBe(review.rounds.filter((r) => r.planted).length)
+    expect(team.history.flat().length).toBe(review.rounds.length)
     const filters = defaults(review)
     const s = analyze(review, filters)
     expect(filters.matches.length).toBe(4)
     expect(new Set(review.rounds.map((r) => r.key)).size).toBe(review.rounds.length)
     expect(s.matches).toHaveLength(filters.matches.length)
     expect(s.center).not.toBeNull()
+    const scope = review.rounds.filter((r) => r.map === filters.map && r.side === filters.side)
+    const outcomes = profile(s).outcomes
+    for (const k of ['with', 'without', 'unknown'] as const) {
+      const cohort = scope.filter((r) => r.inventory === k)
+      expect(outcomes[k].known).toBe(cohort.length)
+      expect(outcomes[k].yes).toBe(cohort.filter((r) => r.won).length)
+    }
+    expect(timing(s).flatMap((b) => b.rows).length).toBe(s.points.length)
     const [x, y] = s.center!
     // Independently partition the local observations. No saved per-match outputs.
     const observations = review.rounds.flatMap((r) => {

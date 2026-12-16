@@ -110,8 +110,8 @@ function densest(points: XY[]) {
 }
 export const gameKey = (r: Pick<Round, 'match' | 'session' | 'game'>) =>
   JSON.stringify([r.match, r.session ?? 1, r.game])
-function compareGames(a: Round, b: Round) {
-  const start = (r: Round) => r.startedAt ?? Date.parse(r.date)
+const start = (r: Round) => r.startedAt ?? Date.parse(r.date) / 1000
+export function compareGames(a: Round, b: Round) {
   return start(a) - start(b) || gameKey(a).localeCompare(gameKey(b)) || a.number - b.number
 }
 function sameDayLabels(rounds: Round[]) {
@@ -180,8 +180,19 @@ export function analyze(review: Review, f: Filters): Summary {
   })
   const last = rounds.length ? gameKey(rounds[rounds.length - 1]) : null
   const earlier = rows.flatMap((r) => (r.cast?.point && gameKey(r.round) !== last ? [r.cast.point] : []))
-  const center =
-    earlier.length && !rounds.some((r) => r.date === 'Undated') ? (f.manual ?? densest(earlier)) : null
+  // A stable display order alone does not identify which game happened last.
+  const times = new Map(rounds.map((r) => [gameKey(r), start(r)]))
+  const incompleteDay = rounds.some(
+    (r) =>
+      r.startedAt == null &&
+      labels.has(gameKey(r)) &&
+      rounds.some((other) => other.date === r.date && gameKey(other) !== gameKey(r)),
+  )
+  const ordered =
+    !incompleteDay &&
+    [...times.values()].every(Number.isFinite) &&
+    new Set(times.values()).size === times.size
+  const center = earlier.length && ordered ? (f.manual ?? densest(earlier)) : null
   const points: Point[] = []
   for (const e of rows) {
     const xy = e.cast?.point

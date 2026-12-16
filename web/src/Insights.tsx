@@ -1,0 +1,177 @@
+import { topics, type Topic, type Finding, type Link } from './questions'
+import { Timer, ArrowUpRight, MessagesSquare, ChartColumn } from 'lucide-react'
+import { pct, date, title, sideNames } from './Panels'
+import { gameKey, type Summary, type Match, type Filters } from './analyze'
+import type { timing, profile } from './scouting'
+
+export function CastTiming({
+  s,
+  bands,
+  selected,
+  open,
+}: {
+  s: Summary
+  bands: ReturnType<typeof timing>
+  selected: number | null
+  open: (i: number) => void
+}) {
+  const missing = s.rows.filter((e) => e.state === 'Unreliable position').length
+  const absent = s.rows.filter((e) => e.state === 'No observed cast').length
+  return (
+    <section className="card flowCard" aria-label="Cast timing">
+      <div>
+        <h2>
+          <Timer />
+          Cast timing
+        </h2>
+        <p>First reliable cast after round start, before buying ends.</p>
+      </div>
+      <div className="flowButtons">
+        {bands.map(({ label, rows }, i) => (
+          <button key={label} aria-pressed={selected === i} disabled={!rows.length} onClick={() => open(i)}>
+            <span>
+              {label}
+              <ArrowUpRight size={14} />
+            </span>
+            <strong>
+              {rows.length} <small>{s.points.length ? 'of ' + s.points.length : 'casts'}</small>
+            </strong>
+            <span className="bar">
+              <i style={{ width: s.points.length ? pct(rows.length, s.points.length) : 0 }} />
+            </span>
+          </button>
+        ))}
+      </div>
+      <p className="flowFoot">
+        {s.eligible} eligible · {absent} without an observed cast · {missing} unreliable positions ·{' '}
+        {s.rows.length - s.eligible} excluded
+      </p>
+    </section>
+  )
+}
+
+const stockLabels = { with: 'With Operator', without: 'Without Operator', unknown: 'Unknown inventory' }
+
+export function Possession({
+  f,
+  stats,
+  inspect,
+}: {
+  f: Filters
+  stats: ReturnType<typeof profile>
+  inspect: (m?: Match, state?: string, stock?: string) => void
+}) {
+  const group = stats.possession
+  return (
+    <section aria-label="Possession results" className="card flowCard operatorFacts">
+      <div>
+        <h2>
+          <ChartColumn />
+          {title(f.map)} · {sideNames[f.side]}
+        </h2>
+        <p>
+          {group.known
+            ? 'Operator present in ' + group.yes + '/' + group.known + ' known rounds'
+            : 'Possession unavailable'}{' '}
+          · {group.total - group.known} unknown
+        </p>
+      </div>
+      <div className="flowButtons">
+        {(['with', 'without', 'unknown'] as const).map((key) => {
+          const results = stats.outcomes[key]
+          return (
+            <button
+              key={key}
+              disabled={!results.total}
+              aria-label={'Show rounds ' + (key === 'unknown' ? 'with unknown inventory' : key + ' Operator')}
+              onClick={() => inspect(undefined, 'All', key)}
+            >
+              <span>
+                {stockLabels[key]}
+                <ArrowUpRight size={14} />
+              </span>
+              <strong>
+                {pct(results.yes, results.known)}{' '}
+                <small>{results.known ? 'won · ' + results.yes + '/' + results.known : 'No results'}</small>
+              </strong>
+              <small>
+                {results.known > 0 && results.known < 10 ? 'Small sample · ' : ''}
+                {results.total - results.known} unknown results
+              </small>
+            </button>
+          )
+        })}
+      </div>
+      <div>
+        <h3>Possession by game</h3>
+        <p>Choose a game to inspect its rounds.</p>
+      </div>
+      <div className="bars">
+        {stats.games.map(({ game, possession: p }) => (
+          <button
+            key={gameKey(game)}
+            aria-label={'Review possession on ' + date(game.date) + game.suffix}
+            onClick={() => inspect(game)}
+          >
+            <span>
+              {date(game.date)}
+              {game.suffix}
+            </span>
+            <span className="bar">
+              <i style={{ width: p.known ? pct(p.yes, p.known) : 0 }} />
+            </span>
+            <strong>{p.known ? p.yes + '/' + p.known : '—'}</strong>
+            <ArrowUpRight size={14} />
+          </button>
+        ))}
+      </div>
+      <p className="flowFoot">
+        Possession is a snapshot at buy end. Purchases are unverified. Round results cannot establish cause.
+      </p>
+    </section>
+  )
+}
+
+export function ReviewQuestions({
+  topic,
+  choose,
+  finding,
+  open,
+}: {
+  topic: Topic
+  choose: (topic: Topic) => void
+  finding: Finding
+  open: (link: Link) => void
+}) {
+  const { answer, advice, link } = finding
+  return (
+    <section className="card guidance" aria-label="Review questions">
+      <div>
+        <h2>
+          <MessagesSquare />
+          Review questions
+        </h2>
+        <span>Local calculations · Coach review</span>
+      </div>
+      <div className="topics">
+        {(Object.keys(topics) as Topic[]).map((key) => (
+          <button key={key} aria-pressed={topic === key} onClick={() => choose(key)}>
+            {topics[key]}
+          </button>
+        ))}
+      </div>
+      <div className="finding">
+        <div aria-live="polite">
+          <strong>{answer}</strong>
+          <p>{advice}</p>
+        </div>
+        {link && (
+          <button className="matches" onClick={() => open(link)}>
+            {link.label}
+            <ArrowUpRight size={15} />
+          </button>
+        )}
+      </div>
+    </section>
+  )
+}

@@ -62,15 +62,49 @@ def points(events: list[dict], freeze: float = float('inf')) -> list[dict]:
     return list(first.values())
 
 
+def matches_cast(record, gid, when):
+    _, actor, ability, at = when
+    return (record.get('game_id') == gid and record.get('player_id') == actor and
+            record.get('ability') == ability and record.get('occurred_at') and
+            timestamp(record['occurred_at']) == at)
+
+
 def observation(record, gid, agent, when):
-    event_id, actor, ability, at = when
-    ok = (record.get('game_id') == gid and record.get('player_id') == actor and
-          record.get('ability') == ability and record.get('occurred_at') and
-          timestamp(record['occurred_at']) == at)
+    _, _, ability, _ = when
+    ok = matches_cast(record, gid, when)
     p = (record.get('interpolated') or {}).get('position') or {}
     ok = ok and all(type(p.get(k)) in (int, float) and math.isfinite(p[k]) for k in ('x', 'y'))
     return dict(agent=agent, ability=ability, quality=record.get('quality'),
                 point=[p['x'] / 100, p['y'] / 100] if ok else None)
+
+
+def _plants(team, absent=None):
+    counts = [obj.get('completionCount') for obj in team.get('objectives') or []
+              if obj.get('type') == 'plantBomb']
+    if not counts:
+        return absent
+    if len(counts) == 1 and type(counts[0]) is int and counts[0] >= 0:
+        return counts[0]
+    return None
+
+
+def team_results(teams, rounds, selected):
+    """Use only final round observations that reconcile with both teams' final scores."""
+    ids = {t['id'] for t in teams}
+    results = [{t['id']: t for t in r['teams']} for r in rounds]
+    if len(ids) != 2 or any(set(row) != ids or len(r['teams']) != 2 for row, r in zip(results, rounds)):
+        return {}
+    wins = all(all(type(t.get('won')) is bool for t in row.values())
+               and sum(t['won'] for t in row.values()) == 1 for row in results)
+    wins = wins and all(sum(row[t['id']]['won'] for row in results) == t['score'] for t in teams)
+    observations = [row[selected['id']] for row in results]
+    # A missing round objective can be zero only if all recorded plants account for the game total.
+    counts = [_plants(t, 0) for t in observations]
+    plants = (all(n in (0, 1) and (not n or t.get('side') == 'attacker')
+                  for t, n in zip(observations, counts)) and sum(counts) == _plants(selected))
+    return {r['id']: (t['won'] if wins else None,
+                      bool(n) if plants and t.get('side') == 'attacker' else None)
+            for r, t, n in zip(rounds, observations, counts)}
 
 
 class Session:
@@ -79,7 +113,6 @@ class Session:
         self.number = number
         self.games = {gid: name for (n, gid), name in entry.games.items() if n == number}
         self.supplement = supplement
-        self.mapped_games = set()
         self.active: tuple[str, str] | None = None
         self.valid = False
         self.finals = {}
@@ -87,17 +120,21 @@ class Session:
         self.unfinished = set()
         self.times = defaultdict(dict)
         self.started = False
+        self.event_ids = set()
 
     def add(self, e, at):
         self.started = True
         if not self.games:
             return
+        if e.get('id'):
+            if e['id'] in self.event_ids:
+                raise ValueError('Duplicate event in session')
+            self.event_ids.add(e['id'])
         kind = e['type']
         actor = (e.get('actor') or {}).get('id')
         target = (e.get('target') or {}).get('id')
         if kind == 'series-!started-game':
             self.rolled.add(target)
-            self.mapped_games.discard(target)
             self.finals.pop(target, None)
             self.unfinished.discard(target)
             if self.active and self.active[0] == target:
@@ -117,6 +154,7 @@ class Session:
                 window = self.times[active_game, active_round]
                 window.pop('freeze', None)
                 window.pop('inventory', None)
+                window.pop('loadouts', None)
         if kind in ('game-started-round', 'game-ended-round', 'game-!started-round', 'game-!ended-round'):
             key = actor, target
             if kind == 'game-!started-round':
@@ -133,12 +171,6 @@ class Session:
             events = self.times[self.active]['casts']
             if kind == 'player-used-ability':
                 events.append((e.get('id'), actor, target, at))
-                # A reused game ID alone cannot establish another session's coverage.
-                gid = self.active[0]
-                record = self.supplement.get((gid, e.get('id')))
-                if (record and record.get('player_id') == actor and record.get('ability') == target
-                        and record.get('occurred_at') and timestamp(record['occurred_at']) == at):
-                    self.mapped_games.add(gid)
             else:
                 for index in range(len(events) - 1, -1, -1):
                     if events[index][1:3] == (actor, target):
@@ -164,6 +196,9 @@ class Session:
                 for team in game['teams']:
                     observed = window.setdefault('inventory', {}).setdefault(team['id'], set())
                     observed.add(status(team))
+                    value = team.get('loadoutValue')
+                    loadouts = window.setdefault('loadouts', {}).setdefault(team['id'], set())
+                    loadouts.add(value if type(value) is int and value >= 0 else None)
 
     def finish(self, review: Review):
         if not self.valid:
@@ -178,9 +213,16 @@ class Session:
                     or entry.patch != (g.get('titleVersion') or {}).get('name')):
                 continue
             rounds = [r for r in g['segments'] if r['type'] == 'round' and r.get('finished')]
-            if len({r['id'] for r in rounds}) != len(rounds) or len(rounds) != sum(t['score'] for t in g['teams']):
+            if (len({r['id'] for r in rounds}) != len(rounds)
+                    or {r['sequenceNumber'] for r in rounds} != set(range(1, len(rounds) + 1))
+                    or len(g['teams']) != 2 or len({t['id'] for t in g['teams']}) != 2
+                    or any(type(t['score']) is not int or t['score'] < 0 for t in g['teams'])
+                    or len(rounds) != sum(t['score'] for t in g['teams'])):
                 review.warnings.append('Excluded game with inconsistent score')
                 continue
+            # Check surviving events only, after applying round and ability reversals.
+            mapped = any(matches_cast(self.supplement.get((gid, cast[0]), {}), gid, cast)
+                         for r in rounds for cast in self.times[gid, r['id']].get('casts', []))
             starts = [self.times[gid, r['id']].get('start') for r in rounds]
             started_at = (timestamp(g['startedAt']) if g.get('startedAt')
                           else min((v for v in starts if v is not None), default=None))
@@ -192,11 +234,12 @@ class Session:
                 tid = t['id']
                 roster = {p['id']: (p.get('character') or {}).get('name', '') for p in t['players']}
                 agents = list(roster.values())
+                results = team_results(g['teams'], rounds, t)
                 for r in rounds:
                     rid = r['id']
                     side = next((x.get('side') for x in r['teams'] if x['id'] == tid), None)
-                    if side not in ('attacker', 'defender'):
-                        review.warnings.append('Round excluded due to missing side')
+                    if rid not in results or {x.get('side') for x in r['teams']} != {'attacker', 'defender'}:
+                        review.warnings.append('Round excluded due to inconsistent teams or sides')
                         continue
                     times = self.times[gid, rid]
                     valid = all(k in times for k in ('start', 'freeze', 'end')) and times['start'] <= times['freeze'] <= \
@@ -206,7 +249,10 @@ class Session:
                         issue = 'Uncertain roster'
                     observed = times.get('inventory', {}).get(tid, set())
                     stock = next(iter(observed)) if valid and len(observed) == 1 else 'unknown'
-                    if not issue and gid not in self.mapped_games:
+                    values = times.get('loadouts', {}).get(tid, set())
+                    loadout = next(iter(values)) if valid and len(values) == 1 else None
+                    won, planted = results[rid]
+                    if not issue and not mapped:
                         issue = 'Missing ability supplement'
                     seen = []
                     if valid:
@@ -222,16 +268,25 @@ class Session:
                         match=series, game=gid, team=entry.team, teamId=tid,
                         date=day, startedAt=started_at, session=session,
                         patch=entry.patch, map=expected_map, number=r['sequenceNumber'], side=side,
+                        won=won, planted=planted, loadout=loadout,
                         agents=list(filter(None, agents)), issue=issue, inventory=stock, casts=casts))
 
 
 def _sessions(path, entry, supplement):
     session = Session(entry, 1, supplement)
+    last = 0
     for envelope in stream(path):
         if str(envelope['seriesId']) != entry.series:
             raise ValueError('Series ID mismatch')
         at = timestamp(envelope['occurredAt'])
-        for e in envelope['events']:
+        events = envelope['events']
+        if events and events[0]['type'] == 'grid-started-feed':
+            last = 0
+        sequence = envelope['sequenceNumber']
+        if type(sequence) is not int or sequence <= last:
+            raise ValueError('Unordered feed')
+        last = sequence
+        for e in events:
             if e['type'] == 'grid-started-feed' and session.started:
                 yield session
                 session = Session(entry, session.number + 1, supplement)
@@ -250,8 +305,12 @@ def _load_selected(root: Path, entries: list[Entry]) -> Review:
                 extra = data_path(root, f'val-ability-supplements/{entry.series}.jsonl.zst')
                 if extra.exists():
                     games = {gid for _, gid in entry.games}
-                    supplement = {(row['game_id'], row['grid_event_id']): row for row in stream(extra)
-                                  if row.get('in_grid') and row.get('grid_event_id') and row.get('game_id') in games}
+                    for row in stream(extra):
+                        if (row.get('in_grid') is True and row.get('grid_event_id')
+                                and row.get('game_id') in games):
+                            key = row['game_id'], row['grid_event_id']
+                            supplement[key] = {} if key in supplement else row
+            first = len(review.rounds)
             found = False
             for session in _sessions(path, entry, supplement):
                 if session.games:
@@ -262,6 +321,9 @@ def _load_selected(root: Path, entries: list[Entry]) -> Review:
             raise ValueError('Selected files are missing or unreadable.') from None
         if not found:
             raise ValueError('No matching valid session in a selected series.')
+        included = {(r['session'], r['game']) for r in review.rounds[first:]}
+        if entry.games.keys() - included:
+            review.warnings.append('Some indexed games had no eligible rounds and were omitted.')
     review.rounds.sort(key=lambda r: (r['startedAt'] is None, r['startedAt'], r['match'],
                                       r['session'], r['game'], r['number']))
     return review

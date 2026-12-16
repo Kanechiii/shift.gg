@@ -10,6 +10,12 @@ We used OpenAI Codex agents for separate tasks. One reviewed the coaching questi
 
 The key design choice was to make the shortcut reproducible. **Pair examples** takes the first in-area observation from the earlier game with the most hits, then the first outside observation in the latest game. If either is missing, the shortcut stays hidden. A coach can inspect every round and override the selection.
 
+## Checking the explanation
+
+Codex added a fictional test in which a cast is reversed. The importer removed the point but still counted the game as having position coverage. It now checks surviving events before counting coverage. Another test with tied start times showed that sorting game IDs could create a false trend. Roundnote withholds the comparison when the order is uncertain.
+
+In **Review questions**, choose **What changed?** and **Review exceptions**. The seven fictional exceptions open directly. The [browser test](web/tests/scouting.spec.ts) checks all four questions, changes the sample and verifies that the interaction sends no requests.
+
 ## What PyCharm caught
 
 We ran the PyCharm Community formatter on 15 Python files and its inspection profile on an isolated copy of the importer and local server. PyCharm warned that the current round could be absent when handling a reversed event. An annotation alone left the warning in place. An explicit presence check and named game and round IDs cleared it on the next inspection. The reversal tests passed again.

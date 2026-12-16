@@ -60,7 +60,7 @@ if ($LASTEXITCODE) { throw 'Resolve the local input warning before continuing.' 
 & $py -m scout.serve
 ```
 
-The preflight checks both indexes and the compressed headers for four reference pairs. It cannot verify account eligibility or every record. The launcher opens [the local picker](http://127.0.0.1:8765/). Confirm **Local data**, choose **Reference sample**, then **Load 4 matches**. Inspect **Utility**, **Operator**, **Compare** and **Review brief**. Close the tab and stop the server with **Ctrl+C**.
+The preflight checks both indexes and the compressed headers for four reference pairs. It cannot verify account eligibility or every record. The launcher opens [the local picker](http://127.0.0.1:8765/). Confirm **Local data**, choose **Reference sample**, then **Load 4 matches**. Inspect **Team**, **Utility**, **Operator**, **Compare** and **Review brief**. Close the tab and stop the server with **Ctrl+C**.
 
 **Roundnote Local** in PyCharm finds the default sibling automatically. Terminal environment variables apply only to that terminal and its child processes. For another path, use the terminal launcher above. If the presets are missing, create a [Python run configuration](https://www.jetbrains.com/help/pycharm/run-debug-configuration-python.html) targeting module `scout.serve`, working directory `$PROJECT_DIR$`, with `--demo` for the demo or no arguments for the local picker.
 

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   Activity,
+  ChartNoAxesCombined,
   ArrowUpRight,
   CalendarDays,
   Check,
@@ -25,9 +26,18 @@ import type { Filters, Match } from './analyze'
 import { Compare, Operator, Utility, date, title, takeaway, sideNames } from './Panels'
 import { contrast } from './contrast'
 import type { Review, Side } from './model'
-const modes = ['Utility', 'Operator', 'Compare'] as const
+import { overview, timing, profile, facts } from './scouting'
+import { questions, topics, type Topic } from './questions'
+import { CastTiming, Possession, ReviewQuestions } from './Insights'
+import { TeamOverview } from './Overview'
+const modes = ['Team', 'Utility', 'Operator', 'Compare'] as const
 type Mode = (typeof modes)[number]
-const headings = { Utility: 'Utility review', Operator: 'Operator profile', Compare: 'Compare utility' }
+const headings = {
+  Team: 'Team overview',
+  Utility: 'Utility review',
+  Operator: 'Operator profile',
+  Compare: 'Compare utility',
+}
 const labels = { with: 'With Operator', without: 'Without Operator', unknown: 'Unknown inventory' }
 const inventoryStates = Object.entries(labels)
 function Select({
@@ -118,9 +128,15 @@ export function ReviewPage({
   const [state, setState] = useState('All'),
     [inv, setInv] = useState('All'),
     [game, setGame] = useState('')
+  const [topic, setTopic] = useState<Topic>('area')
+  const [timeBand, setTimeBand] = useState<number | null>(null)
   const [limit, setLimit] = useState(10)
   const evidence = useRef<HTMLElement>(null)
   const s = useMemo(() => analyze(review, f), [review, f])
+  const totals = useMemo(() => overview(pool(review, f)), [review, f])
+  const stats = useMemo(() => profile(s), [s])
+  const findings = useMemo(() => questions(s), [s])
+  const bands = timing(s)
   const pair = contrast(s)
   const addPair = () => {
     if (!pair) return
@@ -134,6 +150,7 @@ export function ReviewPage({
   const abilityKey = (c: { agent: string; ability: string }) => JSON.stringify([c.agent, c.ability])
   const team = matches[0]?.team ?? 'Team'
   const inspect = (m?: Match, type = 'All', stock = 'All', scroll = true) => {
+    setTimeBand(null)
     setState(type)
     setInv(stock)
     setGame(m ? gameKey(m) : '')
@@ -150,11 +167,13 @@ export function ReviewPage({
       next.agent = ''
     }
     setF(next)
+    setTopic('area')
     mark([])
     setNote('')
     inspect(undefined, 'All', 'All', false)
   }
-  const filtered = s.rows.filter(
+  const visible = timeBand === null ? s.rows : bands[timeBand].rows
+  const filtered = visible.filter(
     ({ round: r, state: what }) =>
       (!game || game === gameKey(r)) &&
       (state === 'All' || state === what) &&
@@ -166,14 +185,26 @@ export function ReviewPage({
   const brief = (
     <>
       <div className="sourceLine">
-        {source} · {event && event + ' · '}
+        {local ? 'Local data · Keep private' : source} · {event && event + ' · '}
         {team} · Patch {f.patch} · {f.matches.length} {f.matches.length === 1 ? 'match' : 'matches'}
       </div>
+      <h3>Team summary</h3>
+      <p>
+        {totals.games} {totals.games === 1 ? 'game' : 'games'} across {totals.maps.length}{' '}
+        {totals.maps.length === 1 ? 'map' : 'maps'} · {totals.results.total} rounds. Round wins ·{' '}
+        {totals.results.known ? totals.results.yes + '/' + totals.results.known : 'Unavailable'}. Attack
+        plants · {totals.plants.known ? totals.plants.yes + '/' + totals.plants.known : 'Unavailable'}. Mean
+        team loadout · {totals.loadout.mean?.toLocaleString('en-US') ?? 'Unavailable'} ({totals.loadout.known}{' '}
+        observed).
+      </p>
+      {review.warnings.length > 0 && <p>{uniq(review.warnings).join(' · ')}</p>}
       <h3>
         {title(f.map)} · {sideNames[f.side]} ·{' '}
         {f.ability ? title(f.agent) + ' ' + title(f.ability) : 'No ability selected'}
       </h3>
-      <p>{takeaway(s)}</p>
+      <p>
+        {takeaway(s)} {findings.quality.answer}
+      </p>
       <p>
         {s.center
           ? (f.manual ? 'Manual' : 'Automatic') +
@@ -183,7 +214,8 @@ export function ReviewPage({
             s.points.length +
             ' qualifying rounds inside. '
           : ''}
-        Cast coverage {s.points.length}/{s.eligible}.
+        {s.points.length > 0 &&
+          'Cast timing · ' + bands.map((b) => b.label + ' (' + b.rows.length + ')').join(' · ')}
       </p>
       <div className="briefRows">
         {s.matches.map((m) => (
@@ -192,17 +224,36 @@ export function ReviewPage({
               {date(m.date, true)}
               {m.suffix}
             </b>
-            <span>{s.center ? m.hits + '/' + m.qualified + ' inside' : m.qualified + ' casts'}</span>
+            <span>
+              {s.center && m.qualified ? m.hits + '/' + m.qualified + ' inside' : m.qualified + ' casts'}
+            </span>
           </div>
         ))}
       </div>
+      <h3>{topics[topic]}</h3>
+      <p>
+        {findings[topic].answer} {findings[topic].advice}
+      </p>
       <h3>Possession and utility</h3>
+      <p>
+        {stats.possession.known
+          ? 'Operator present in ' +
+            stats.possession.yes +
+            '/' +
+            stats.possession.known +
+            ' known rounds at buy end.'
+          : 'Possession unavailable.'}{' '}
+        Purchases are unverified.
+      </p>
       {inventoryStates.map(([key, text]) => {
         const g = s.groups[key as keyof typeof labels]
+        const wins = stats.outcomes[key as keyof typeof labels]
         return (
           <p key={key}>
-            {text} · {g.total} rounds · {g.qualified}/{g.eligible} coverage
-            {s.center ? ' · ' + g.hits + '/' + g.qualified + ' inside' : ''}
+            {text} · {g.total} rounds ·{' '}
+            {wins.known ? wins.yes + '/' + wins.known + ' won' : 'results unavailable'} ·{' '}
+            {g.eligible ? g.qualified + '/' + g.eligible + ' coverage' : 'no eligible casts'}
+            {s.center && g.qualified ? ' · ' + g.hits + '/' + g.qualified + ' inside' : ''}
           </p>
         )
       })}
@@ -232,13 +283,216 @@ export function ReviewPage({
       {marked.map((e) => (
         <p data-testid="marked-round" key={e.round.key}>
           {date(e.round.date)}
-          {e.suffix} · Round {e.round.number} · {e.state} · {labels[e.round.inventory]}
+          {e.suffix} · Round {e.round.number} · {e.state} · {labels[e.round.inventory]} · {facts(e.round)}
+          {e.cast?.point && ' · +' + e.cast.second.toFixed(1) + 's'}
         </p>
       ))}
     </>
   )
   const props = { s, f, inspect, local }
   const excluded = Object.entries(s.excluded)
+  const detail = mode !== 'Team' && (
+    <>
+      <div className="toolbar">
+        <Select
+          name="Map"
+          icon={<Map />}
+          value={f.map}
+          onChange={(map) => change({ map })}
+          options={mapOptions.map((x) => [x, title(x)])}
+        />
+        <Select
+          name="Side"
+          icon={f.side === 'defender' ? <Shield /> : <Swords />}
+          value={f.side}
+          onChange={(side) => change({ side: side as Side })}
+          options={[
+            ['defender', 'Defense'],
+            ['attacker', 'Attack'],
+          ]}
+        />
+        {mode !== 'Operator' && (
+          <Select
+            name="Ability"
+            icon={<Activity />}
+            value={f.agent ? abilityKey(f) : ''}
+            onChange={(v) => {
+              if (v) {
+                const [agent, ability] = JSON.parse(v)
+                change({ agent, ability })
+              }
+            }}
+            options={[
+              ...(!f.agent
+                ? [['', options.length ? 'Select ability' : 'No abilities'] as [string, string]]
+                : []),
+              ...options.map(
+                (c) => [abilityKey(c), title(c.agent) + ' · ' + title(c.ability)] as [string, string],
+              ),
+            ]}
+          />
+        )}
+        <button className="reset" onClick={() => change(defaults(review))} aria-label="Reset filters">
+          <RotateCcw size={15} />
+          <span>Reset</span>
+        </button>
+      </div>
+      {mode !== 'Operator' && !f.agent && (
+        <div className="message">
+          Previous ability unavailable.{' '}
+          {options.length ? 'Select another ability.' : 'Choose a different map or side.'}
+        </div>
+      )}
+      {mode === 'Utility' ? (
+        <Utility
+          {...props}
+          pair={pair ? addPair : undefined}
+          choose={(manual) => change({ manual })}
+          help={() => setDialog('help')}
+        />
+      ) : mode === 'Operator' ? (
+        <Operator
+          {...props}
+          jump={(map, side) => {
+            if (f.map !== map || f.side !== side) change({ map, side })
+            else inspect(undefined, 'All', 'All', false)
+            setMode('Compare')
+          }}
+        />
+      ) : (
+        <Compare {...props} />
+      )}
+      {mode === 'Operator' && <Possession f={f} stats={stats} inspect={inspect} />}
+      {mode === 'Utility' && (
+        <CastTiming
+          s={s}
+          bands={bands}
+          selected={timeBand}
+          open={(i) => {
+            inspect()
+            setTimeBand(i)
+          }}
+        />
+      )}
+      {(mode === 'Utility' || mode === 'Compare') && (
+        <ReviewQuestions
+          topic={topic}
+          choose={setTopic}
+          finding={findings[topic]}
+          open={({ game, state, inventory, band }) => {
+            inspect(game, state, inventory)
+            if (band != null) setTimeBand(band)
+          }}
+        />
+      )}
+      <section className="card evidence" ref={evidence}>
+        <div className="evTitle">
+          <h2>
+            <FileText />
+            Round evidence{' '}
+            <small data-testid="evidence-count">
+              {filtered.length} {filtered.length === 1 ? 'round' : 'rounds'}
+            </small>
+          </h2>
+          <div className="filters">
+            {timeBand !== null && (
+              <button className="matches" aria-label="Clear time filter" onClick={() => setTimeBand(null)}>
+                {bands[timeBand].label}
+                <X size={15} />
+              </button>
+            )}
+            {game && (
+              <button className="matches" onClick={() => setGame('')}>
+                {date(activeGame?.date ?? 'Undated')}
+                {activeGame?.suffix} <X size={15} />
+              </button>
+            )}
+            <Select
+              name="Evidence type"
+              value={state}
+              options={[
+                ['All', 'All origins'],
+                ...uniq(
+                  s.rows
+                    .map((e) => e.state)
+                    .concat(state === 'All' ? [] : [state as (typeof s.rows)[number]['state']]),
+                ).map((x) => [x, x] as [string, string]),
+              ]}
+              onChange={(v) => {
+                setState(v)
+                setLimit(10)
+              }}
+              icon={<SlidersHorizontal />}
+            />
+            <Select
+              name="Inventory"
+              value={inv}
+              options={[['All', 'Any inventory'], ...inventoryStates]}
+              onChange={(v) => {
+                setInv(v)
+                setLimit(10)
+              }}
+            />
+          </div>
+        </div>
+        {excluded.length > 0 && (
+          <div className="exclusions">
+            Excluded from coverage · {excluded.map(([k, v]) => k + ' (' + v + ')').join(' · ')}
+          </div>
+        )}
+        <div className="eRow eHead">
+          <span>Mark</span>
+          <span>Match date</span>
+          <span>Round</span>
+          <span>Side</span>
+          <span>Inventory</span>
+          <span>Cast origin</span>
+          <span>Evidence</span>
+        </div>
+        {filtered.slice(0, limit).map(({ round: r, suffix, cast, state: what, reason }) => (
+          <label className={'eRow row ' + (selectedKeys.includes(r.key) ? 'marked' : '')} key={r.key}>
+            <input
+              type="checkbox"
+              aria-label={'Mark round ' + r.number + ' ' + r.date + suffix}
+              checked={selectedKeys.includes(r.key)}
+              onChange={() => toggle(r.key)}
+            />
+            <b>
+              {date(r.date, true)}
+              {suffix}
+            </b>
+            <span>R{String(r.number).padStart(2, '0')}</span>
+            <span>{sideNames[r.side]}</span>
+            <span>{labels[r.inventory]}</span>
+            <span>
+              <i
+                className={
+                  'dot ' + (what === 'Inside area' ? 'warm' : what === 'Elsewhere' ? 'cool' : 'neutral')
+                }
+              />
+              {what}
+            </span>
+            <small>
+              <span className="roundFacts">{facts(r)}</span>
+              {reason}
+              {cast?.point ? ' · +' + cast.second.toFixed(1) + 's' : ''}
+            </small>
+          </label>
+        ))}
+        {!filtered.length && (
+          <p className="blank">
+            No rounds match these filters.{' '}
+            <button onClick={() => inspect(undefined, 'All', 'All', false)}>Clear evidence filters</button>
+          </p>
+        )}
+        {filtered.length > limit && (
+          <button className="more" onClick={() => setLimit((n) => n + 10)}>
+            Show more rounds <ChevronDown size={15} />
+          </button>
+        )}
+      </section>
+    </>
+  )
   return (
     <>
       <header>
@@ -249,7 +503,7 @@ export function ReviewPage({
           </div>
           <nav aria-label="Review views">
             {modes.map((name, i) => {
-              const Icon = [Layers3, Crosshair, GitCompareArrows][i]
+              const Icon = [ChartNoAxesCombined, Layers3, Crosshair, GitCompareArrows][i]
               return (
                 <button
                   key={name}
@@ -306,175 +560,17 @@ export function ReviewPage({
           </div>
           <span className="artCredit">Original concept art</span>
         </div>
-        <div className="toolbar">
-          <Select
-            name="Map"
-            icon={<Map />}
-            value={f.map}
-            onChange={(map) => change({ map })}
-            options={mapOptions.map((x) => [x, title(x)])}
-          />
-          <Select
-            name="Side"
-            icon={f.side === 'defender' ? <Shield /> : <Swords />}
-            value={f.side}
-            onChange={(side) => change({ side: side as Side })}
-            options={[
-              ['defender', 'Defense'],
-              ['attacker', 'Attack'],
-            ]}
-          />
-          {mode !== 'Operator' && (
-            <Select
-              name="Ability"
-              icon={<Activity />}
-              value={f.agent ? abilityKey(f) : ''}
-              onChange={(v) => {
-                if (v) {
-                  const [agent, ability] = JSON.parse(v)
-                  change({ agent, ability })
-                }
-              }}
-              options={[
-                ...(!f.agent
-                  ? [['', options.length ? 'Select ability' : 'No abilities'] as [string, string]]
-                  : []),
-                ...options.map(
-                  (c) => [abilityKey(c), title(c.agent) + ' · ' + title(c.ability)] as [string, string],
-                ),
-              ]}
-            />
-          )}
-          <button className="reset" onClick={() => change(defaults(review))} aria-label="Reset filters">
-            <RotateCcw size={15} />
-            <span>Reset</span>
-          </button>
-        </div>
-        {review.warnings.length > 0 && <div className="message">{review.warnings.join(' · ')}</div>}
-        {mode !== 'Operator' && !f.agent && (
-          <div className="message">
-            Previous ability unavailable.{' '}
-            {options.length ? 'Select another ability.' : 'Choose a different map or side.'}
-          </div>
-        )}
-        {mode === 'Utility' ? (
-          <Utility
-            {...props}
-            pair={pair ? addPair : undefined}
-            choose={(manual) => change({ manual })}
-            help={() => setDialog('help')}
-          />
-        ) : mode === 'Operator' ? (
-          <Operator
-            {...props}
-            jump={(map, side) => {
+        {review.warnings.length > 0 && <div className="message">{uniq(review.warnings).join(' · ')}</div>}
+        {mode === 'Team' && (
+          <TeamOverview
+            team={totals}
+            open={(map, side) => {
               if (f.map !== map || f.side !== side) change({ map, side })
-              else inspect(undefined, 'All', 'All', false)
-              setMode('Compare')
+              setMode('Utility')
             }}
           />
-        ) : (
-          <Compare {...props} />
         )}
-        <section className="card evidence" ref={evidence}>
-          <div className="evTitle">
-            <h2>
-              <FileText />
-              Round evidence{' '}
-              <small data-testid="evidence-count">
-                {filtered.length} {filtered.length === 1 ? 'round' : 'rounds'}
-              </small>
-            </h2>
-            <div className="filters">
-              {game && (
-                <button className="matches" onClick={() => setGame('')}>
-                  {date(activeGame?.date ?? 'Undated')}
-                  {activeGame?.suffix} <X size={15} />
-                </button>
-              )}
-              <Select
-                name="Evidence type"
-                value={state}
-                options={[
-                  ['All', 'All origins'],
-                  ...uniq(
-                    s.rows
-                      .map((e) => e.state)
-                      .concat(state === 'All' ? [] : [state as (typeof s.rows)[number]['state']]),
-                  ).map((x) => [x, x] as [string, string]),
-                ]}
-                onChange={(v) => {
-                  setState(v)
-                  setLimit(10)
-                }}
-                icon={<SlidersHorizontal />}
-              />
-              <Select
-                name="Inventory"
-                value={inv}
-                options={[['All', 'Any inventory'], ...inventoryStates]}
-                onChange={(v) => {
-                  setInv(v)
-                  setLimit(10)
-                }}
-              />
-            </div>
-          </div>
-          {excluded.length > 0 && (
-            <div className="exclusions">
-              Excluded from coverage · {excluded.map(([k, v]) => k + ' (' + v + ')').join(' · ')}
-            </div>
-          )}
-          <div className="eRow eHead">
-            <span>Mark</span>
-            <span>Match date</span>
-            <span>Round</span>
-            <span>Side</span>
-            <span>Inventory</span>
-            <span>Cast origin</span>
-            <span>Evidence</span>
-          </div>
-          {filtered.slice(0, limit).map(({ round: r, suffix, cast, state: what, reason }) => (
-            <label className={'eRow row ' + (selectedKeys.includes(r.key) ? 'marked' : '')} key={r.key}>
-              <input
-                type="checkbox"
-                aria-label={'Mark round ' + r.number + ' ' + r.date + suffix}
-                checked={selectedKeys.includes(r.key)}
-                onChange={() => toggle(r.key)}
-              />
-              <b>
-                {date(r.date, true)}
-                {suffix}
-              </b>
-              <span>R{String(r.number).padStart(2, '0')}</span>
-              <span>{sideNames[r.side]}</span>
-              <span>{labels[r.inventory]}</span>
-              <span>
-                <i
-                  className={
-                    'dot ' + (what === 'Inside area' ? 'warm' : what === 'Elsewhere' ? 'cool' : 'neutral')
-                  }
-                />
-                {what}
-              </span>
-              <small>
-                {reason}
-                {cast?.point ? ' · +' + cast.second.toFixed(1) + 's' : ''}
-              </small>
-            </label>
-          ))}
-          {!filtered.length && (
-            <p className="blank">
-              No rounds match these filters.{' '}
-              <button onClick={() => inspect(undefined, 'All', 'All', false)}>Clear evidence filters</button>
-            </p>
-          )}
-          {filtered.length > limit && (
-            <button className="more" onClick={() => setLimit((n) => n + 10)}>
-              Show more rounds <ChevronDown size={15} />
-            </button>
-          )}
-        </section>
+        {detail}
         <Disclaimer />
       </main>
       {dialog && (
@@ -528,6 +624,11 @@ export function ReviewPage({
             </>
           ) : dialog === 'help' ? (
             <>
+              <h3>Read the team overview</h3>
+              <p>
+                Team covers the selected matches across all maps. Wins and plants use known results. Loadout
+                value is the team total when buying ends. Select a map and side to review its rounds.
+              </p>
               <h3>Start with a location</h3>
               <p>
                 Each dot is the estimated origin of the first reliable pre-round cast. It does not show where
@@ -543,6 +644,11 @@ export function ReviewPage({
                 Pair examples adds a repeat and a recent exception when both are available. The Operator table
                 counts possession when buying ends. Unknowns are separate. The snapshot can follow the cast.
                 Fewer than ten qualifying observations in either group is a small sample.
+              </p>
+              <h3>Follow the evidence</h3>
+              <p>
+                Cast times start at the round boundary. Each question uses local calculations. Its button
+                opens the supporting rounds. The brief includes the selected question and your notes.
               </p>
               <h3>Prepare a review</h3>
               <p>

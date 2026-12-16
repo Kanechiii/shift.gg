@@ -68,7 +68,7 @@ function Breakdown({
               }}
             />
           </span>
-          <strong>{area ? m.hits + '/' + m.qualified : m.qualified}</strong>
+          <strong>{area ? (m.qualified ? m.hits + '/' + m.qualified : '—') : m.qualified}</strong>
           <ArrowUpRight size={14} />
         </button>
       ))}
@@ -78,7 +78,7 @@ function Breakdown({
 export function takeaway(s: Summary) {
   const last = s.matches.at(-1)
   if (!last || !s.center)
-    return 'Select two or more games with qualifying casts to check for a repeated area.'
+    return 'Choose two games in a known order with reliable casts to check for a repeated area.'
   const before = s.hits - last.hits,
     prior = s.points.length - last.qualified
   if (!last.qualified) return 'The latest game has no qualifying casts. Its location share is unknown.'
@@ -181,9 +181,7 @@ export function Utility({
         <div className="insightBottom">
           <div className="coverage">
             <span>Cast coverage</span>
-            <b>
-              {s.points.length} / {s.eligible} rounds
-            </b>
+            <b>{s.eligible ? s.points.length + ' / ' + s.eligible + ' rounds' : 'No eligible rounds'}</b>
           </div>
           <div className="reviewActions">
             <button className={pair ? 'matches openRows' : 'action'} onClick={() => inspect()}>
@@ -226,10 +224,7 @@ export function Operator({
           <p>Inventory when buying ends. Select a cell to compare utility.</p>
         </div>
         <span>
-          <strong>
-            {positive}/{known}
-          </strong>{' '}
-          known rounds · {unknown} unknown
+          <strong>{known ? positive + '/' + known : '—'}</strong> known rounds · {unknown} unknown
         </span>
       </div>
       <div className="gridrow opHead">
@@ -256,7 +251,8 @@ export function Operator({
                 onClick={() => jump(m.map, side)}
               >
                 <span>
-                  <b>{pct(t.with, t.known)}</b> {t.with}/{t.known} <ArrowUpRight size={14} />
+                  <b>{pct(t.with, t.known)}</b> {t.known ? t.with + '/' + t.known : ''}{' '}
+                  <ArrowUpRight size={14} />
                 </span>
                 <span className="bar">
                   <i style={{ width: t.known ? pct(t.with, t.known) : '0' }} />
@@ -312,13 +308,10 @@ export function Compare({ s, f, local, inspect }: Props) {
                 <div className="sectionLine">
                   <button onClick={() => inspect(undefined, 'Inside area', inv)} disabled={!s.center}>
                     <i className="dot warm" />
-                    Inside area <b>{s.center ? g.hits + '/' + g.qualified : '—'}</b>
+                    Inside area <b>{s.center && g.qualified ? g.hits + '/' + g.qualified : '—'}</b>
                   </button>
                   <button onClick={() => inspect(undefined, 'All', inv)}>
-                    Coverage{' '}
-                    <b>
-                      {g.qualified}/{g.eligible}
-                    </b>
+                    Coverage <b>{g.eligible ? g.qualified + '/' + g.eligible : '—'}</b>
                     <ArrowUpRight size={14} />
                   </button>
                 </div>

@@ -1,13 +1,13 @@
-# Roundnote verification · December 15, 2026
+# Roundnote verification
 
-**250 checks passed with fictional inputs. Two additional checks passed using a separate authorized four-series sample.** The optional tests are skipped in the default run and run separately with `--reference`.
+**297 checks passed with fictional inputs. Two additional checks passed using a separate authorized four-series sample.** The optional tests are skipped in the default run and run separately with `--reference`.
 
 | Scope | Passed | What the checks cover |
 | --- | ---: | --- |
-| Python | 216 | 79 importer, catalog and server checks, 79 Git checks, 39 prompt checks, 10 input checks and 9 setup checks. |
-| TypeScript | 13 | Schema, five-metre area, coverage, held-out game, selection and comparison. |
-| Chromium | 21 | Offline preview, 320–1440 px layouts, keyboard access, new sample and cancellation, one-click pairing, notes and print. |
-| Local reference | 2 | Reconcile aggregate counts for completed games. Open the picker, inspect two contrasting rounds, test the print view and confirm requests stay on loopback. |
+| Python | 230 | 93 importer, catalog and server checks, 79 Git checks, 39 prompt checks, 10 input checks and 9 setup checks. |
+| TypeScript | 24 | Team totals, game identity, timing, evidence links, uncertain chronology and possession groups. |
+| Chromium | 43 | Four views at 12 widths from 320 to 1440 px. Offline art, three fictional maps, coordinate scale, controls, question links, notes and print. |
+| Local reference | 2 | Reconcile results, timing, possession and coverage for completed games. Check the picker, grid, review questions, marked rounds, private print view and loopback requests. |
 
 ## Repeat locally
 
