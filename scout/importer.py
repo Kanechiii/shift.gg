@@ -22,6 +22,10 @@ class Diagnostic(StrEnum):
     ORIGIN = 'Some cast origins lack a reliable match or position.'
 
 
+MAX_LINE_BYTES = 1024 * 1024
+# A few compressed bytes can expand to a full 128 KiB run-length block.
+# Keep individual decoder calls small so the line check runs during expansion.
+COMPRESSED_CHUNK_BYTES = 32
 MAX_SAFE_INTEGER = 2**53 - 1  # JSON integers must survive the browser round trip.
 BOUNDARY = 'Missing round boundary'
 ROSTER = 'Uncertain roster'
@@ -44,7 +48,7 @@ def _blocks(path):
     """Check frame endings explicitly. A text reader can silently accept a truncated tail."""
     decoder = None
     with path.open('rb') as source:
-        while chunk := source.read(4096):
+        while chunk := source.read(COMPRESSED_CHUNK_BYTES):
             require_period()
             while chunk:
                 if decoder is None or decoder.eof:
@@ -59,13 +63,18 @@ def stream(path):
     pending = bytearray()
     for block in _blocks(path):
         start = 0
-        while (end := block.find(b'\n', start)) != -1:
+        while start < len(block):
+            newline = block.find(b'\n', start)
+            end = len(block) if newline < 0 else newline
+            if len(pending) + (end - start) > MAX_LINE_BYTES:
+                raise ValueError('Compressed input line exceeds the size limit.')
             pending.extend(block[start:end])
+            if newline < 0:
+                break
             if pending.strip():
                 yield json.loads(pending.decode('utf-8'))
             pending.clear()
             start = end + 1
-        pending.extend(block[start:])
     if pending.strip():
         yield json.loads(pending.decode('utf-8'))
 
@@ -123,24 +132,35 @@ def points(events: list[dict], freeze: float = float('inf')) -> list[dict]:
     return list(first.values())
 
 
-def matches_cast(record, gid, when):
-    _, actor, ability, at = when
+@dataclass(slots=True)
+class Origin:
+    player: str
+    ability: str
+    at: float
+    point: list[float] | None
+
+
+def _origin(row):
+    """Keep the join even when its spatial estimate is unreliable."""
+    if not isinstance(row.get('player_id'), str) or not isinstance(row.get('ability'), str):
+        return None
     try:
-        return (record.get('game_id') == gid and record.get('player_id') == actor
-                and record.get('ability') == ability and timestamp(record.get('occurred_at')) == at)
+        at = timestamp(row.get('occurred_at'))
     except (ValueError, OSError, OverflowError):
-        return False
-
-
-def observation(record, gid, agent, when):
-    _, _, ability, _ = when
-    ok = matches_cast(record, gid, when)
-    estimate = record.get('interpolated')
+        return None
+    estimate = row.get('interpolated')
     p = estimate.get('position') if isinstance(estimate, dict) else None
-    ok = (ok and isinstance(p, dict)
+    ok = (row.get('quality') == 'ok' and isinstance(p, dict)
           and all(type(p.get(k)) in (int, float) and abs(p[k]) <= MAX_SAFE_INTEGER for k in ('x', 'y')))
-    return dict(agent=agent, ability=ability, quality=record.get('quality'),
-                point=[p['x'] / 100, p['y'] / 100] if ok else None)
+    return Origin(row['player_id'], row['ability'], at, [p['x'] / 100, p['y'] / 100] if ok else None)
+
+
+def _joined(supplement, gid, cast):
+    event_id, actor, ability, at = cast
+    origin = supplement.get((gid, event_id))
+    if origin and (origin.player, origin.ability, origin.at) == (actor, ability, at):
+        return origin
+    return None
 
 
 def _plants(team, absent=None):
@@ -153,12 +173,39 @@ def _plants(team, absent=None):
     return None
 
 
+def _team_pair(teams, expected):
+    return (isinstance(teams, list) and len(teams) == 2
+            and all(isinstance(t, dict) and isinstance(t.get('id'), str) for t in teams)
+            and {t['id'] for t in teams} == expected)
+
+
+def _completed_rounds(game, expected, review):
+    teams = game.get('teams')
+    if not _team_pair(teams, expected):
+        review.warn(Diagnostic.TEAMS)
+        return []
+    segments = game.get('segments')
+    if not isinstance(segments, list) or any(not isinstance(r, dict) or not r.get('type') for r in segments):
+        review.warn(Diagnostic.SCORE)
+        return []
+    rounds = [r for r in segments if r['type'] == 'round' and r.get('finished') is True]
+    if (any(not isinstance(r.get('id'), str) or not r['id']
+            or type(r.get('sequenceNumber')) is not int for r in rounds)
+            or len({r['id'] for r in rounds}) != len(rounds)
+            or {r['sequenceNumber'] for r in rounds} != set(range(1, len(rounds) + 1))
+            or any(type(t.get('score')) is not int or t['score'] < 0 for t in teams)
+            or len(rounds) != sum(t['score'] for t in teams)):
+        review.warn(Diagnostic.SCORE)
+        return []
+    if any(not _team_pair(r.get('teams'), expected) for r in rounds):
+        review.warn(Diagnostic.TEAMS)
+        return []
+    return rounds
+
+
 def team_results(teams, rounds, selected):
     """Use only final round observations that reconcile with both teams' final scores."""
-    ids = {t['id'] for t in teams}
     results = [{t['id']: t for t in r['teams']} for r in rounds]
-    if len(ids) != 2 or any(set(row) != ids or len(r['teams']) != 2 for row, r in zip(results, rounds)):
-        return {}
     wins = all(all(type(t.get('won')) is bool for t in row.values())
                and sum(t['won'] for t in row.values()) == 1 for row in results)
     wins = wins and all(sum(row[t['id']]['won'] for row in results) == t['score'] for t in teams)
@@ -186,6 +233,9 @@ class Session:
         self.times = defaultdict(dict)
         self.started = False
         self.event_ids = set()
+
+    def team_ids(self, gid):
+        return {self.entry.team_id, self.entry.opponents[self.number, gid]}
 
     def add(self, e, at):
         self.started = True
@@ -258,8 +308,10 @@ class Session:
                 self.finals[gid] = game
             elif (self.valid and kind == 'round-ended-freezetime' and self.active == (gid, actor)
                   and game.get('started') is True and game.get('finished') is False
-                  and any(seg['id'] == actor and seg.get('finished') is False
-                          for seg in game.get('segments', []))):
+                  and _team_pair(game.get('teams'), self.team_ids(gid))
+                  and isinstance(game.get('segments'), list)
+                  and any(isinstance(seg, dict) and seg.get('id') == actor and seg.get('finished') is False
+                          for seg in game['segments'])):
                 window = self.times[gid, actor]
                 window['freeze'] = at
                 for team in game['teams']:
@@ -279,21 +331,13 @@ class Session:
             expected_map = self.games[gid]
             if (gid in self.rolled or gid in self.unfinished
                     or expected_map != (g.get('map') or {}).get('name')
-                    or entry.patch != (g.get('titleVersion') or {}).get('name')
-                    or {t['id'] for t in g['teams']} != {entry.team_id, entry.opponents[session, gid]}):
+                    or entry.patch != (g.get('titleVersion') or {}).get('name')):
                 continue
-            rounds = [r for r in g['segments'] if r['type'] == 'round' and r.get('finished') is True]
-            if (any(not isinstance(r.get('id'), str) or not r['id']
-                    or type(r.get('sequenceNumber')) is not int for r in rounds)
-                    or len({r['id'] for r in rounds}) != len(rounds)
-                    or {r['sequenceNumber'] for r in rounds} != set(range(1, len(rounds) + 1))
-                    or len(g['teams']) != 2
-                    or any(type(t['score']) is not int or t['score'] < 0 for t in g['teams'])
-                    or len(rounds) != sum(t['score'] for t in g['teams'])):
-                review.warn(Diagnostic.SCORE)
+            rounds = _completed_rounds(g, self.team_ids(gid), review)
+            if not rounds:
                 continue
             # Check surviving events only, after applying round and ability reversals.
-            mapped = any(matches_cast(self.supplement.get((gid, cast[0]), {}), gid, cast)
+            mapped = any(_joined(self.supplement, gid, cast)
                          for r in rounds for cast in self.times[gid, r['id']].get('casts', []))
             starts = [self.times[gid, r['id']].get('start') for r in rounds]
             started_at, day = game_clock(g, starts)
@@ -311,7 +355,8 @@ class Session:
                 for r in rounds:
                     rid = r['id']
                     side = next((x.get('side') for x in r['teams'] if x['id'] == tid), None)
-                    if rid not in results or {x.get('side') for x in r['teams']} != {'attacker', 'defender'}:
+                    sides = [x.get('side') for x in r['teams']]
+                    if 'attacker' not in sides or 'defender' not in sides:
                         review.warn(Diagnostic.TEAMS)
                         continue
                     times = self.times[gid, rid]
@@ -334,11 +379,13 @@ class Session:
                     seen = []
                     if valid:
                         for cast in times['casts']:
-                            event_id, actor, ability, at = cast
+                            _, actor, ability, at = cast
                             if not roster.get(actor) or not ability:
                                 continue
-                            obs = observation(self.supplement.get((gid, event_id), {}), gid, roster[actor], cast)
-                            seen.append(dict(obs, second=at - times['start']))
+                            origin = _joined(self.supplement, gid, cast)
+                            point = origin.point if origin else None
+                            seen.append(dict(agent=roster[actor], ability=ability, second=at - times['start'],
+                                             quality='ok' if point is not None else None, point=point))
                     casts = points(seen, times['freeze'] - times['start']) if valid else []
                     if any(cast['point'] is None for cast in casts):
                         review.warn(Diagnostic.ORIGIN)
@@ -373,22 +420,27 @@ def _sessions(path, entry, supplement):
     yield session
 
 
+def _read_supplement(root, entry):
+    supplement = {}
+    if not entry.supplement:
+        return supplement
+    extra = data_path(root, f'val-ability-supplements/{entry.series}.jsonl.zst')
+    if extra.exists():
+        games = {gid for _, gid in entry.games}
+        for row in stream(extra):
+            if row.get('in_grid') is True and row.get('grid_event_id') and row.get('game_id') in games:
+                key = row['game_id'], row['grid_event_id']
+                supplement[key] = None if key in supplement else _origin(row)
+    return supplement
+
+
 def _load_selected(root: Path, entries: list[Entry]) -> Review:
     review = Review()
     for entry in entries:
         require_period()
         try:
             path = data_path(root, f'val/events_{entry.series}_grid.jsonl.zst')
-            supplement = {}
-            if entry.supplement:
-                extra = data_path(root, f'val-ability-supplements/{entry.series}.jsonl.zst')
-                if extra.exists():
-                    games = {gid for _, gid in entry.games}
-                    for row in stream(extra):
-                        if (row.get('in_grid') is True and row.get('grid_event_id')
-                                and row.get('game_id') in games):
-                            key = row['game_id'], row['grid_event_id']
-                            supplement[key] = {} if key in supplement else row
+            supplement = _read_supplement(root, entry)
             first = len(review.rounds)
             found = False
             for session in _sessions(path, entry, supplement):

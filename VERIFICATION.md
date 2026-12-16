@@ -1,10 +1,10 @@
 # Roundnote verification
 
-**458 fictional checks passed.** The two optional private checks were skipped for this revision.
+**481 fictional checks passed.** The two optional private checks were skipped for this revision.
 
 | Scope | Passed | What the checks cover |
 | --- | ---: | --- |
-| Python | 313 | 158 importer, catalog and server checks, 83 Git checks, 48 prompt checks, 10 input checks, 12 setup checks and 2 benchmark checks. |
+| Python | 336 | 179 importer, catalog and server checks, 83 Git checks, 48 prompt checks, 10 input checks, 12 setup checks and 4 benchmark checks. |
 | TypeScript | 68 | Team totals, stable game labels, rounded ranges, one-cast sensitivity, timing spread, distance, evidence links, practice pair ties and loadout groups. |
 | Chromium | 77 | Four views at 12 widths from 320 to 1440 px. Offline art, three fictional maps, keyboard navigation, zoom counts, period filters, evidence links, draft recovery and all eight questions on A4 with two marked rounds and a short note. |
 | Local reference | Skipped | Reconcile results, timing, possession and coverage for completed games. Check the picker, grid, both periods, review questions, marked rounds, private print view and loopback requests. |
@@ -19,7 +19,9 @@ In temporary repositories, clean commits passed and forced data additions failed
 
 Codex reproduced incomplete responses, conflicting game identities and truncated compressed files using fictional inputs. A separate Chromium run at 390 and 1440 px exercised the Python picker, a failed import, a successful retry and draft recovery after canceling a failed change. All requests stayed on loopback.
 
-Run `python -m tools.profile_backend` from the repository root with development dependencies installed. It creates eight temporary fictional matches (192 rounds), ignores local data settings and accepts no arguments. One Linux run measured median import at 13.2 ms and validation plus encoding at 27.2 ms across three warm runs. A separate run peaked at 0.52 MiB of traced Python allocations. These figures exclude fixture generation, native memory and browser work. Licensed input performance is unknown.
+Run `python -m tools.profile_backend` from the repository root with development dependencies installed. It creates eight temporary fictional matches (192 rounds), ignores local data settings and accepts no arguments. One Linux run measured median import at 12.4 ms and validation plus encoding at 28.7 ms across three warm runs. A separate run peaked at 0.48 MiB of traced Python allocations. These figures exclude fixture generation, native memory and browser work. Licensed input performance is unknown.
+
+The importer limits each decompressed line to 1 MiB and retains only fields required to match and locate a cast. This internal limit has not been checked against licensed snapshots. Fictional regressions cover malformed games, missing freeze snapshots, oversized lines and a one-line benchmark exit at the access cutoff.
 
 ## Tool record
 

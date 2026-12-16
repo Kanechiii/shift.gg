@@ -10,7 +10,9 @@ import tracemalloc
 
 import zstandard
 
+from scout.catalog import require_period
 from scout.importer import load
+from scout.period import in_period
 from scout.serve import encode_review
 from tests.test_importer import event, game, game_row, series_row, write_indexes
 
@@ -65,6 +67,16 @@ def _prepare(root):
 def main():
     if len(sys.argv) != 1:
         raise SystemExit('The fictional benchmark accepts no arguments.')
+    try:
+        require_period()
+        _benchmark()
+    except ValueError:
+        if in_period():
+            raise
+        raise SystemExit('The benchmark is closed for this access period.') from None
+
+
+def _benchmark():
     with TemporaryDirectory(prefix='roundnote-fiction-') as folder:
         root = Path(folder)
         ids = _prepare(root)

@@ -624,3 +624,113 @@ def test_unrepresentable_loadout_is_not_rounded_for_the_browser(tmp_path):
     events[1]['seriesState']['games'][0]['teams'][0]['loadoutValue'] = 2**53 + 1
     save(tmp_path, events)
     assert load(tmp_path, ['8']).rounds[0]['loadout'] is None
+
+
+@pytest.mark.parametrize('drop', ['score', 'team_id', 'round_teams', 'round_team_id', 'round_type',
+                                  'segments', 'teams', 'bad_score', 'bad_team', 'bad_segment'])
+def test_damaged_final_keeps_other_games_and_selected_series(tmp_path, drop):
+    from scout.importer import Diagnostic
+
+    events = map_pair()
+    final = events[-1]['seriesState']['games'][0]
+    segment = final['segments'][0]
+    if drop == 'score':
+        del final['teams'][0]['score']
+    elif drop == 'team_id':
+        del final['teams'][1]['id']
+    elif drop == 'round_teams':
+        del segment['teams']
+    elif drop == 'round_team_id':
+        del segment['teams'][1]['id']
+    elif drop == 'round_type':
+        del segment['type']
+    elif drop == 'bad_score':
+        final['teams'][0]['score'] = True
+    elif drop == 'bad_team':
+        segment['teams'] = [None, None]
+    elif drop == 'bad_segment':
+        final['segments'] = [None]
+    else:
+        del final[drop]
+    write_indexes(tmp_path, [game_row('alpha'), game_row('beta'), game_row('gamma', '9')])
+    write_feed(tmp_path, events)
+    write_feed(tmp_path, feed('gamma'), '9')
+    review = load(tmp_path, ['8', '9'])
+    assert sorted(r['game'] for r in review.rounds) == ['beta', 'gamma']
+    assert Diagnostic.OMITTED in review.warnings
+    assert {Diagnostic.SCORE, Diagnostic.TEAMS}.intersection(review.warnings)
+
+
+@pytest.mark.parametrize('drop', ['teams', 'team_id', 'round_id', 'segments', 'bad_teams', 'wrong_team'])
+def test_incomplete_freeze_preserves_only_independent_results(tmp_path, drop):
+    events = scored()
+    freeze = events[1]['seriesState']['games'][0]
+    if drop == 'team_id':
+        del freeze['teams'][0]['id']
+    elif drop == 'round_id':
+        del freeze['segments'][0]['id']
+    elif drop == 'bad_teams':
+        freeze['teams'] = None
+    elif drop == 'wrong_team':
+        freeze['teams'][1]['id'] = 'unindexed'
+    else:
+        del freeze[drop]
+    save(tmp_path, events)
+    row, = load(tmp_path, ['8']).rounds
+    assert row['won'] is True and row['planted'] is True
+    assert row['issue'] == 'Missing round boundary'
+    assert (row['inventory'], row['loadout'], row['casts']) == ('unknown', None, [])
+
+
+@pytest.mark.parametrize('ending', [b'', b'\n'])
+def test_line_limit_applies_before_parsing_even_across_frames(tmp_path, ending):
+    from scout.importer import stream
+    path = tmp_path / 'oversized.zst'
+    compress = zstandard.ZstdCompressor().compress
+    first = b'"' + b'x' * (1024 * 1024 - 2)
+    path.write_bytes(compress(first) + compress(b'x"' + ending))
+    with pytest.raises(ValueError, match='line'):
+        list(stream(path))
+    path.write_bytes(compress(first) + compress(b'"\n42'))
+    assert [len(v) if isinstance(v, str) else v for v in stream(path)] == [len(first) - 1, 42]
+
+
+def test_supplement_retains_only_join_and_observation_fields(tmp_path, monkeypatch):
+    from scout import importer
+
+    events = scored()
+    events.insert(1, event('player-used-ability', '0', 'echo', id='first'))
+    save(tmp_path, events)
+    row = dict(grid_event_id='first', game_id='beta', player_id='0', in_grid=True, ability='echo',
+               occurred_at='2026-08-11T10:00:01Z', quality='ok', unused='discard-me',
+               interpolated=dict(unused='discard-me', position=dict(x=100, y=-50, unused='discard-me')))
+    folder = tmp_path / 'val-ability-supplements'
+    folder.mkdir()
+    (folder / '8.jsonl.zst').write_bytes(zstandard.ZstdCompressor().compress(json.dumps(row).encode()))
+    sessions = importer._sessions
+
+    def inspect(path, entry, supplement):
+        assert 'discard-me' not in repr(supplement)
+        yield from sessions(path, entry, supplement)
+
+    monkeypatch.setattr(importer, '_sessions', inspect)
+    result, = load(tmp_path, ['8']).rounds
+    assert result['casts'][0]['point'] == [1, -.5]
+
+
+def test_highly_compressed_line_is_stopped_before_full_expansion(tmp_path):
+    from scout.importer import _blocks, stream
+
+    path = tmp_path / 'repeated.zst'
+    path.write_bytes(zstandard.ZstdCompressor().compress(b' ' * (4 * 1024 * 1024)))
+    assert len(next(_blocks(path))) <= 1024 * 1024
+    with pytest.raises(ValueError, match='line'):
+        list(stream(path))
+
+
+def test_oversized_selected_input_has_a_private_error(tmp_path):
+    save(tmp_path, feed('alpha'))
+    path = tmp_path / 'val/events_8_grid.jsonl.zst'
+    path.write_bytes(zstandard.ZstdCompressor().compress(b' ' * (1024 * 1024 + 1)) + path.read_bytes())
+    with pytest.raises(ValueError, match='^Selected files are missing or unreadable[.]$'):
+        load(tmp_path, ['8'])

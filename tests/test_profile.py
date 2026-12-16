@@ -33,3 +33,31 @@ def test_profile_refuses_a_custom_path(monkeypatch, capsys):
     with pytest.raises(SystemExit):
         profile_backend.main()
     assert 'private-marker' not in capsys.readouterr().err
+
+
+def test_profile_closes_cleanly_at_cutoff(monkeypatch, capsys):
+    from scout import period
+    from tools import profile_backend
+
+    monkeypatch.setattr(period, 'now_utc', lambda: period.CLOSE)
+    monkeypatch.setattr(sys, 'argv', ['tools.profile_backend'])
+    with pytest.raises(SystemExit) as stop:
+        profile_backend.main()
+    assert str(stop.value) == 'The benchmark is closed for this access period.'
+    captured = capsys.readouterr()
+    assert not captured.out and not captured.err
+
+
+def test_profile_expiry_during_a_run_does_not_leak_a_path(monkeypatch):
+    from scout import period
+    from tools import profile_backend
+
+    def expire(*args):
+        monkeypatch.setattr(period, 'now_utc', lambda: period.CLOSE)
+        raise ValueError('private-marker')
+
+    monkeypatch.setattr(profile_backend, 'load', expire)
+    monkeypatch.setattr(sys, 'argv', ['tools.profile_backend'])
+    with pytest.raises(SystemExit) as stop:
+        profile_backend.main()
+    assert str(stop.value) == 'The benchmark is closed for this access period.'
