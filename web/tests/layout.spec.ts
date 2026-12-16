@@ -27,7 +27,7 @@ for (const width of [320, 375, 440, 600, 760, 761, 820, 900, 981, 1024, 1280, 14
       await expect(button).toHaveAttribute('aria-pressed', 'true')
       await layout(page, width)
       if (tab === 'Utility') {
-        await page.getByRole('button', { name: 'Latest game', exact: true }).click()
+        await page.getByRole('button', { name: /^Latest game, 10 casts$/ }).click()
         await page.getByRole('button', { name: 'Outside the earlier range?' }).click()
         await layout(page, width)
         await page.getByRole('button', { name: 'Inspect 7 exceptions' }).click()

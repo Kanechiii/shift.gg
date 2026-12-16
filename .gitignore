@@ -39,8 +39,6 @@ val-ability-supplements/
 !/.run/*.run.xml
 !/docs/
 !/docs/*.md
-!/prompts/
-!/prompts/*.md
 !/schema/
 !/schema/review.json
 !/scout/

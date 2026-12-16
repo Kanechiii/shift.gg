@@ -77,15 +77,18 @@ function Breakdown({
   )
 }
 export function takeaway(s: Summary) {
+  if (s.manual) return 'Manual area. Use the counts for exploration only.'
   const last = s.matches.at(-1)
   if (!last || !s.center)
     return 'Choose two games in a known order with reliable casts to check for a repeated area.'
   const before = s.hits - last.hits,
     prior = s.points.length - last.qualified
-  if (!last.qualified) return 'The latest game has no qualifying casts. Its location share is unknown.'
+  if (!last.qualified)
+    return `Latest share unavailable. ${before}/${prior} earlier casts were inside the region used to place the area.`
   if (!prior) return 'No earlier location is available.'
   const change = last.hits / last.qualified - before / prior
   return (
+    (Math.min(prior, last.qualified) < 10 ? 'Small sample. ' : '') +
     'Area use ' +
     (change < 0 ? 'fell from ' : change > 0 ? 'rose from ' : 'held at ') +
     pct(before, prior) +
@@ -97,11 +100,13 @@ export function takeaway(s: Summary) {
     ').'
   )
 }
-export function PeriodReport({ periods }: { periods: Periods }) {
+export function PeriodReport({ periods, manual }: { periods: Periods; manual: boolean }) {
   const { earlier, latest, change, range, small } = periods
   return (
     <table className="periodReport">
-      <caption>All selected games · Median time from round start</caption>
+      <caption>
+        {manual && 'Manual area · Exploratory · '}All selected games · Median time from round start
+      </caption>
       <thead>
         <tr>
           <th scope="col">Period</th>
@@ -130,7 +135,7 @@ export function PeriodReport({ periods }: { periods: Periods }) {
       <tfoot>
         <tr>
           <td colSpan={4}>
-            Area change {changeLabel(change)} · Earlier range · {rangeLabel(range)}
+            {!manual && 'Area change ' + changeLabel(change) + ' · '}Earlier range · {rangeLabel(range)}
             {small && ' · Small sample'}
           </td>
         </tr>
@@ -160,6 +165,14 @@ export function Utility({
   choose: (p: XY | null) => void
   help: () => void
 }) {
+  const count = (key: Period) => (key === 'all' ? s.points.length : (periods?.[key].points.length ?? 0))
+  const casts = (n: number) => n + (n === 1 ? ' cast' : ' casts')
+  const latest = !!s.center && !s.manual && period !== 'earlier'
+  const metric = latest
+    ? s.heldOut
+    : s.center
+      ? { hits: scope.hits, qualified: scope.points.length }
+      : { hits: s.points.length, qualified: s.eligible }
   return (
     <div className="workspace">
       <section className="card mapCard">
@@ -182,19 +195,19 @@ export function Utility({
                 <button
                   key={key}
                   type="button"
-                  aria-label={periodLabels[key]}
+                  aria-label={periodLabels[key] + ', ' + casts(count(key))}
                   aria-pressed={period === key}
                   onClick={() => {
                     if (period !== key) inspectPeriod(key)
                   }}
                 >
                   {periodLabels[key]}
-                  <b>{key === 'all' ? s.points.length : periods[key].points.length}</b>
+                  <b>{count(key)}</b>
                 </button>
               ))}
             </div>
-            <span aria-live="polite">
-              {scope.points.length} casts · {scope.matches.length}{' '}
+            <span role="status" aria-label="Game period summary" aria-live="polite" aria-atomic="true">
+              {casts(scope.points.length)} · {scope.matches.length}{' '}
               {scope.matches.length === 1 ? 'game' : 'games'}
             </span>
           </div>
@@ -230,21 +243,31 @@ export function Utility({
           <div className="cardHead">
             <h2>
               <Crosshair />
-              {period !== 'all' ? periodLabels[period] : s.center ? 'Area recurrence' : 'Cast coverage'}
+              {latest
+                ? 'Latest game'
+                : s.manual
+                  ? 'Manual selection'
+                  : s.center
+                    ? 'Earlier games'
+                    : 'Cast coverage'}
             </h2>
             <button className="ghost" aria-label="How counts work" onClick={help}>
               <CircleHelp size={17} />
             </button>
           </div>
           <div className="metric">
-            <strong>
-              {s.center ? pct(scope.hits, scope.points.length) : pct(s.points.length, s.eligible)}
-            </strong>
+            <strong>{metric ? pct(metric.hits, metric.qualified) : '—'}</strong>
             <span>
-              <b>
-                {s.center ? scope.hits : s.points.length} of {s.center ? scope.points.length : s.eligible}
-              </b>
-              {s.center ? 'casts inside' : 'eligible rounds'}
+              {metric ? (
+                <>
+                  <b>
+                    {metric.hits} of {metric.qualified}
+                  </b>
+                  {s.center ? 'casts inside' : 'eligible rounds'}
+                </>
+              ) : (
+                'No reliable origins'
+              )}
             </span>
           </div>
           {periods ? (
@@ -253,7 +276,7 @@ export function Utility({
                 <span>Earlier → latest</span>
                 <b>
                   {Math.round(periods.earlier.rate)}% → {Math.round(periods.latest.rate)}%{' '}
-                  <em title="Change in percentage points">{changeLabel(periods.change)}</em>
+                  {!s.manual && <em title="Change in percentage points">{changeLabel(periods.change)}</em>}
                 </b>
               </div>
               <div>
@@ -360,6 +383,10 @@ export function Operator({
                 key={side}
                 className={f.map === m.map && f.side === side ? 'active' : ''}
                 aria-label={title(m.map) + ' ' + sideNames[side].toLowerCase()}
+                aria-description={
+                  `${t.with} out of ${t.known} known rounds, ${t.unknown} unknown` +
+                  (t.known > 0 && t.known < 10 ? '. Small sample' : '')
+                }
                 onClick={() => jump(m.map, side)}
               >
                 <span>
@@ -370,6 +397,7 @@ export function Operator({
                   <i style={{ width: t.known ? pct(t.with, t.known) : '0' }} />
                 </span>
                 <small>{t.unknown} unknown</small>
+                {t.known > 0 && t.known < 10 && <small>Small sample</small>}
               </button>
             )
           })}

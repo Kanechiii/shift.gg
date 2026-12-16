@@ -17,7 +17,7 @@ import xml.etree.ElementTree as ET
 
 HOOKS = (".githooks/pre-commit", ".githooks/pre-push")
 PINS = {
-    ".aiignore": "eea1bfe7929d36bbc418c7ad0dc98cade9ccf8997338c77e0e6fccd72fe0d257",
+    ".aiignore": "71b4e2f573b1cb4512e6195b30fba594a94fdd7844f6327271dbb3a08cc0e673",
     "web/src/demo.json": "c2804cbf43903f1a6fce25ffa19163219bc7935b84e8feab1d734642bf5d767b",
     "web/src/cover.webp": "c6dc105d9d7ad4ec746d560a7ec97d18cb7dae8998bc9b34a5dafdea73aa5381",
 }
@@ -62,6 +62,7 @@ BINARY = re.compile(
 )
 # Look for literal values rather than mere mentions of fields in import code.
 RECORD = re.compile(
+    r"\bpoint\s*:\s*\[\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?\s*,\s*[+-]?(?:\d|\.\d)|"
     r"""\b(?:grid_event_id|in_grid|seriesState|includesFullState|interpolated)['"]?\s*:\s*"""
     r"""(?:['"\d]|\{(?!\s*\})|true|false|null)|"""
     r"""['"]type['"]\s*:\s*['"](?:grid|series|game|round|player|team)-!?[\w-]+['"]|"""
@@ -157,7 +158,7 @@ def entries(raw, *, index=False):
         yield path, second if index else third
 
 
-def check_blobs(files):
+def check_blobs(files, *, history_only=False):
     # Check each distinct (path, object) pair. Read sizes before materializing
     # content, so even a forced add of a large data file fails cheaply.
     todo = sorted(set(files))
@@ -173,7 +174,15 @@ def check_blobs(files):
         for (path, _), header in zip(batch, headers, strict=True):
             if stream.readline() != header + b"\n":
                 raise Blocked("Cannot verify object.")
-            check_file(path, stream.read(int(header.split()[-1])))
+            data = stream.read(int(header.split()[-1]))
+            # Earlier revisions shipped reviewed prompt files and a different exclusion list.
+            if history_only and path == ".aiignore" and hashlib.sha256(data).hexdigest() == (
+                    "eea1bfe7929d36bbc418c7ad0dc98cade9ccf8997338c77e0e6fccd72fe0d257"):
+                pass
+            else:
+                if not history_only and path.startswith("prompts/"):
+                    raise Blocked("Keep review prompts out of the index.")
+                check_file(path, data)
             if stream.read(1) != b"\n":
                 raise Blocked("Incomplete object.")
 
@@ -234,6 +243,8 @@ def stage(paths, manifest, dry_run):
         raise Blocked("Empty or duplicate file list.")
     staged(show=False, preflight=True)
     for path in paths:
+        if path.startswith("prompts/"):
+            raise Blocked("Keep review prompts out of the index.")
         check_file(path, read_local(path))
     add = ("--literal-pathspecs", "add")
     git(*add, "--dry-run", "--", *paths)
@@ -276,7 +287,7 @@ def history(tips):
     for commit in commits:
         check_text(git("cat-file", "commit", commit).decode().partition("\n\n")[2])
         files.update(entries(git("ls-tree", "-r", "-z", commit)))
-    check_blobs(files)
+    check_blobs(files, history_only=True)
     print(f"Checked {len(commits)} commits including deleted files.")
 
 

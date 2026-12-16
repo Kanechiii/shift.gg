@@ -472,6 +472,12 @@ select option {
   white-space: nowrap;
   pointer-events: none;
 }
+.tooltip {
+  width: max-content;
+  max-width: calc(100% - 96px);
+  white-space: normal;
+  text-align: center;
+}
 .emptyMap {
   position: absolute;
   bottom: 40%;
@@ -735,6 +741,17 @@ footer {
   background: #f6bf7210;
   margin-bottom: 14px;
   color: #ffd5a2;
+}
+.draftNotice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  align-items: center;
+}
+.draftNotice button {
+  color: var(--aqua);
+  text-decoration: underline;
+  min-height: 32px;
 }
 .blank button,
 .comparisonInfo button {

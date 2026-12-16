@@ -246,7 +246,7 @@ class Session:
                             times['end']
                     issue = '' if valid else 'Missing round boundary'
                     if len(agents) != 5 or not all(agents):
-                        issue = 'Uncertain roster'
+                        issue = ' · '.join(filter(None, (issue, 'Uncertain roster')))
                     observed = times.get('inventory', {}).get(tid, set())
                     stock = next(iter(observed)) if valid and len(observed) == 1 else 'unknown'
                     values = times.get('loadouts', {}).get(tid, set())
@@ -337,6 +337,4 @@ def load(root: Path, series_ids=None, team_name='Cloud9 GC') -> Review:
         keys = catalog.reference_keys()
     else:
         keys = catalog.series_keys(series_ids, team_name)
-    if len(keys) > 1:
-        return catalog.select(keys)
-    return _load_selected(catalog.root, catalog.resolve(keys))
+    return catalog.select(keys)

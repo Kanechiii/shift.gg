@@ -145,10 +145,11 @@ def test_ide_guide_separates_source_assistance_and_private_review():
     guide = (ROOT / 'SETUP.md').read_text(encoding='utf-8')
     section = guide.partition('## Get the authorized inputs')[0]
     for term in ('Roundnote Verify', 'Roundnote Demo', 'Enable .aiignore', 'cloud code completion',
-                 'next edit suggestions', 'third-party agents', 'prompts/jetbrains-review.md',
+                 'next edit suggestions', 'third-party agents', 'Ask',
                  'Disable for This Project'):
         assert term in section
     manifest = (ROOT / 'SOURCE_FILES.txt').read_text(encoding='utf-8').splitlines()
     assert {'.aiignore', '.run/Roundnote Verify.run.xml', 'web/src/periods.ts',
             'web/src/periods.css', 'web/src/periods.test.ts', 'web/tests/periods.spec.ts',
-            'prompts/jetbrains-review.md'} <= set(manifest)
+            'web/src/questions.ts'} <= set(manifest)
+    assert not any(name.startswith('prompts/') for name in manifest)

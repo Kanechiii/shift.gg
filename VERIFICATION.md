@@ -1,13 +1,13 @@
 # Roundnote verification
 
-**326 checks passed with fictional inputs. Two additional checks passed using a separate authorized four-series sample.** The optional tests are skipped in the default run and run separately with `--reference`.
+**345 fictional checks passed.** The two optional private checks were skipped for this revision.
 
 | Scope | Passed | What the checks cover |
 | --- | ---: | --- |
-| Python | 244 | 93 importer, catalog and server checks, 81 Git checks, 48 prompt checks, 10 input checks and 12 setup checks. |
-| TypeScript | 33 | Team totals, game identity, earlier ranges, pooled rates, medians, evidence links, uncertain chronology and possession groups. |
-| Chromium | 49 | Four views at 12 widths from 320 to 1440 px. Offline art, three fictional maps, scale, period filters, five questions, notes and a one-page fictional A4 brief. |
-| Local reference | 2 | Reconcile results, timing, possession and coverage for completed games. Check the picker, grid, both periods, review questions, marked rounds, private print view and loopback requests. |
+| Python | 249 | 96 importer, catalog and server checks, 83 Git checks, 48 prompt checks, 10 input checks and 12 setup checks. |
+| TypeScript | 38 | Team totals, game identity, earlier ranges, pooled rates, medians, evidence links, uncertain chronology and possession groups. |
+| Chromium | 58 | Four views at 12 widths from 320 to 1440 px. Offline art, three fictional maps, scale, keyboard access, accessible period counts, five questions, draft recovery and a fictional A4 brief. |
+| Local reference | Skipped | Reconcile results, timing, possession and coverage for completed games. Check the picker, grid, both periods, review questions, marked rounds, private print view and loopback requests. |
 
 ## Repeat locally
 
@@ -24,10 +24,11 @@ The Linux run used Python 3.12, Node.js 24, Chromium 158 and PyCharm Community 2
 "$PYCHARM_HOME/bin/inspect.sh" "$PWD" "$PWD/tools/roundnote.xml" "$PWD/../inspection-results" -d "$PWD/scout" -v2
 ```
 
-The [Junie prompt](prompts/jetbrains-review.md) passed the advisory checker. We tested the exclusion patterns with Git and the verification preset through its Python module. We did not run an authenticated Junie session, inspect a subscription or test AI plugin enforcement.
+The advisory checker covers fictional reviews and flags requests for private inputs. We tested the exclusion patterns with Git and the verification preset through its Python module. The project owner supplied Junie’s read-only findings. We reproduced all five. Subscription activation and IDE plugin enforcement remain unverified.
 
 ## Still open
 
+- Partial snapshots leave inventory unknown in the fictional test. Coverage on licensed feeds remains unverified for this revision.
 - Native Windows, interactive PyCharm startup, physical phones, Firefox and Safari remain unverified.
 - Have a teammate explain the outlier, unknown inventory and small sample, then print a brief independently.
 - Before any release, review eligibility, active data access, asset rights, Riot policies, open-source license visibility, judge access and the [submission checklist](https://cloud9.devpost.com/rules). Keep the repository private until release approval. The submission requires a public repository and a direct link to the workflow story.

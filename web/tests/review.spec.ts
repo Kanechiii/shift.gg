@@ -4,7 +4,7 @@ test.beforeEach(async ({ page }) => {
 })
 test('choose evidence, print brief, and clear stale selections on a map change', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Utility review' })).toBeVisible()
-  await expect(page.getByText('60%', { exact: true }).first()).toBeVisible()
+  await expect(page.locator('.metric strong')).toHaveText('30%')
   await page.getByLabel('Mark round').first().check()
   await page.getByRole('button', { name: /Review brief/ }).click()
   const selectedRound = page.getByRole('dialog').getByTestId('marked-round')

@@ -16,10 +16,6 @@ SETUP.md
 SOURCE_FILES.txt
 THIRD_PARTY_NOTICES.txt
 VERIFICATION.md
-prompts/evidence-review.md
-prompts/index-review.md
-prompts/jetbrains-review.md
-prompts/release-review.md
 requirements-dev.txt
 requirements.txt
 schema/review.json

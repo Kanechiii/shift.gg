@@ -36,7 +36,7 @@ Select the [existing interpreter](https://www.jetbrains.com/help/pycharm/configu
 
 1. Open a clean application clone in PyCharm, with no licensed checkout, local logs or private environment variables available to the agent. Sign in with the JetBrains account that holds AI Ultimate.
 2. Under **Settings → Tools → AI Assistant → Project Settings**, select **Enable .aiignore**. Keep the supplied file. Turn off cloud code completion, next edit suggestions and third-party agents. These can ignore [file exclusions](https://www.jetbrains.com/help/ai-assistant/disable-ai-assistant.html). Keep [detailed code sharing](https://www.jetbrains.com/help/ai-assistant/how-we-handle-your-code-and-data.html) off.
-3. Use [Junie](https://junie.jetbrains.com/docs/junie-ide-plugin.html) in **Ask** mode with the [review prompt](prompts/jetbrains-review.md). Leave Brave Mode off. Decline requests for commands, network access or external files. Reproduce any finding with a fictional test. Record only work you actually ran.
+3. Use [Junie](https://junie.jetbrains.com/docs/junie-ide-plugin.html) in **Ask** mode on application source and fictional tests only. Leave Brave Mode off. Decline requests for commands, network access or external files. Reproduce any finding with a fictional test. Record only work you actually ran.
 4. Before using licensed inputs, close agent sessions. From the JetBrains AI widget choose **Disable AI Assistant → Disable for This Project**. Keep other agents and AI plugins off during the private review.
 
 ## Get the authorized inputs

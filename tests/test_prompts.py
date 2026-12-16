@@ -57,9 +57,8 @@ def test_normal_task(task):
     assert not screen(task)
 
 
-def test_provided_examples():
-    for path in (Path(__file__).resolve().parents[1] / 'prompts').glob('*.md'):
-        assert not screen(path.read_text(encoding='utf-8')), path.name
+def test_read_only_scope():
+    assert not screen('Review only the fictional fixture and app source without running commands.')
 
 
 def test_no_prompt_echo_or_persistence(tmp_path):
@@ -86,9 +85,6 @@ def test_agent_risks(task):
     assert 'agent' in screen(task)
 
 
-def test_fictional_review_prompt_is_ready_for_read_only_use():
-    path = Path(__file__).resolve().parents[1] / 'prompts/jetbrains-review.md'
-    message = path.read_text(encoding='utf-8')
-    assert 'AGENTS.md' in message and 'fictional' in message and 'read-only' in message
-    assert not screen(message)
+def test_agent_review_is_limited_to_fictional_inputs():
     assert not screen('Ask Junie to review the fictional demo and TypeScript tests.')
+    assert 'agent' in screen('Ask Junie to review real match logs.')

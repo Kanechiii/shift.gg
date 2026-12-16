@@ -25,7 +25,6 @@ function area(s: Summary): Finding {
     return {
       answer: 'The latest game has no qualifying cast.',
       advice: 'Check missing observations before drawing a conclusion.',
-      link: { label: 'Review latest game', game: latest },
     }
   const before = s.points.length - latest.qualified
   const exceptions = latest.qualified > latest.hits
@@ -47,7 +46,8 @@ function area(s: Summary): Finding {
 function variation(periods: Periods | null, manual: boolean): Finding {
   if (manual)
     return {
-      answer: 'Manual area. These figures describe a location you chose after seeing the sample.',
+      answer:
+        'Manual area. This comparison is exploratory because the location was selected after viewing the sample.',
       advice: 'Restore the automatic area to check the latest game against an earlier selection.',
     }
   if (!periods?.range)
@@ -137,11 +137,13 @@ function quality(s: Summary): Finding {
 
 // Each answer uses the current team selection. No model call or free-text upload.
 export function questions(s: Summary, manual = false, periods = splitGames(s)): Record<Topic, Finding> {
+  const exploratory = manual || s.manual
+  const range = variation(periods, exploratory)
   return {
-    area: area(s),
-    variation: variation(periods, manual),
+    area: exploratory ? range : area(s),
+    variation: range,
     timing: when(s),
-    inventory: comparison(s),
+    inventory: exploratory ? range : comparison(s),
     quality: quality(s),
   }
 }

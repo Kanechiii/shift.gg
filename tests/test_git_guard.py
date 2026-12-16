@@ -79,7 +79,7 @@ def test_source_and_inline_fictional_tests_are_accepted():
     paths = [
         "README.md", "AGENTS.md", "LICENSE", "VERIFICATION.md", "AI_SHOWCASE.md",
         "SETUP.md", ".github/pull_request_template.md", ".github/workflows/guard.yml",
-        ".run/Local review.run.xml", "tools/build.py", "docs/notes.md", "prompts/plan.md",
+        ".run/Local review.run.xml", "tools/build.py", "docs/notes.md",
         "web/src/Review.tsx", "web/src/analyze.test.ts", "web/src/style.css",
         "web/tests/access.spec.ts", "scout/serve.py", "tests/test_importer.py",
     ]
@@ -383,11 +383,11 @@ def test_jetbrains_rules_allow_only_project_source_and_fiction(repo):
         "config.env", ".idea/workspace.xml", "web/src/review.json", "web/src/private.jsonl.zst",
         "web/src/logs/raw.ts", "web/test-results/trace.zip", "web/playwright-report/index.html",
         "web/src/note.log.ts", ".venv/site.py", "web/src/cover.webp", ".run/Roundnote Local.run.xml",
-        "scout/cache.db.py", "scout/session.duckdb.py", "tests/report.pdf.py", "web/src/token.pem.ts",
+        "scout/cache.db.py", "scout/session.duckdb.py", "tests/report.pdf.py", "web/src/token.pem.ts", "prompts/review.md",
     ]
     allowed = ["AGENTS.md", "scout/importer.py", "tests/test_importer.py", "web/src/demo.json",
                "web/src/Review.tsx", "schema/review.json", "web/tests/review.spec.ts",
-               "prompts/jetbrains-review.md"]
+               "web/src/periods.ts"]
     actual = git("check-ignore", "--no-index", "--", *blocked, *allowed)
     assert set(actual.splitlines()) == set(blocked)
 
@@ -403,4 +403,20 @@ def test_reviewed_jetbrains_rules_are_guarded(repo):
     git("add", "--", ".aiignore")
     run_guard("staged", ok=False)
     git("rm", "-f", "--", ".aiignore")
+    run_guard("staged", ok=False)
+
+
+def test_unquoted_round_extract_is_rejected():
+    path = "web/src/extract.ts"
+    fields = ["map: 'basin'", "side: 'defender'", "inventory: 'with'", "point: " + str([12.5, 40.1]), "second: 3.2"]
+    commit(path, "export const rounds = [{ " + ", ".join(fields) + " }]")
+    run_guard("staged", ok=False)
+    run_guard("history", "--all", ok=False)
+
+
+def test_review_prompts_are_excluded_from_the_index():
+    path = "prompts/plan.md"
+    write(path)
+    assert git("check-ignore", "--", path) == path
+    git("add", "-f", "--", path)
     run_guard("staged", ok=False)

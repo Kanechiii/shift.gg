@@ -13,7 +13,7 @@ import {
   GitCompareArrows,
   HelpCircle,
   Layers3,
-  Map,
+  Map as MapIcon,
   Printer,
   RotateCcw,
   Shield,
@@ -110,6 +110,10 @@ function Modal({ onClose, children }: { onClose: () => void; children: ReactNode
     </dialog>
   )
 }
+function draftKey(f: Filters) {
+  return JSON.stringify([f.team, f.patch, [...f.matches].sort(), f.map, f.side, f.agent, f.ability, f.manual])
+}
+
 export function ReviewPage({
   review,
   event,
@@ -126,6 +130,8 @@ export function ReviewPage({
   const [dialog, setDialog] = useState<'' | 'help' | 'brief' | 'matches'>('')
   const [selectedKeys, mark] = useState<string[]>([])
   const [note, setNote] = useState('')
+  const drafts = useRef(new Map<string, { keys: string[]; note: string }>())
+  const [previous, setPrevious] = useState<Filters | null>(null)
   const [state, setState] = useState('All'),
     [inv, setInv] = useState('All'),
     [game, setGame] = useState('')
@@ -141,7 +147,7 @@ export function ReviewPage({
   const stats = useMemo(() => profile(s), [s])
   const findings = useMemo(() => questions(s, !!f.manual, periods), [s, f.manual, periods])
   const bands = timing(s)
-  const pair = contrast(s)
+  const pair = s.manual ? null : contrast(s)
   const addPair = () => {
     if (!pair) return
     mark((prev) => uniq([...prev, ...pair.map((e) => e.round.key)]))
@@ -175,10 +181,20 @@ export function ReviewPage({
       next.ability = ''
       next.agent = ''
     }
+    // Keep drafts in this mounted sample only. Never carry one selection's evidence into another.
+    const currentKey = draftKey(f)
+    const nextKey = draftKey(next)
+    if (currentKey !== nextKey) {
+      const hasDraft = !!(selectedKeys.length || note)
+      if (hasDraft) drafts.current.set(currentKey, { keys: selectedKeys, note })
+      else drafts.current.delete(currentKey)
+      const saved = drafts.current.get(nextKey)
+      mark(saved?.keys ?? [])
+      setNote(saved?.note ?? '')
+      setPrevious(hasDraft && !saved ? f : null)
+    }
     setF(next)
     setTopic('area')
-    mark([])
-    setNote('')
     inspect(undefined, 'All', 'All', false)
   }
   const visible = timeBand === null ? scope.rows : bands[timeBand].rows
@@ -215,18 +231,18 @@ export function ReviewPage({
         {takeaway(s)} {findings.quality.answer}
       </p>
       <p>
-        {s.center
+        {periods
           ? (f.manual ? 'Manual area · Exploratory' : 'Automatic area') +
             ' · 5 m radius · ' +
             s.hits +
             '/' +
             s.points.length +
-            ' qualifying rounds inside. '
+            ' qualifying rounds inside across all selected games. '
           : ''}
         {s.points.length > 0 &&
           'Cast timing · ' + bands.map((b) => b.label + ' (' + b.rows.length + ')').join(' · ')}
       </p>
-      {periods && <PeriodReport periods={periods} />}
+      {periods && <PeriodReport periods={periods} manual={s.manual} />}
       <div className="briefRows">
         {s.matches.map((m) => (
           <div key={gameKey(m)}>
@@ -235,7 +251,11 @@ export function ReviewPage({
               {m.suffix}
             </b>
             <span>
-              {s.center && m.qualified ? m.hits + '/' + m.qualified + ' inside' : m.qualified + ' casts'}
+              {s.center && m.qualified
+                ? m.hits + '/' + m.qualified + ' inside'
+                : m.eligible
+                  ? m.qualified + '/' + m.eligible + ' reliable'
+                  : 'No eligible rounds'}
             </span>
           </div>
         ))}
@@ -279,8 +299,12 @@ export function ReviewPage({
         )
       })}
       <p className="caution">
-        {s.label === 'Insufficient coverage' ? s.label + '. ' : s.warning ? s.warning + '. ' : ''}Estimated
-        cast origins only. Unknown inventory is separate. These counts cannot establish cause.
+        {s.label === 'Insufficient coverage'
+          ? 'Operator comparison unavailable. '
+          : s.warning
+            ? 'Operator comparison · ' + s.warning + '. '
+            : ''}
+        Estimated cast origins only. Unknown inventory is separate. These counts cannot establish cause.
       </p>
       <h3>Marked rounds ({marked.length})</h3>
       {pair && pair.every((e) => selectedKeys.includes(e.round.key)) && (
@@ -311,7 +335,7 @@ export function ReviewPage({
       <div className="toolbar">
         <Select
           name="Map"
-          icon={<Map />}
+          icon={<MapIcon />}
           value={f.map}
           onChange={(map) => change({ map })}
           options={mapOptions.map((x) => [x, title(x)])}
@@ -479,7 +503,7 @@ export function ReviewPage({
           <label className={'eRow row ' + (selectedKeys.includes(r.key) ? 'marked' : '')} key={r.key}>
             <input
               type="checkbox"
-              aria-label={'Mark round ' + r.number + ' ' + r.date + suffix}
+              aria-label={`Mark round ${r.number} ${r.date}${suffix} · Side ${sideNames[r.side]} · Inventory ${labels[r.inventory]} · Cast origin ${what}`}
               checked={selectedKeys.includes(r.key)}
               onChange={() => toggle(r.key)}
             />
@@ -586,6 +610,12 @@ export function ReviewPage({
           </div>
           <span className="artCredit">Original concept art</span>
         </div>
+        {previous && !selectedKeys.length && !note && (
+          <div className="message draftNotice" role="status">
+            Previous notes and marks saved in memory for this sample.
+            <button onClick={() => change(previous)}>Return to saved selection</button>
+          </div>
+        )}
         {review.warnings.length > 0 && <div className="message">{uniq(review.warnings).join(' · ')}</div>}
         {mode === 'Team' && (
           <TeamOverview
@@ -684,8 +714,9 @@ export function ReviewPage({
               </p>
               <h3>Prepare a review</h3>
               <p>
-                Mark rounds, add a note and print the brief. Changing the area or analysis filters clears the
-                selection and note. Evidence filters keep both.{' '}
+                Mark rounds, add a note and print the brief. Each selection keeps its own marks and note in
+                memory. Return to that selection to restore them. Loading a new sample or reloading the page
+                clears all drafts.{' '}
                 {local
                   ? 'Keep authorized records local. The character and energy prop are fictional and unrelated to match data.'
                   : 'All teams, maps and events in this demo are fictional. The character and energy prop are original artwork.'}

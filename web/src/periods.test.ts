@@ -126,3 +126,35 @@ test('variation gives no automatic recommendation for a manual, missing or isola
   expect(q.answer).toContain('Manual area')
   expect(q.link).toBeUndefined()
 })
+
+test('manual areas have no directional finding or review link', () => {
+  const s = summary(
+    [round(1, 1, 0), round(2, 1, 0), round(3, 1, 2, [30, 0]), round(3, 2, 2, [31, 0])],
+    [30, 0],
+  )
+  const q = questions(s, true).area
+  expect(q.answer + q.advice).toMatch(/manual|exploratory/i)
+  expect(q.link).toBeUndefined()
+  expect(s).toHaveProperty('heldOut', null)
+})
+
+test('unreliable latest casts do not turn earlier positions into a finding', () => {
+  const missing = [1, 2].map((i) => ({ ...round(3, i, 1), casts: [{ ...sample.casts[0], point: null }] }))
+  const s = summary([round(1, 1, 1), round(2, 1, 1), ...missing])
+  expect(splitGames(s)).toBeNull()
+  expect(s.matches.at(-1)).toMatchObject({ qualified: 0, eligible: 2 })
+  expect(s).toHaveProperty('heldOut', null)
+  expect(questions(s).area.link).toBeUndefined()
+  expect(demo).toHaveProperty('heldOut', { hits: 3, qualified: 10 })
+})
+
+test('a missing possession group suppresses the dominance flag', () => {
+  const s = summary(
+    [round(1, 1, 1), round(1, 2, 1), round(1, 3, 1), round(2, 1, 1), round(3, 1, 1)].map((r) => ({
+      ...r,
+      inventory: 'with',
+    })),
+  )
+  expect(s.label).toBe('Insufficient coverage')
+  expect(s.groups.with.dominant).toBeUndefined()
+})

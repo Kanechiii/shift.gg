@@ -1,7 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
 
 const period = (page: Page, label: string) =>
-  page.getByRole('group', { name: 'Game period' }).getByRole('button', { name: label, exact: true })
+  page
+    .getByRole('group', { name: 'Game period' })
+    .getByRole('button', { name: new RegExp('^' + label + ', [0-9]+ casts?$') })
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
@@ -133,4 +135,67 @@ test('the brief labels exploratory results and removes stale comparisons for one
   await expect(paper.locator('.periodReport')).toHaveCount(0)
   await expect(paper).not.toContainText('Exploratory')
   await expect(paper).toContainText('Choose two games')
+})
+
+test('manual findings are qualified everywhere including the printed table', async ({ page }) => {
+  await page.locator('svg.arena').getByRole('button').last().press('Enter')
+  const q = page.locator('.finding')
+  await expect(q).toContainText(/exploratory/i)
+  await expect(q.locator('button')).toHaveCount(0)
+  const paper = page.getByTestId('print')
+  await expect(paper.locator('caption')).toContainText(/manual/i)
+  await expect(paper).not.toContainText(
+    /rose from|fell from|held at|Area change|recent observations were inside/,
+  )
+  await expect(page.locator('.trend')).not.toContainText(' pp')
+})
+
+test('mobile period counts and evidence fields are accessible', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const latest = page.getByRole('button', { name: /Latest game.*10/ })
+  await expect(latest).toBeVisible()
+  await latest.click()
+  await expect(page.locator('.periodRail').getByRole('status')).toHaveAccessibleName('Game period summary')
+  expect(await page.locator('.periodRail').ariaSnapshot()).toContain('10 casts · 1 game')
+  const row = await page.locator('.eRow.row').first().ariaSnapshot()
+  for (const label of ['Side', 'Inventory', 'Cast origin']) expect(row).toContain(label)
+})
+
+test('returning to an area restores the coach note and marks without stale evidence', async ({ page }) => {
+  await page.getByLabel('Mark round').first().check()
+  await page.getByRole('button', { name: /Review brief/ }).click()
+  await page.getByLabel('Coach note').fill('Automatic selection only')
+  await page.keyboard.press('Escape')
+  await page.locator('svg.arena').getByRole('button').last().press('Enter')
+  const paper = page.getByTestId('print')
+  await expect(paper).not.toContainText('Automatic selection only')
+  await expect(page.getByRole('status').filter({ hasText: /saved in memory/ })).toBeVisible()
+  await page.getByRole('button', { name: 'Restore automatic area' }).click()
+  await expect(paper).toContainText('Automatic selection only')
+  await expect(paper.getByTestId('marked-round')).toHaveCount(1)
+  await page.reload()
+  await expect(paper).not.toContainText('Automatic selection only')
+})
+
+test('default headline compares the latest game separately from the fitted area', async ({ page }) => {
+  await expect(page.locator('.metric strong')).toHaveText('30%')
+  await expect(page.locator('.insight h2')).toContainText('Latest game')
+  await expect(page.locator('svg.arena').getByRole('button')).toHaveCount(40)
+})
+
+test('notes stay with their selection even when matches are restored in another order', async ({ page }) => {
+  const brief = page.getByRole('button', { name: /Review brief/ })
+  await brief.click()
+  await page.getByLabel('Coach note').fill('Original selection')
+  await page.keyboard.press('Escape')
+  await page.getByRole('button', { name: '4 matches' }).click()
+  const first = page.getByRole('dialog').getByRole('checkbox').first()
+  await first.uncheck()
+  await first.check()
+  await page.getByRole('button', { name: 'Done' }).click()
+  await expect(page.getByTestId('print')).toContainText('Original selection')
+  await page.getByLabel('Map', { exact: true }).selectOption('Basin')
+  await expect(page.getByTestId('print')).not.toContainText('Original selection')
+  await page.getByRole('button', { name: 'Return to saved selection' }).click()
+  await expect(page.getByTestId('print')).toContainText('Original selection')
 })

@@ -18,6 +18,10 @@ In **Review questions**, choose **What changed?** and **Review exceptions**. The
 
 A pooled average can hide variation. We added a fifth question, **Outside the earlier range?** The latest fictional share of 30% falls below all three earlier games (60–80%). Choose **Inspect 7 exceptions** to check the evidence. [Tests](web/tests/periods.spec.ts) keep the scale fixed and withhold the automatic recommendation after a coach moves the area.
 
+## What Junie caught
+
+In a read-only review, Junie predicted a misleading 100% headline. We reproduced it with three fictional earlier casts and two latest casts without reliable positions. All three earlier casts helped define the area. None could verify whether it repeated. The [browser regression](web/tests/plots.spec.ts) now requires a dash for the latest share and **0/2 reliable** in the brief. A separate [test](web/tests/periods.spec.ts) checks that moving the area removes directional findings and keeps its exploratory label in print.
+
 ## What PyCharm caught
 
 We ran the PyCharm Community formatter on 15 Python files and its inspection profile on an isolated copy of the importer and local server. PyCharm warned that the current round could be absent when handling a reversed event. An annotation alone left the warning in place. An explicit presence check and named game and round IDs cleared it on the next inspection. The reversal tests passed again.
@@ -39,6 +43,6 @@ These counts measure interface actions in a scripted fictional case. Coach speed
 
 ## Boundaries and evidence
 
-- [Index review](prompts/index-review.md), [evidence review](prompts/evidence-review.md) and [release review](prompts/release-review.md) are reusable prompts. Each works with invented inputs. [Verification](VERIFICATION.md) records the checks and limitations.
-- AI assisted development. The running dashboard performs local calculations. It does not call a model or send matches to an AI service.
-- We used PyCharm Community’s command-line formatter and inspections, Codex for agent work and OpenAI image generation for the fictional cover. The [Junie prompt](prompts/jetbrains-review.md) is ready for an optional read-only review. We did not run Junie or Air.
+- See [Verification](VERIFICATION.md) for checks and limitations.
+- AI assisted development. The dashboard calculates results locally and makes no AI requests.
+- We used PyCharm Community’s command-line formatter and inspections, Codex for implementation and tests, and OpenAI image generation for the fictional cover. We checked Junie’s five static findings with fictional regressions.
