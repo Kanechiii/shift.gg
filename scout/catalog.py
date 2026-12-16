@@ -47,6 +47,7 @@ class Entry:
     patch: str
     supplement: bool
     games: dict[tuple[int, str], str] = field(default_factory=dict)
+    opponents: dict[tuple[int, str], str] = field(default_factory=dict)
 
     @property
     def group(self):
@@ -68,26 +69,38 @@ def indexed_entries(root):
             continue
         if extra and extra != f'val-ability-supplements/{sid}.jsonl.zst':
             continue
+        if sid in series and series[sid] != row:
+            raise ValueError('Conflicting series index.')
         series[sid] = row
 
     entries = {}
+    seen = {}
     columns = ('title series_id game_id session session_valid finished patch map started_at '
                'team1_id team2_id team1_name team2_name')
     for row in rows(root, 'meta/games.csv', columns):
         sid = row['series_id']
-        if sid not in series or row['title'] != 'val' or row['session_valid'] != 'True' or row['finished'] != 'True':
+        if sid not in series or row['title'] != 'val':
             continue
-        if not all(row[k] for k in ('game_id', 'session', 'map', 'patch', 'team1_id', 'team2_id',
-                                    'team1_name', 'team2_name')):
+        if not row['game_id'] or not row['session'] or not row['session'].isdecimal():
             continue
-        if not row['session'].isdecimal() or int(row['session']) < 1 or row['team1_id'] == row['team2_id']:
+        session = int(row['session'])
+        if session < 1:
+            continue
+        identity = sid, session, row['game_id']
+        description = tuple(row[name] for name in columns.split())
+        if seen.setdefault(identity, description) != description:
+            raise ValueError('Conflicting game index.')
+        if row['session_valid'] != 'True' or row['finished'] != 'True':
+            continue
+        if (row['team1_id'] == row['team2_id'] or not all(row[k] for k in (
+                'map', 'patch', 'team1_id', 'team2_id', 'team1_name', 'team2_name'))):
             continue
         info = series[sid]
         try:
             day = date.fromisoformat((info['scheduled_start'] or row['started_at'] or '')[:10]).isoformat()
         except ValueError:
             continue
-        for side in ('team1', 'team2'):
+        for side, other in (('team1', 'team2'), ('team2', 'team1')):
             tid = row[side + '_id']
             key = sid, info['event'], tid, row['patch']
             if key not in entries:
@@ -95,7 +108,9 @@ def indexed_entries(root):
                                      tid, row['patch'], bool(info.get('ability_supplement')))
             entry = entries[key]
             entry.date = min(entry.date, day)
-            entry.games[int(row['session']), row['game_id']] = row['map']
+            game = session, row['game_id']
+            entry.games[game] = row['map']
+            entry.opponents[game] = row[other + '_id']
     return entries.values()
 
 

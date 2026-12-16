@@ -3,14 +3,16 @@ import argparse
 import json
 import os
 import webbrowser
-from dataclasses import asdict
+from functools import cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import BoundedSemaphore
 
+from jsonschema import Draft7Validator
 from zstandard import ZstdError
 
-from .importer import Review, load
+from .catalog import BATCH_LIMIT, Catalog
+from .importer import ISSUES, MAX_SAFE_INTEGER, Diagnostic, Review, load
 from .period import in_period
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -22,20 +24,80 @@ POLICY = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inl
 INPUT_ERRORS = (OSError, ValueError, ZstdError, KeyError, TypeError, AttributeError, OverflowError)
 
 
-def encode_review(review: Review):
+@cache
+def review_schema():
+    schema = json.loads((PROJECT / 'schema' / 'review.json').read_text(encoding='utf-8'))
+    return Draft7Validator(schema)
+
+
+def encode_review(review: Review) -> bytes:
     if review.source != 'local':
         raise ValueError('The review service requires a local source.')
     if not review.rounds:
         raise ValueError('No completed rounds for this team. Check the dataset and series.')
-    return json.dumps(asdict(review), allow_nan=False).encode()
+    payload = dict(source=review.source, rounds=review.rounds, warnings=review.warnings)
+    # Schema exceptions include the offending values. Never surface those details.
+    if not review_schema().is_valid(payload):
+        raise ValueError('Invalid review structure.')
+    if not set(review.warnings).issubset(Diagnostic):
+        raise ValueError('Invalid review warning.')
+    keys = set()
+    numbers = set()
+    groups = set()
+    labels = {}
+    for row in review.rounds:
+        if row['issue'] not in ISSUES:
+            raise ValueError('Invalid round diagnostic.')
+        session = row.get('session', 1)
+        if max(session, row['number'], row.get('loadout') or 0) > MAX_SAFE_INTEGER:
+            raise ValueError('Integer outside the supported range.')
+        # Mirror gameKey in web/src/analyze.ts, including its default session.
+        game = row['match'], session, row['game']
+        label = row['map'], row['date'], row.get('startedAt')
+        if labels.setdefault(game, label) != label:
+            raise ValueError('Inconsistent game metadata.')
+        keys.add(row['key'])
+        numbers.add((game, row['number']))
+        groups.add((row['teamId'], row['patch']))
+    if len(groups) != 1 or len(keys) != len(review.rounds) or len(numbers) != len(keys):
+        raise ValueError('Ambiguous review selection.')
+    return json.dumps(payload, allow_nan=False, separators=(',', ':')).encode()
+
+
+def encode_catalog(catalog: Catalog) -> bytes:
+    entries = catalog.entries()
+    if not entries:
+        raise ValueError('No completed games in the authorized indexes.')
+    fields = {'key', 'event', 'teamId', 'team', 'date', 'patch'}
+    keys = set()
+    for item in entries:
+        if (not isinstance(item, dict) or set(item) != fields | {'maps', 'stage'}
+                or not all(isinstance(item[k], str) and item[k] for k in fields)
+                or not isinstance(item['stage'], str) or not isinstance(item['maps'], list)
+                or not item['maps'] or not all(isinstance(m, str) and m for m in item['maps'])
+                or item['key'] in keys):
+            raise ValueError('Invalid index entry.')
+        keys.add(item['key'])
+    reference = catalog.reference_keys()
+    if (not isinstance(reference, list) or len(reference) > BATCH_LIMIT
+            or not all(isinstance(k, str) and k in keys for k in reference)
+            or len(set(reference)) != len(reference)):
+        raise ValueError('Invalid reference selection.')
+    return json.dumps(dict(entries=entries, reference=reference), allow_nan=False).encode()
 
 
 def selection_keys(body):
-    query = json.loads(body)
+    def unique_fields(pairs):
+        fields = dict(pairs)
+        if len(fields) != len(pairs):
+            raise ValueError
+        return fields
+
+    query = json.loads(body, object_pairs_hook=unique_fields)
     if not isinstance(query, dict) or set(query) != {'keys'}:
         raise ValueError
     keys = query['keys']
-    if not (isinstance(keys, list) and 1 <= len(keys) <= 8
+    if not (isinstance(keys, list) and 1 <= len(keys) <= BATCH_LIMIT
             and all(isinstance(k, str) and 0 < len(k) <= 128 for k in keys)
             and len(keys) == len(set(keys))):
         raise ValueError
@@ -51,10 +113,7 @@ def make_server(review: Review | None, page: Path = PAGE, port: int = 8765, *, c
     payload = encode_review(review) if review is not None else None
     choices = None
     if catalog is not None:
-        entries = catalog.entries()
-        if not entries:
-            raise ValueError('No completed games in the authorized indexes.')
-        choices = json.dumps(dict(entries=entries, reference=catalog.reference_keys()), allow_nan=False).encode()
+        choices = encode_catalog(catalog)
         meta += b'<meta name="roundnote-picker" content="enabled">'
     template = page.read_bytes()
     if b'<head>' not in template:
@@ -83,12 +142,18 @@ def make_server(review: Review | None, page: Path = PAGE, port: int = 8765, *, c
             except (BrokenPipeError, ConnectionResetError):
                 pass
 
+        def send_error(self, code, message=None, explain=None):
+            # The standard HTML response can include the original request text.
+            self.close_connection = True
+            self.send(code)
+
         def allowed(self):
             host = f'127.0.0.1:{self.server.server_port}'
-            origin = self.headers.get('Origin')
+            origins = self.headers.get_all('Origin', [])
+            sites = self.headers.get_all('Sec-Fetch-Site', [])
             return (in_period() and self.headers.get_all('Host') == [host]
-                    and (origin == 'http://' + host or (origin is None and self.command == 'GET'))
-                    and self.headers.get('Sec-Fetch-Site') in (None, 'same-origin', 'none'))
+                    and (origins == ['http://' + host] or (not origins and self.command == 'GET'))
+                    and sites in ([], ['same-origin'], ['none']))
 
         # noinspection PyPep8Naming
         def do_GET(self):
@@ -108,7 +173,8 @@ def make_server(review: Review | None, page: Path = PAGE, port: int = 8765, *, c
                 return self.send(403)
             if self.path != '/selection.json' or catalog is None:
                 return self.send(404)
-            if self.headers.get_content_type() != 'application/json':
+            if (len(self.headers.get_all('Content-Type', [])) != 1
+                    or self.headers.get_content_type() != 'application/json'):
                 return self.send(415)
             if 'Transfer-Encoding' in self.headers or len(self.headers.get_all('Content-Length', [])) != 1:
                 return self.send(400)
@@ -117,7 +183,10 @@ def make_server(review: Review | None, page: Path = PAGE, port: int = 8765, *, c
                 if not 0 < length <= 4096:
                     return self.send(413)
                 self.connection.settimeout(10)
-                keys = selection_keys(self.rfile.read(length))
+                body = self.rfile.read(length)
+                if len(body) != length:
+                    return self.send(400)
+                keys = selection_keys(body)
             except (OSError, ValueError, RecursionError):
                 return self.send(400)
             if not slot.acquire(blocking=False):
@@ -125,7 +194,10 @@ def make_server(review: Review | None, page: Path = PAGE, port: int = 8765, *, c
             try:
                 reply = encode_review(catalog.select(keys))
             except INPUT_ERRORS:
-                return self.send(422)
+                return self.send(422 if in_period() else 403)
+            except Exception:
+                # The default request runner prints tracebacks containing local values and paths.
+                return self.send(500)
             finally:
                 slot.release()
             if not in_period():
@@ -180,7 +252,6 @@ def main():
         if args.reference or args.series:
             serve(load(args.root, args.series, args.team or 'Cloud9 GC'), args.port, not args.no_browser)
         else:
-            from .catalog import Catalog
             serve(None, args.port, not args.no_browser, catalog=Catalog(args.root))
     except INPUT_ERRORS:
         parser.error('Review unavailable. Check the external checkout, completed selections and local port.')

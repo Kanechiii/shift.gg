@@ -5,14 +5,22 @@ from threading import Thread
 import pytest
 
 from scout.importer import Review
-from scout.serve import make_server
+from scout.serve import encode_review, make_server
+
+
+def example(key='chosen'):
+    cast = dict(agent='Vesper', ability='Echo', point=[1.5, -2], second=0)
+    return dict(key=key, team='Comets', teamId='a', match='sample', session=1, game='g',
+                map='North', date='2026-01-01', patch='A', side='defender', number=1,
+                agents=['Vesper'], inventory='unknown', casts=[cast], issue='',
+                won=None, planted=None, loadout=0)
 
 
 @pytest.fixture()
 def server(tmp_path):
     page = tmp_path / 'index.html'
     page.write_text('<html><head></head><body>Fiction</body></html>', encoding='utf-8')
-    with make_server(Review(rounds=[{'key': 'sensitive-record'}]), page, 0) as httpd:
+    with make_server(Review(rounds=[example('sensitive-record')]), page, 0) as httpd:
         assert httpd.server_address[0] == '127.0.0.1'
         worker = Thread(target=httpd.serve_forever, args=(0.02,), daemon=True)
         worker.start()
@@ -59,7 +67,7 @@ def test_no_silent_fallback(tmp_path):
     with pytest.raises(ValueError, match='local'):
         make_server(Review(source='synthetic', rounds=[{}]), tmp_path / 'absent.html', 0)
     with pytest.raises(FileNotFoundError):
-        make_server(Review(rounds=[{}]), tmp_path / 'absent.html', 0)
+        make_server(Review(rounds=[example()]), tmp_path / 'absent.html', 0)
 
 
 class FixtureCatalog:
@@ -77,7 +85,7 @@ class FixtureCatalog:
         self.calls.append(keys)
         if keys != ["choice-1"]:
             raise ValueError("local details must not escape")
-        return Review(rounds=[{"key": "chosen"}])
+        return Review(rounds=[example()])
 
 
 @pytest.fixture
@@ -177,3 +185,175 @@ def test_ci_allows_offline_demo_and_rejects_local_launcher(tmp_path, monkeypatch
     message = capsys.readouterr().err
     assert 'disabled in CI' in message
     assert 'private-folder' not in message
+
+
+@pytest.mark.parametrize('change', [
+    dict(extra='private-marker'), dict(inventory='invalid'), dict(loadout=False), dict(won=1),
+    dict(casts=[dict(example()['casts'][0], point=[0])]),
+    dict(casts=[dict(example()['casts'][0], raw='private-marker')]),
+    dict(casts=[dict(example()['casts'][0], second=-1)]), dict(date=''),
+])
+def test_invalid_review_never_served_or_echoed(change, picker, monkeypatch):
+    addr, catalog = picker
+    bad = Review(rounds=[example() | change])
+    with pytest.raises(ValueError) as error:
+        encode_review(bad)
+    assert 'private-marker' not in str(error.value)
+    monkeypatch.setattr(catalog, 'select', lambda keys: bad)
+    assert post(addr, '{"keys":["choice-1"]}') == (422, '')
+
+
+@pytest.mark.parametrize('other', [
+    dict(number=2), dict(key='different'), dict(key='different', number=2, patch='B'),
+    dict(key='different', number=2, teamId='b'),
+])
+def test_keys_and_round_numbers_are_unique_for_one_team_and_patch(other):
+    with pytest.raises(ValueError):
+        encode_review(Review(rounds=[example(), example() | other]))
+
+
+def test_session_is_part_of_round_identity_and_zero_is_known():
+    rows = [example(), dict(example('second'), session=2)]
+    assert json.loads(encode_review(Review(rounds=rows)))['rounds'] == rows
+
+
+@pytest.mark.parametrize('extra', [dict(path='private-marker'), dict(maps='North'), dict(teamId=None)])
+def test_reject_unexpected_catalog_fields_before_binding(tmp_path, extra):
+    catalog = FixtureCatalog()
+    row, = catalog.entries()
+    catalog.entries = lambda: [row | extra]
+    page = tmp_path / 'index.html'
+    page.write_text('<head></head>', encoding='utf-8')
+    with pytest.raises(ValueError) as error:
+        with make_server(None, page, 0, catalog=catalog):
+            pass
+    assert 'private-marker' not in str(error.value)
+
+
+@pytest.mark.parametrize('field', ['issue', 'warnings'])
+def test_diagnostics_never_echo_arbitrary_input(field, picker, monkeypatch):
+    addr, catalog = picker
+    review = Review(rounds=[example()])
+    if field == 'issue':
+        review.rounds[0]['issue'] = 'private-marker'
+    else:
+        review.warnings = ['private-marker']
+    monkeypatch.setattr(catalog, 'select', lambda keys: review)
+    assert post(addr, '{"keys":["choice-1"]}') == (422, '')
+
+
+def test_duplicate_selection_fields_are_rejected_before_import(picker):
+    addr, catalog = picker
+    assert post(addr, '{"keys":["other"],"keys":["choice-1"]}') == (400, '')
+    assert not catalog.calls
+
+
+@pytest.mark.parametrize('header', ['Origin', 'Sec-Fetch-Site', 'Content-Type'])
+def test_ambiguous_headers_never_select_a_sample(picker, header):
+    addr, catalog = picker
+    client = HTTPConnection(*addr, timeout=3)
+    try:
+        body = b'{"keys":["choice-1"]}'
+        client.putrequest('POST', '/selection.json')
+        client.putheader('Origin', 'http://%s:%d' % addr)
+        client.putheader('Sec-Fetch-Site', 'same-origin')
+        client.putheader('Content-Type', 'application/json')
+        client.putheader(header, 'unexpected')
+        client.putheader('Content-Length', str(len(body)))
+        client.endheaders(body)
+        response = client.getresponse()
+        assert response.status in (400, 403, 415) and response.read() == b''
+        assert not catalog.calls
+    finally:
+        client.close()
+
+
+def test_unexpected_import_failure_is_private_and_releases_picker(picker, monkeypatch, capsys):
+    addr, catalog = picker
+
+    def broken(keys):
+        raise RuntimeError('private-marker')
+
+    body = '{"keys":["choice-1"]}'
+    with monkeypatch.context() as patch:
+        patch.setattr(catalog, 'select', broken)
+        assert post(addr, body) == (500, '')
+    assert post(addr, body)[0] == 200
+    output = capsys.readouterr()
+    assert 'private-marker' not in output.out + output.err
+
+
+def test_invalid_method_is_never_reflected_or_cached(server):
+    client = HTTPConnection(*server, timeout=3)
+    try:
+        client.request('private-marker', '/review.json')
+        response = client.getresponse()
+        assert response.status == 501
+        assert response.read() == b'' and response.headers['Cache-Control'] == 'no-store'
+    finally:
+        client.close()
+
+
+def test_picker_rechecks_expiration_after_selection(picker, monkeypatch):
+    addr, catalog = picker
+
+    def close(keys):
+        monkeypatch.setattr('scout.serve.in_period', lambda: False)
+        return Review(rounds=[example()])
+
+    monkeypatch.setattr(catalog, 'select', close)
+    assert post(addr, '{"keys":["choice-1"]}') == (403, '')
+
+
+def test_optional_session_defaults_to_one_like_the_browser():
+    earlier = example('earlier')
+    del earlier['session']
+    with pytest.raises(ValueError):
+        encode_review(Review(rounds=[earlier, example()]))
+
+
+@pytest.mark.parametrize('change', [dict(map='South'), dict(date='Undated'), dict(startedAt=12)])
+def test_one_game_cannot_have_conflicting_labels_or_clocks(change):
+    other = dict(example('second'), number=2)
+    with pytest.raises(ValueError):
+        encode_review(Review(rounds=[example(), other | change]))
+
+
+@pytest.mark.parametrize('field', ['session', 'number', 'loadout'])
+def test_browser_cannot_silently_round_a_large_integer(field):
+    row = example()
+    row[field] = 2**53 + 1
+    with pytest.raises(ValueError):
+        encode_review(Review(rounds=[row]))
+
+
+def test_picker_import_retry_matches_direct_review(tmp_path, capsys):
+    from scout.catalog import Catalog
+    from scout.importer import load
+    from tests.test_importer import save, scored, write_feed
+
+    page = tmp_path / 'index.html'
+    page.write_text('<head></head>', encoding='utf-8')
+    root = tmp_path / 'invented'
+    save(root, scored())
+    (root / 'val/events_8_grid.jsonl.zst').write_bytes(b'private-marker')
+    with make_server(None, page, 0, catalog=Catalog(root)) as service:
+        worker = Thread(target=service.serve_forever, args=(0.02,), daemon=True)
+        worker.start()
+        try:
+            addr = service.server_address
+            choices = json.loads(fetch(addr, '/catalog.json')[2])
+            key = next(e['key'] for e in choices['entries'] if e['teamId'] == 'X')
+            request = json.dumps(dict(keys=[key]))
+            assert post(addr, request) == (422, '')
+            write_feed(root, scored())
+            code, body = post(addr, request)
+            assert code == 200 and body.encode() == encode_review(load(root, ['8']))
+            row, = json.loads(body)['rounds']
+            assert row['issue'] and row['won'] is True and row['loadout'] == 12345
+            assert all(value not in body for value in ('private-marker', 'players', 'seriesState', str(root)))
+        finally:
+            service.shutdown()
+            worker.join()
+    output = capsys.readouterr()
+    assert not output.out and not output.err

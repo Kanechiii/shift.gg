@@ -1,10 +1,10 @@
 # Roundnote verification
 
-**394 fictional checks passed.** The two optional private checks were skipped for this revision.
+**458 fictional checks passed.** The two optional private checks were skipped for this revision.
 
 | Scope | Passed | What the checks cover |
 | --- | ---: | --- |
-| Python | 249 | 96 importer, catalog and server checks, 83 Git checks, 48 prompt checks, 10 input checks and 12 setup checks. |
+| Python | 313 | 158 importer, catalog and server checks, 83 Git checks, 48 prompt checks, 10 input checks, 12 setup checks and 2 benchmark checks. |
 | TypeScript | 68 | Team totals, stable game labels, rounded ranges, one-cast sensitivity, timing spread, distance, evidence links, practice pair ties and loadout groups. |
 | Chromium | 77 | Four views at 12 widths from 320 to 1440 px. Offline art, three fictional maps, keyboard navigation, zoom counts, period filters, evidence links, draft recovery and all eight questions on A4 with two marked rounds and a short note. |
 | Local reference | Skipped | Reconcile results, timing, possession and coverage for completed games. Check the picker, grid, both periods, review questions, marked rounds, private print view and loopback requests. |
@@ -14,6 +14,12 @@
 Follow [Setup](SETUP.md), then run `python tools/verify.py` with the virtual environment active. This excludes local inputs even if the terminal has a data path. It runs the Python, TypeScript, build, launcher and browser checks. Git checks run when the project has its own repository. For the authorized reference only, set an absolute external `STL_DATA_DIR` and run `python tools/verify.py --reference`. Private test output is suppressed. Never upload local diagnostics.
 
 In temporary repositories, clean commits passed and forced data additions failed. The tests also caught disguised records, deleted files in history, embedded settings and non-private destinations. Privacy tests use simulated GitHub responses. The hosted workflow checks full history and hook permissions, installs dependencies, builds and runs fictional tests. Review every diff before sending changes. Hosted checks run after a push.
+
+## Backend checks
+
+Codex reproduced incomplete responses, conflicting game identities and truncated compressed files using fictional inputs. A separate Chromium run at 390 and 1440 px exercised the Python picker, a failed import, a successful retry and draft recovery after canceling a failed change. All requests stayed on loopback.
+
+Run `python -m tools.profile_backend` from the repository root with development dependencies installed. It creates eight temporary fictional matches (192 rounds), ignores local data settings and accepts no arguments. One Linux run measured median import at 13.2 ms and validation plus encoding at 27.2 ms across three warm runs. A separate run peaked at 0.52 MiB of traced Python allocations. These figures exclude fixture generation, native memory and browser work. Licensed input performance is unknown.
 
 ## Tool record
 

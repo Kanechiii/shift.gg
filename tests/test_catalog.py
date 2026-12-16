@@ -277,3 +277,39 @@ def test_only_missing_windows_symlink_privilege_can_skip(tmp_path, monkeypatch, 
     monkeypatch.setattr(Path, 'symlink_to', denied)
     with pytest.raises(pytest.skip.Exception if number == 1314 else OSError):
         make_test_link(tmp_path / 'stub', tmp_path / 'target')
+
+
+@pytest.mark.parametrize('conflict', ['series', 'game'])
+def test_conflicting_index_rows_are_never_resolved_by_file_order(tmp_path, conflict):
+    games = [game_row('alpha')]
+    series = [series_row()]
+    if conflict == 'series':
+        series.append(series_row(event='Other event'))
+    else:
+        games.append(game_row('alpha', map='beta'))
+    for order in (1, -1):
+        write_indexes(tmp_path, games[::order], series[::order])
+        with pytest.raises(ValueError):
+            Catalog(tmp_path)
+
+
+def test_expiry_during_an_import_discards_the_result(tmp_path, monkeypatch):
+    from scout import importer
+    save(tmp_path, feed('alpha'))
+    original = importer.Session.finish
+
+    def expire(session, review):
+        original(session, review)
+        monkeypatch.setattr(period, 'now_utc', lambda: period.CLOSE)
+
+    monkeypatch.setattr(importer.Session, 'finish', expire)
+    with pytest.raises(ValueError, match='closed'):
+        load(tmp_path, ['8'])
+
+
+@pytest.mark.parametrize('flag', ['session_valid', 'finished'])
+def test_conflicting_index_flags_cannot_authorize_a_game(tmp_path, flag):
+    row = game_row('alpha')
+    write_indexes(tmp_path, [row, row | {flag: False}])
+    with pytest.raises(ValueError):
+        Catalog(tmp_path)

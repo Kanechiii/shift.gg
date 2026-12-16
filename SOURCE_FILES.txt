@@ -30,10 +30,12 @@ tests/test_catalog.py
 tests/test_git_guard.py
 tests/test_importer.py
 tests/test_preflight.py
+tests/test_profile.py
 tests/test_prompts.py
 tests/test_server.py
 tests/test_setup.py
 tools/git_guard.py
+tools/profile_backend.py
 tools/prompt_check.py
 tools/roundnote.xml
 tools/verify.py
