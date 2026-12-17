@@ -37,7 +37,7 @@ textarea,
 input {
   font: inherit;
   color: inherit;
-  accent-color: var(--accent);
+  accent-color: var(--rn-interactive);
 }
 button {
   display: inline-flex;
@@ -70,7 +70,7 @@ input:focus-visible,
 textarea:focus-visible,
 svg g:focus-visible,
 .select:focus-within {
-  outline: 2px solid #ffaf93;
+  outline: 2px solid var(--rn-focus);
   outline-offset: 3px;
 }
 button:active:not(:disabled) {
@@ -164,7 +164,7 @@ header {
 }
 .brand svg {
   width: 30px;
-  color: var(--accent);
+  color: var(--rn-interactive);
 }
 nav {
   height: 100%;
@@ -187,7 +187,7 @@ nav button[aria-pressed='true'] {
   color: #fff;
 }
 nav button[aria-pressed='true'] svg {
-  color: var(--accent);
+  color: var(--rn-interactive);
 }
 nav button[aria-pressed='true']::after {
   content: '';
@@ -196,7 +196,7 @@ nav button[aria-pressed='true']::after {
   left: 0;
   right: 0;
   height: 3px;
-  background: var(--accent);
+  background: var(--rn-interactive);
   border-radius: 3px 3px 0 0;
 }
 .right {
@@ -246,11 +246,11 @@ nav button[aria-pressed='true']::after {
   font-weight: 580;
 }
 .brief b {
-  background: var(--accent);
-  color: #141414;
+  background: var(--rn-interactive);
+  color: var(--rn-on-interactive);
   padding: 1px 6px;
-  font-size: 11px;
-  border-radius: 5px;
+  font-size: var(--rn-type-meta);
+  border-radius: var(--rn-radius-compact);
 }
 .titleRow {
   margin: 31px 0 22px;
@@ -524,11 +524,11 @@ select option {
   font-weight: 640;
 }
 .warm {
-  background: var(--accent);
+  background: var(--rn-data-focus);
   box-shadow: 0 0 9px #ff6a4966;
 }
 .cool {
-  background: var(--aqua);
+  background: var(--rn-data-other);
   box-shadow: 0 0 9px #65d6fb55;
 }
 .neutral {
@@ -558,7 +558,7 @@ select option {
   font-weight: 665;
   letter-spacing: -0.063em;
   line-height: 1;
-  color: #ff795f;
+  color: var(--rn-data-focus);
 }
 .metric span {
   display: flex;
@@ -627,7 +627,7 @@ select option {
 .bar i {
   height: 100%;
   display: block;
-  background: var(--accent);
+  background: var(--rn-data-focus);
   border-radius: inherit;
   transition: width 0.18s ease;
 }
@@ -643,16 +643,16 @@ select option {
 .action {
   font-weight: 645;
   font-size: 14px;
-  color: #240f09;
-  background: var(--accent);
+  color: var(--rn-on-interactive);
+  background: var(--rn-interactive);
   width: 100%;
   border-radius: 8px;
   min-height: 43px;
   gap: 9px;
 }
 .action:hover {
-  background: #ff8c76;
-  color: #140806;
+  background: var(--rn-interactive-hover);
+  color: var(--rn-on-interactive);
 }
 .insight .action {
   position: relative;
@@ -698,7 +698,7 @@ select option {
 .eHead {
   background: #191e26;
   color: #a4afbe;
-  font-size: 11px;
+  font-size: var(--rn-type-meta);
   text-transform: uppercase;
   letter-spacing: 0.065em;
   min-height: 37px;
@@ -713,7 +713,7 @@ select option {
   background: #ffffff04;
 }
 .row.marked {
-  background: #ff76550e;
+  background: #65d6fb10;
 }
 .row small {
   font-size: 12px;
@@ -740,7 +740,7 @@ input[type='checkbox'] {
   font-size: 13px;
 }
 footer {
-  font-size: 11px;
+  font-size: var(--rn-type-meta);
   color: #909aaa;
   line-height: 1.65;
   padding: 24px 0 32px;
@@ -771,7 +771,7 @@ footer {
 }
 .blank button,
 .comparisonInfo button {
-  color: var(--accent);
+  color: var(--rn-interactive);
 }
 .op {
   padding: 0 24px 20px;
@@ -814,8 +814,8 @@ footer {
 }
 .gridrow button:hover,
 .gridrow .active {
-  background: #ff725710;
-  border-color: #dc674f;
+  background: #65d6fb10;
+  border-color: var(--rn-interactive);
 }
 .gridrow span b {
   font-size: 17px;
@@ -963,9 +963,6 @@ article {
     font-size: 12px;
     padding: 9px 15px;
   }
-  .row small {
-    font-size: 11px;
-  }
   .evTitle {
     padding: 16px;
   }
@@ -1054,9 +1051,6 @@ article {
   .right {
     gap: 10px;
   }
-  .source {
-    font-size: 11px;
-  }
   .source i {
     width: 6px;
     height: 6px;
@@ -1113,7 +1107,7 @@ article {
     padding: 0 10px;
   }
   .plotTag {
-    font-size: 10px;
+    font-size: var(--rn-type-meta);
     left: 8px;
     top: 8px;
     padding: 4px 7px;
@@ -1136,7 +1130,7 @@ article {
     padding: 12px 14px;
   }
   .muted {
-    font-size: 11px;
+    font-size: var(--rn-type-meta);
   }
   .legend {
     min-height: 44px;
@@ -1211,7 +1205,7 @@ article {
   }
   .gridrow small,
   .gridrow span {
-    font-size: 10px;
+    font-size: var(--rn-type-meta);
   }
   .gridrow > strong {
     font-size: 12px;
@@ -1235,7 +1229,7 @@ article {
     padding: 14px;
   }
   .tooltip {
-    font-size: 10px;
+    font-size: var(--rn-type-meta);
     padding: 4px 5px;
   }
   .source {
@@ -1273,7 +1267,7 @@ article {
   }
   .filters .select {
     padding: 0 8px;
-    font-size: 11px;
+    font-size: var(--rn-type-meta);
     gap: 5px;
   }
   .filters .select svg:first-child:not(.chevron) {
@@ -1297,7 +1291,7 @@ article {
   .brief {
     padding: 0 8px;
     gap: 4px;
-    font-size: 11px;
+    font-size: var(--rn-type-meta);
   }
   .right {
     gap: 7px;
@@ -1309,7 +1303,7 @@ article {
     padding-left: 8px;
   }
   .legend button {
-    font-size: 11px;
+    font-size: var(--rn-type-meta);
   }
   .toolbar .select:nth-child(3) {
     grid-column: 1/3;
@@ -1324,18 +1318,9 @@ article {
     flex-wrap: wrap;
     gap: 0 5px;
   }
-  .row small {
-    font-size: 10px;
-  }
   nav button {
     font-size: 12px;
     padding: 0 3px;
-  }
-  .row span {
-    font-size: 11px;
-  }
-  .source {
-    font-size: 10px;
   }
   .source i {
     display: none;
@@ -1348,17 +1333,8 @@ article {
   .brief > svg {
     display: none;
   }
-  .source {
-    font-size: 9px;
-  }
-  .brief {
-    font-size: 10px;
-  }
   .brand svg {
     width: 18px;
-  }
-  .scope {
-    font-size: 11px;
   }
   .gridrow button {
     padding: 6px;
@@ -1368,9 +1344,6 @@ article {
   }
   .mapCard h2 {
     font-size: 14px !important;
-  }
-  .muted {
-    font-size: 10px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

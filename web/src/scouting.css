@@ -18,12 +18,12 @@
 }
 .teamTotals strong {
   display: block;
-  color: var(--text);
+  color: var(--rn-text);
   font-size: clamp(25px, 2.4vw, 34px);
   letter-spacing: -0.05em;
 }
-.teamTotals div:nth-child(2) strong {
-  color: var(--accent);
+.teamTotals small {
+  font-size: var(--rn-type-meta);
 }
 .teamGrid {
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
@@ -39,7 +39,7 @@
 .teamGrid .gridrow button:last-child i,
 .strip .win,
 .keyRow span:first-child:before {
-  background: var(--aqua);
+  background: var(--rn-data-other);
 }
 .history {
   padding: 22px 24px;
@@ -66,13 +66,13 @@
   display: inline-block;
   width: 8px;
   height: 8px;
-  background: #606875;
+  background: var(--rn-data-unknown);
   border-radius: 2px;
   margin-right: 6px;
 }
 .strip .loss,
 .keyRow span:nth-child(2):before {
-  background: var(--accent);
+  background: var(--rn-data-focus);
 }
 .historyGame {
   padding: 12px 0;
@@ -93,7 +93,7 @@
 .strip i {
   flex: 1;
   height: 10px;
-  background: #606875;
+  background: var(--rn-data-unknown);
   border-radius: 2px;
 }
 @media (max-width: 1000px) {
@@ -119,10 +119,6 @@
   .teamTotals {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .teamGrid small,
-  .teamTotals small {
-    font-size: 11px;
-  }
   .history {
     padding: 18px;
   }
@@ -146,7 +142,7 @@
   position: absolute;
   bottom: 12px;
   left: 14px;
-  font-size: 11px;
+  font-size: var(--rn-type-meta);
   color: #c5d2e3;
   pointer-events: none;
 }
@@ -183,7 +179,7 @@
 }
 .flowButtons button:hover:not(:disabled),
 .flowButtons [aria-pressed='true'] {
-  border-color: #65d6fb;
+  border-color: var(--rn-interactive);
   background: #192834;
 }
 .flowButtons span:first-child {
@@ -298,9 +294,9 @@
   background: #242a34;
 }
 .topics button[aria-pressed='true'] {
-  background: #fa785315;
-  border-color: #e1836a;
-  color: #ffab94;
+  background: #65d6fb14;
+  border-color: var(--rn-interactive);
+  color: var(--rn-text);
 }
 .finding {
   background: #19222e;

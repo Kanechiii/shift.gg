@@ -40,7 +40,7 @@ type Props = {
   local: boolean
   inspect: (m?: Match, state?: string, inv?: string) => void
 }
-const chartColor = (n: number) => (n === 0 ? '#778495' : 'var(--accent)')
+const chartColor = (n: number) => (n === 0 ? '#778495' : 'var(--rn-data-focus)')
 function Breakdown({
   matches,
   inspect,
