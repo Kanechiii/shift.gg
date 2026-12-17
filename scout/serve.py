@@ -142,6 +142,20 @@ def make_server(review: Review | None, page: Path = PAGE, port: int = 8765, *, c
             except (BrokenPipeError, ConnectionResetError):
                 pass
 
+        def reject(self, status):
+            lengths = self.headers.get_all('Content-Length', [])
+            if 'Transfer-Encoding' not in self.headers and len(lengths) == 1:
+                raw_length = lengths[0]
+                if raw_length.isascii() and raw_length.isdigit():
+                    length = int(raw_length)
+                    if 0 < length <= 65536:
+                        try:
+                            self.connection.settimeout(2)
+                            self.rfile.read(length)
+                        except OSError:
+                            pass
+            return self.send(status)
+
         def send_error(self, code, message=None, explain=None):
             # The standard HTML response can include the original request text.
             self.close_connection = True
@@ -170,18 +184,18 @@ def make_server(review: Review | None, page: Path = PAGE, port: int = 8765, *, c
         # noinspection PyPep8Naming
         def do_POST(self):
             if not self.allowed():
-                return self.send(403)
+                return self.reject(403)
             if self.path != '/selection.json' or catalog is None:
-                return self.send(404)
+                return self.reject(404)
             if (len(self.headers.get_all('Content-Type', [])) != 1
                     or self.headers.get_content_type() != 'application/json'):
-                return self.send(415)
+                return self.reject(415)
             if 'Transfer-Encoding' in self.headers or len(self.headers.get_all('Content-Length', [])) != 1:
-                return self.send(400)
+                return self.reject(400)
             try:
                 length = int(self.headers['Content-Length'])
                 if not 0 < length <= 4096:
-                    return self.send(413)
+                    return self.reject(413)
                 self.connection.settimeout(10)
                 body = self.rfile.read(length)
                 if len(body) != length:
