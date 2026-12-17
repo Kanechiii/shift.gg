@@ -9,7 +9,7 @@
   align-items: flex-start;
   justify-content: center;
   gap: 10px;
-  border-radius: 14px;
+  border-radius: var(--rn-radius-surface);
   border: 1px solid #333d49;
   background: linear-gradient(92deg, #151d27, #0b1621 49%, #131723);
 }
@@ -69,7 +69,8 @@
 .cover .matches:hover {
   background: #343d4a;
 }
-.cover .patch {
+.cover .patch,
+.cover .range {
   color: #bfcbd9;
 }
 .cover .changeSample {
@@ -155,9 +156,10 @@
   font-size: 14px;
   min-width: 0;
   width: 100%;
-  border: 1px solid #353f4b;
-  border-radius: 8px;
-  background: #0f141b;
+  border: 1px solid var(--rn-border-control);
+  border-radius: var(--rn-radius-surface);
+  background: var(--rn-surface-inset);
+  min-height: 44px;
   padding: 10px 9px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -182,7 +184,7 @@
   min-height: 54px;
   overscroll-behavior: contain;
   border: 1px solid var(--edge);
-  border-radius: 10px;
+  border-radius: var(--rn-radius-surface);
 }
 .choice {
   display: grid;
@@ -198,11 +200,11 @@
   border-top: 1px solid var(--edge);
 }
 .choice:hover {
-  background: #242b34;
+  background: var(--rn-surface-3);
 }
 .choice:has(:checked) {
-  background: #22242c;
-  box-shadow: inset 3px 0 #ff7052;
+  background: var(--rn-selected);
+  box-shadow: inset 3px 0 var(--rn-interactive);
 }
 .choice:has(:disabled:not(:checked)) {
   opacity: 0.6;
@@ -239,15 +241,27 @@
 }
 .loadError {
   margin-bottom: 20px;
-  background: #3a2421;
-  color: #ffb8a6;
-  padding: 12px;
-  border-radius: 8px;
+  background: var(--rn-error-surface);
+  border: 1px solid #ff718540;
+  color: var(--rn-error-text);
+  padding: 12px 14px;
+  border-radius: var(--rn-radius-surface);
 }
 .localNotice {
   margin-top: 18px;
   text-align: center;
   line-height: 1.6;
+}
+/* Failed load: state what happened and the one safe next step. No fictional fallback is shown. */
+.unavailable {
+  display: grid;
+  justify-items: start;
+  gap: 12px;
+  padding-top: clamp(48px, 12vh, 120px);
+}
+.unavailable p {
+  color: var(--muted);
+  max-width: 52ch;
 }
 @media (max-width: 1000px) {
   .cover {
@@ -286,7 +300,7 @@
     max-width: 65%;
   }
   .eyebrow {
-    font-size: 10px;
+    font-size: 11px;
   }
   .cover .scope {
     width: auto;
@@ -346,7 +360,7 @@
   .cover .eyebrow {
     max-width: 51%;
     letter-spacing: 0.04em;
-    font-size: 9px;
+    font-size: 11px;
   }
   .cover h1 {
     font-size: clamp(21px, 6.1vw, 26px);
@@ -365,9 +379,15 @@
     flex: 1 0 52%;
     padding-left: 7px;
   }
+  /* The range starts the second line here, so it needs no divider. */
+  .cover .range {
+    color: #e3e8ee;
+    border-left: 0;
+    padding-left: 0;
+  }
   .cover .matches {
-    font-size: 11px;
-    min-height: 30px;
+    font-size: var(--rn-type-meta);
+    min-height: 32px;
     padding: 0 8px;
   }
   .team {
@@ -377,7 +397,7 @@
     padding: 20px 0;
   }
   .pickerTop .source {
-    font-size: 11px;
+    font-size: var(--rn-type-meta);
   }
   .chooseBar {
     gap: 3px;

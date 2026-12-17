@@ -17,14 +17,14 @@
 .periodOptions {
   background: #0c1118;
   border: 1px solid var(--edge);
-  border-radius: 9px;
+  border-radius: var(--rn-radius-surface);
   padding: 3px;
   gap: 3px;
 }
 .periodOptions button {
   min-height: 34px;
   padding: 6px 12px;
-  border-radius: 6px;
+  border-radius: var(--rn-radius-control);
   font-size: 12px;
   font-weight: 560;
   color: #bac4d2;

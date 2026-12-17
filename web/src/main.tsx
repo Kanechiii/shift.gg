@@ -33,7 +33,7 @@ async function start() {
 }
 start().catch(() =>
   root.render(
-    <main className="picker">
+    <main className="picker unavailable">
       <h1>Review unavailable</h1>
       <p>Check the local source and team selection, then reload.</p>
       <button className="matches" onClick={() => location.reload()}>

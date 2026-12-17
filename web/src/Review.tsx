@@ -19,6 +19,7 @@ import {
   Shield,
   SlidersHorizontal,
   Swords,
+  TriangleAlert,
   X,
 } from 'lucide-react'
 import { distance, abilities, analyze, defaults, gameKey, pool, selected, uniq } from './analyze'
@@ -48,17 +49,24 @@ function Select({
   options,
   onChange,
   icon,
+  showName,
 }: {
   name: string
   value: string
   options: [string, string][]
   onChange: (s: string) => void
   icon?: ReactNode
+  showName?: boolean
 }) {
   const t = options.find((x) => x[0] === value)?.[1] ?? 'Unavailable'
   return (
     <label className="select" title={name + ' · ' + t}>
       {icon}
+      {showName && (
+        <span className="selectName" aria-hidden="true">
+          {name}
+        </span>
+      )}
       <span>{t}</span>
       <ChevronDown className="chevron" size={14} />
       <select aria-label={name} value={value} onChange={(e) => onChange(e.currentTarget.value)}>
@@ -86,7 +94,19 @@ function Team() {
     </svg>
   )
 }
-function Modal({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+// The title bar and action footer stay fixed while only the body scrolls, so Close and the primary
+// action remain reachable in long content and focused body content is never covered.
+function Modal({
+  title,
+  onClose,
+  children,
+  footer,
+}: {
+  title: string
+  onClose: () => void
+  children: ReactNode
+  footer: ReactNode
+}) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const d = ref.current!
@@ -102,12 +122,14 @@ function Modal({ onClose, children }: { onClose: () => void; children: ReactNode
         if (e.target === ref.current) onClose()
       }}
     >
-      <div className="dialogBody">
+      <div className="dialogHead">
+        <h2 id="dialogTitle">{title}</h2>
         <button className="close ghost" onClick={onClose} aria-label="Close">
           <X />
         </button>
-        {children}
       </div>
+      <div className="dialogBody">{children}</div>
+      <div className="dialogFoot">{footer}</div>
     </dialog>
   )
 }
@@ -166,6 +188,17 @@ export function ReviewPage({
   const options = abilities(selected(review, f))
   const abilityKey = (c: { agent: string; ability: string }) => JSON.stringify([c.agent, c.ability])
   const team = matches[0]?.team ?? 'Team'
+  const days = uniq(matches.filter((r) => f.matches.includes(r.match)).map((r) => r.date))
+    .filter((d) => d !== 'Undated')
+    .sort()
+  const first = days[0],
+    last = days.at(-1)
+  const range =
+    !first || !last
+      ? ''
+      : first === last
+        ? date(first, true)
+        : date(first, first.slice(0, 4) !== last.slice(0, 4)) + ' – ' + date(last, true)
   const inspect = (m?: Match, type = 'All', stock = 'All', scroll = true) => {
     setPeriod('all')
     setTimeBand(null)
@@ -352,9 +385,10 @@ export function ReviewPage({
   )
   const detail = mode !== 'Team' && (
     <>
-      <div className="toolbar">
+      <div className="toolbar" role="group" aria-label="Review filters">
         <Select
           name="Map"
+          showName
           icon={<MapIcon />}
           value={f.map}
           onChange={(map) => change({ map })}
@@ -362,6 +396,7 @@ export function ReviewPage({
         />
         <Select
           name="Side"
+          showName
           icon={f.side === 'defender' ? <Shield /> : <Swords />}
           value={f.side}
           onChange={(side) => change({ side: side as Side })}
@@ -373,6 +408,7 @@ export function ReviewPage({
         {mode !== 'Operator' && (
           <Select
             name="Ability"
+            showName
             icon={<Activity />}
             value={f.agent ? abilityKey(f) : ''}
             onChange={(v) => {
@@ -397,9 +433,12 @@ export function ReviewPage({
         </button>
       </div>
       {mode !== 'Operator' && !f.agent && (
-        <div className="message">
-          Previous ability unavailable.{' '}
-          {options.length ? 'Select another ability.' : 'Choose a different map or side.'}
+        <div className="message" role="status">
+          <TriangleAlert size={16} aria-hidden="true" />
+          <span>
+            Previous ability unavailable.{' '}
+            {options.length ? 'Select another ability.' : 'Choose a different map or side.'}
+          </span>
         </div>
       )}
       {mode === 'Utility' && (
@@ -461,13 +500,16 @@ export function ReviewPage({
       )}
       <section className="card evidence" ref={evidence}>
         <div className="evTitle">
-          <h2>
-            <FileText />
-            Round evidence{' '}
-            <small data-testid="evidence-count">
-              {filtered.length} {filtered.length === 1 ? 'round' : 'rounds'}
-            </small>
-          </h2>
+          <div className="evHeading">
+            <h2>
+              <FileText />
+              Round evidence{' '}
+              <small data-testid="evidence-count">
+                {filtered.length} {filtered.length === 1 ? 'round' : 'rounds'}
+              </small>
+            </h2>
+            <p className="evHint">Mark rounds to add them to the Review brief.</p>
+          </div>
           <div className="filters">
             {period !== 'all' && (
               <button className="matches" aria-label="Clear game period" onClick={() => setPeriod('all')}>
@@ -573,14 +615,19 @@ export function ReviewPage({
         ))}
         {!filtered.length && (
           <p className="blank">
-            No rounds match these filters.{' '}
+            No rounds match these filters. Marked rounds stay in the brief.{' '}
             <button onClick={() => inspect(undefined, 'All', 'All', false)}>Clear evidence filters</button>
           </p>
         )}
         {filtered.length > limit && (
-          <button className="more" onClick={() => setLimit((n) => n + 10)}>
-            Show more rounds <ChevronDown size={15} />
-          </button>
+          <div className="evMore">
+            <span>
+              Showing {limit} of {filtered.length}
+            </span>
+            <button className="more" onClick={() => setLimit((n) => n + 10)}>
+              Show more rounds <ChevronDown size={15} />
+            </button>
+          </div>
         )}
       </section>
     </>
@@ -593,6 +640,10 @@ export function ReviewPage({
             <Mark />
             Roundnote
           </div>
+          <span className={local ? 'source local' : 'source'}>
+            <i aria-hidden="true" />
+            {source}
+          </span>
           <nav aria-label="Review views">
             {modes.map((name, i) => {
               const Icon = [ChartNoAxesCombined, Layers3, Crosshair, GitCompareArrows][i]
@@ -611,19 +662,20 @@ export function ReviewPage({
               )
             })}
           </nav>
-          <div className="right">
-            <span className="source">
-              <i />
-              {source}
-            </span>
-            <button className="ghost help" aria-label="Review guide" onClick={() => setDialog('help')}>
-              <HelpCircle />
-            </button>
-            <button className="brief" onClick={() => setDialog('brief')}>
-              <ClipboardList size={16} />
-              Review brief{selectedKeys.length > 0 && <b>{selectedKeys.length}</b>}
-            </button>
-          </div>
+          <button
+            className="ghost help"
+            aria-label="Review guide"
+            title="Review guide"
+            onClick={() => setDialog('help')}
+          >
+            <HelpCircle />
+          </button>
+          {/* The count slot keeps a fixed width so marking rounds never moves the header controls. */}
+          <button className="brief" onClick={() => setDialog('brief')}>
+            <ClipboardList size={16} />
+            Review brief <b className={selectedKeys.length ? undefined : 'empty'}>{selectedKeys.length}</b>{' '}
+            <span className="srOnly">{selectedKeys.length === 1 ? 'marked round' : 'marked rounds'}</span>
+          </button>
         </div>
       </header>
       <main className="frame">
@@ -639,6 +691,7 @@ export function ReviewPage({
               {team}
             </span>
             <span className="patch">Patch {f.patch}</span>
+            {range && <span className="range">{range}</span>}
             <button className="matches" onClick={() => setDialog('matches')}>
               <CalendarDays size={16} />
               {f.matches.length} {f.matches.length === 1 ? 'match' : 'matches'}
@@ -658,7 +711,12 @@ export function ReviewPage({
             <button onClick={() => change(previous)}>Return to saved selection</button>
           </div>
         )}
-        {review.warnings.length > 0 && <div className="message">{uniq(review.warnings).join(' · ')}</div>}
+        {review.warnings.length > 0 && (
+          <div className="message">
+            <TriangleAlert size={16} aria-hidden="true" />
+            <span>{uniq(review.warnings).join(' · ')}</span>
+          </div>
+        )}
         {mode === 'Team' && (
           <TeamOverview
             team={totals}
@@ -672,10 +730,45 @@ export function ReviewPage({
         <Disclaimer />
       </main>
       {dialog && (
-        <Modal onClose={() => setDialog('')}>
-          <h2 id="dialogTitle">
-            {{ brief: 'Review brief', help: 'Review guide', matches: 'Select matches' }[dialog]}
-          </h2>
+        <Modal
+          title={{ brief: 'Review brief', help: 'Review guide', matches: 'Select matches' }[dialog]}
+          onClose={() => setDialog('')}
+          footer={
+            dialog === 'brief' ? (
+              <>
+                <span className="footNote">
+                  {marked.length} marked {marked.length === 1 ? 'round' : 'rounds'}
+                  {note ? ' · Note added' : ''}
+                </span>
+                <button
+                  className="action"
+                  onClick={() => {
+                    setDialog('')
+                    setTimeout(() => window.print(), 150)
+                  }}
+                >
+                  <Printer size={16} />
+                  Print brief
+                </button>
+              </>
+            ) : dialog === 'matches' ? (
+              <>
+                <span className="footNote">
+                  {f.matches.length} of {matchIds.length} selected
+                </span>
+                <button className="action" onClick={() => setDialog('')}>
+                  <Check size={17} />
+                  Done
+                </button>
+              </>
+            ) : (
+              <button className="action" onClick={() => setDialog('')}>
+                Back to review
+                <ArrowUpRight size={16} />
+              </button>
+            )
+          }
+        >
           {dialog === 'matches' ? (
             <>
               <p>
@@ -715,10 +808,10 @@ export function ReviewPage({
                   </label>
                 )
               })}
-              <button className="action" onClick={() => setDialog('')}>
-                <Check size={17} />
-                Done
-              </button>
+              <p className="dialogHint">
+                Changes apply immediately. At least one match stays selected. Changing the patch selects all
+                of its matches.
+              </p>
             </>
           ) : dialog === 'help' ? (
             <>
@@ -781,10 +874,6 @@ export function ReviewPage({
                   ? 'Keep authorized records local. The character and energy prop are fictional and unrelated to match data.'
                   : 'All teams, maps and events in this demo are fictional. The character and energy prop are original artwork.'}
               </p>
-              <button className="action" onClick={() => setDialog('')}>
-                Back to review
-                <ArrowUpRight size={16} />
-              </button>
             </>
           ) : (
             <>
@@ -796,18 +885,12 @@ export function ReviewPage({
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder="What should the team review?"
+                  aria-describedby="noteHint"
                 />
               </label>
-              <button
-                className="action"
-                onClick={() => {
-                  setDialog('')
-                  setTimeout(() => window.print(), 150)
-                }}
-              >
-                <Printer size={16} />
-                Print brief
-              </button>
+              <p className="noteHint" id="noteHint">
+                Prints with the brief · Kept in memory for this selection only · {note.length}/700
+              </p>
             </>
           )}
         </Modal>

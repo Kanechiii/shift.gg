@@ -2,8 +2,8 @@
   display: flex;
   align-items: center;
   gap: 18px;
-  padding: 15px 21px;
-  margin-bottom: 18px;
+  padding: 14px 20px;
+  margin-bottom: 16px;
   background: linear-gradient(105deg, #152630, var(--card) 45%);
   border-color: #2a414d;
 }
@@ -31,10 +31,11 @@
   margin-top: 3px;
 }
 .coachFocus button {
-  padding: 10px 14px;
+  min-height: 40px;
+  padding: 0 14px;
   background: #1c303b;
   border: 1px solid #345665;
-  border-radius: 9px;
+  border-radius: var(--rn-radius-surface);
 }
 .coachFocus button:hover {
   background: #254354;
@@ -51,7 +52,7 @@
 }
 
 .loadouts {
-  margin-top: 18px;
+  margin-top: 16px;
   padding: 20px 24px;
 }
 .loadouts p {
@@ -71,8 +72,8 @@
   text-align: left;
   padding: 14px 18px;
   border: 1px solid #303743;
-  border-radius: 10px;
-  margin-top: 9px;
+  border-radius: var(--rn-radius-surface);
+  margin-top: 8px;
   background: #1a2029;
 }
 .loadoutRow:hover,
@@ -139,7 +140,7 @@
   grid-template-columns: minmax(215px, 1fr) minmax(365px, 1.25fr) auto;
   gap: 20px;
   align-items: center;
-  margin-top: 18px;
+  margin-top: 16px;
   padding: 20px 24px;
 }
 .practiceTopic p,
