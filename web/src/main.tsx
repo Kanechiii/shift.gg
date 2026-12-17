@@ -3,6 +3,7 @@ import { ReviewPage } from './Review'
 import { SampleApp, type Catalog } from './Samples'
 import { fictional } from './fictional'
 import type { Review } from './model'
+import './tokens.css'
 import './style.css'
 import './review.css'
 import './scouting.css'
@@ -32,7 +33,7 @@ async function start() {
 }
 start().catch(() =>
   root.render(
-    <main className="picker">
+    <main className="picker unavailable">
       <h1>Review unavailable</h1>
       <p>Check the local source and team selection, then reload.</p>
       <button className="matches" onClick={() => location.reload()}>

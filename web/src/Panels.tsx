@@ -4,10 +4,12 @@ import {
   CircleHelp,
   Crosshair,
   Flag,
+  Info,
   MapPin,
   ScanSearch,
   Shield,
   Swords,
+  TriangleAlert,
 } from 'lucide-react'
 import { gameKey } from './analyze'
 import {
@@ -40,7 +42,7 @@ type Props = {
   local: boolean
   inspect: (m?: Match, state?: string, inv?: string) => void
 }
-const chartColor = (n: number) => (n === 0 ? '#778495' : 'var(--accent)')
+const chartColor = (n: number) => (n === 0 ? '#778495' : 'var(--rn-data-focus)')
 function Breakdown({
   matches,
   inspect,
@@ -443,7 +445,10 @@ export function Compare({ s, f, local, inspect }: Props) {
   return (
     <>
       <div className="comparisonInfo">
-        <span>{!ok ? 'Insufficient coverage' : s.warning || 'Same area · both groups'}</span>
+        <span className={ok && !s.warning ? 'ok' : undefined}>
+          {ok && !s.warning ? <Info aria-hidden="true" /> : <TriangleAlert aria-hidden="true" />}
+          {!ok ? 'Insufficient coverage' : s.warning || 'Same area · both groups'}
+        </span>
         {ok
           ? 'Compare location shares only. Possession can be recorded after the cast.'
           : 'Select a map, side and ability with qualifying casts in both groups.'}

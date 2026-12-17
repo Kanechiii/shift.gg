@@ -1,0 +1,64 @@
+:root {
+  --rn-bg: #0c0f14;
+  --rn-surface-1: #14181f;
+  --rn-surface-2: #1b2028;
+  --rn-border-deco: #303b49;
+  --rn-border-control: #6b7788;
+  --rn-text: #f4f5f8;
+  --rn-text-secondary: #a6afbf;
+  --rn-interactive: #65d6fb;
+  --rn-interactive-hover: #8be2ff;
+  --rn-interactive-strong: #087da8;
+  --rn-on-interactive: #0c0f14;
+  --rn-focus: #8be2ff;
+  --rn-data-focus: #ff7257;
+  --rn-data-other: #65d6fb;
+  --rn-data-unknown: #94a3b8;
+  --rn-success: #49d6a0;
+  --rn-warning: #f4bc59;
+  --rn-error: #ff7185;
+  --rn-space-1: 4px;
+  --rn-space-2: 8px;
+  --rn-space-3: 12px;
+  --rn-space-4: 16px;
+  --rn-space-5: 24px;
+  --rn-space-6: 32px;
+  --rn-radius-compact: 4px;
+  --rn-radius-control: 6px;
+  --rn-radius-surface: 8px;
+  --rn-type-meta: 12px;
+  --rn-type-evidence: 13px;
+  --rn-type-body: 14px;
+  --rn-type-heading: 16px;
+  --rn-type-workspace: 20px;
+  --rn-type-value: 28px;
+  --rn-leading-tight: 1.25;
+  --rn-leading-body: 1.5;
+
+  /* Surfaces: 0 is the application bar, inset holds plots and fields, 3 is hover. */
+  --rn-surface-0: #0f1218;
+  --rn-surface-3: #232a35;
+  --rn-surface-inset: #0f141b;
+  /* Borders: structure separates regions, strong outlines buttons. Form fields use --rn-border-control. */
+  --rn-border-structure: #29303a;
+  --rn-border-strong: #3d4552;
+  /* Tertiary text keeps at least 4.5:1 on --rn-surface-1. */
+  --rn-text-muted: #8e98a9;
+  --rn-hover: #ffffff0a;
+  --rn-selected: #65d6fb14;
+  --rn-selected-strong: #65d6fb24;
+  --rn-warning-surface: #f4bc5912;
+  --rn-warning-text: #ffd59a;
+  --rn-error-surface: #ff718514;
+  --rn-error-text: #ffb3bd;
+  --rn-unavailable: #778495;
+  --rn-space-7: 40px;
+  --rn-space-8: 48px;
+  --rn-radius-pill: 999px;
+  --rn-header-h: 56px;
+  --rn-shadow-pop: 0 16px 40px #00000073;
+  --rn-ease: cubic-bezier(0.2, 0, 0, 1);
+  --rn-duration-fast: 140ms;
+  --rn-duration-base: 200ms;
+  --rn-duration-dialog: 220ms;
+}

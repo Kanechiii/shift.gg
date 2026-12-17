@@ -3,10 +3,20 @@
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 16px;
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
+/* Team totals read as one metric strip: label, value, then its denominator. */
 .teamTotals {
-  padding: 22px 26px;
+  gap: 0;
+  padding: 0;
+}
+.teamTotals > div {
+  min-width: 0;
+  padding: 20px 24px;
+  border-left: 1px solid var(--edge);
+}
+.teamTotals > div:first-child {
+  border-left: 0;
 }
 .teamTotals div,
 .teamGrid p,
@@ -18,12 +28,17 @@
 }
 .teamTotals strong {
   display: block;
-  color: var(--text);
+  margin: 6px 0 4px;
+  color: var(--rn-text);
   font-size: clamp(25px, 2.4vw, 34px);
-  letter-spacing: -0.05em;
+  font-weight: 640;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
 }
-.teamTotals div:nth-child(2) strong {
-  color: var(--accent);
+.teamTotals small {
+  display: block;
+  font-size: var(--rn-type-meta);
+  color: var(--rn-text-muted);
 }
 .teamGrid {
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
@@ -39,7 +54,7 @@
 .teamGrid .gridrow button:last-child i,
 .strip .win,
 .keyRow span:first-child:before {
-  background: var(--aqua);
+  background: var(--rn-data-other);
 }
 .history {
   padding: 22px 24px;
@@ -66,13 +81,13 @@
   display: inline-block;
   width: 8px;
   height: 8px;
-  background: #606875;
+  background: var(--rn-data-unknown);
   border-radius: 2px;
   margin-right: 6px;
 }
 .strip .loss,
 .keyRow span:nth-child(2):before {
-  background: var(--accent);
+  background: var(--rn-data-focus);
 }
 .historyGame {
   padding: 12px 0;
@@ -93,47 +108,34 @@
 .strip i {
   flex: 1;
   height: 10px;
-  background: #606875;
+  background: var(--rn-data-unknown);
   border-radius: 2px;
 }
 @media (max-width: 1000px) {
   .teamGrid {
     grid-template-columns: minmax(0, 1fr);
   }
-  .teamTotals {
+  .teamTotals > div {
     padding: 18px;
-  }
-}
-@media (min-width: 761px) and (max-width: 980px) {
-  .top {
-    gap: 14px;
-  }
-  nav {
-    gap: 12px;
-  }
-  nav button svg {
-    display: none;
   }
 }
 @media (max-width: 760px) {
   .teamTotals {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .teamGrid small,
-  .teamTotals small {
-    font-size: 11px;
+  .teamTotals > div:nth-child(odd) {
+    border-left: 0;
+  }
+  .teamTotals > div:nth-child(n + 3) {
+    border-top: 1px solid var(--edge);
   }
   .history {
     padding: 18px;
   }
 }
 @media (max-width: 440px) {
-  nav button svg {
-    display: none;
-  }
-  .teamTotals {
-    padding: 15px;
-    gap: 12px;
+  .teamTotals > div {
+    padding: 14px;
   }
   .teamTotals div {
     font-size: 12px;
@@ -146,7 +148,7 @@
   position: absolute;
   bottom: 12px;
   left: 14px;
-  font-size: 11px;
+  font-size: var(--rn-type-meta);
   color: #c5d2e3;
   pointer-events: none;
 }
@@ -159,7 +161,7 @@
   align-items: center;
   padding: 20px 24px;
   gap: 14px 24px;
-  margin-top: 18px;
+  margin-top: 16px;
 }
 .flowCard p {
   color: var(--muted);
@@ -179,11 +181,11 @@
   background: #1a2029;
   padding: 13px 16px;
   border: 1px solid #303743;
-  border-radius: 9px;
+  border-radius: var(--rn-radius-surface);
 }
 .flowButtons button:hover:not(:disabled),
 .flowButtons [aria-pressed='true'] {
-  border-color: #65d6fb;
+  border-color: var(--rn-interactive);
   background: #192834;
 }
 .flowButtons span:first-child {
@@ -265,8 +267,8 @@
   }
 }
 .guidance {
-  padding: 21px 24px;
-  margin-top: 18px;
+  padding: 20px 24px;
+  margin-top: 16px;
 }
 .guidance > div {
   display: flex;
@@ -298,15 +300,15 @@
   background: #242a34;
 }
 .topics button[aria-pressed='true'] {
-  background: #fa785315;
-  border-color: #e1836a;
-  color: #ffab94;
+  background: #65d6fb14;
+  border-color: var(--rn-interactive);
+  color: var(--rn-text);
 }
 .finding {
   background: #19222e;
   border-left: 3px solid var(--aqua);
-  border-radius: 0 8px 8px 0;
-  padding: 15px 18px;
+  border-radius: 0 var(--rn-radius-surface) var(--rn-radius-surface) 0;
+  padding: 16px 18px;
 }
 .finding > div {
   flex: 1 1 390px;

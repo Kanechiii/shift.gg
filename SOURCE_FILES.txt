@@ -72,6 +72,7 @@ web/src/scouting.css
 web/src/scouting.test.ts
 web/src/scouting.ts
 web/src/style.css
+web/src/tokens.css
 web/tests/access.spec.ts
 web/tests/coaching.spec.ts
 web/tests/historical-review.spec.ts
@@ -81,5 +82,8 @@ web/tests/periods.spec.ts
 web/tests/plots.spec.ts
 web/tests/review.spec.ts
 web/tests/scouting.spec.ts
+web/tests/shell.spec.ts
+web/tests/tokens.spec.ts
+web/tests/type.spec.ts
 web/tsconfig.json
 web/vite.config.ts
