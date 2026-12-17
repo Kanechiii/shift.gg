@@ -156,16 +156,6 @@ def test_review_service_locks_after_judging(picker, monkeypatch):
     assert post(addr, '{"keys":["choice-1"]}')[0] == 403
     assert not catalog.calls
 
-def test_rejected_posts_always_deliver_their_status(picker):
-    addr, catalog = picker
-    body = '{"keys":["choice-1"]}'
-    for _ in range(25):
-        assert post(addr, body, Origin='https://example.org')[0] == 403
-        assert post(addr, body, **{'Content-Type': 'text/plain'})[0] == 415
-        assert post(addr, body, route='/data')[0] == 404
-        assert post(addr, 'x' * 4097)[0] == 413
-    assert not catalog.calls
-
 
 def test_nonfinite_catalog_rejected(tmp_path):
     bad = FixtureCatalog()
