@@ -80,13 +80,9 @@ export function Possession({
         {(['with', 'without', 'unknown'] as const).map((key) => {
           const results = stats.outcomes[key]
           return (
-            <button
-              key={key}
-              disabled={!results.total}
-              aria-label={'Show rounds ' + (key === 'unknown' ? 'with unknown inventory' : key + ' Operator')}
-              onClick={() => inspect(undefined, 'All', key)}
-            >
+            <button key={key} disabled={!results.total} onClick={() => inspect(undefined, 'All', key)}>
               <span>
+                <span className="srOnly">{key === 'unknown' ? 'Show rounds with ' : 'Show rounds '}</span>
                 {stockLabels[key]}
                 <ArrowUpRight size={14} />
               </span>
@@ -108,12 +104,9 @@ export function Possession({
       </div>
       <div className="bars">
         {stats.games.map(({ game, possession: p }) => (
-          <button
-            key={gameKey(game)}
-            aria-label={'Review possession on ' + date(game.date) + game.suffix}
-            onClick={() => inspect(game)}
-          >
+          <button key={gameKey(game)} onClick={() => inspect(game)}>
             <span>
+              <span className="srOnly">Review possession on </span>
               {date(game.date)}
               {game.suffix}
             </span>

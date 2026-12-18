@@ -41,7 +41,7 @@ test('Operator results and per-game history lead back to the correct evidence', 
   await page.getByRole('button', { name: 'Operator', exact: true }).click()
   const panel = page.getByRole('region', { name: 'Possession results' })
   await expect(panel).toContainText('Meridian · Defense')
-  await panel.getByRole('button', { name: 'Show rounds with Operator', exact: true }).click()
+  await panel.getByRole('button', { name: /^Show rounds with Operator 50% won · 7\/14/i }).click()
   await expect(page.getByLabel('Inventory', { exact: true })).toHaveValue('with')
   await expect(page.locator('.eRow.row').first()).toContainText(/Won|Lost/)
   await expect(page.locator('.eRow.row').first()).toContainText('loadout')

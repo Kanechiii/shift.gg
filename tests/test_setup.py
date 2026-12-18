@@ -9,6 +9,23 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def test_fictional_browser_server_refuses_external_arguments(monkeypatch):
+    from tests import fictional_server
+    monkeypatch.setattr(sys, 'argv', ['fictional_server', '--root', 'unexpected'])
+    monkeypatch.setattr(fictional_server, '_prepare', lambda _: pytest.fail('Unexpected fixture creation'))
+    with pytest.raises(SystemExit, match='accepts no arguments'):
+        fictional_server.main()
+
+
+def test_fictional_browser_server_stays_closed_after_cutoff(monkeypatch, capsys):
+    from tests import fictional_server
+    monkeypatch.setattr(sys, 'argv', ['fictional_server'])
+    monkeypatch.setattr(fictional_server, 'in_period', lambda: False)
+    monkeypatch.setattr(fictional_server, '_prepare', lambda _: pytest.fail('Unexpected fixture creation'))
+    fictional_server.main()
+    assert capsys.readouterr().out == 'closed\n'
+
+
 @pytest.mark.parametrize('kind, args', [('Demo', '--demo'), ('Local', '')])
 def test_pycharm_launch_configuration(kind, args):
     from tools.git_guard import check_file

@@ -1,21 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ArrowRight, CalendarDays, Database, LoaderCircle, RotateCcw } from 'lucide-react'
 import { uniq } from './analyze'
 import { ReviewPage, Mark, Disclaimer } from './Review'
 import { date, title } from './Panels'
 import type { Review } from './model'
+import { isLocalReview, type Catalog, type Entry } from './local'
 
-type Entry = {
-  key: string
-  event: string
-  stage: string
-  team: string
-  teamId: string
-  patch: string
-  date: string
-  maps: string[]
-}
-export type Catalog = { entries: Entry[]; reference: string[] }
 type Loaded = { review: Review; event: string; keys: string[] }
 type Choice = Pick<Entry, 'event' | 'teamId' | 'patch'>
 
@@ -78,13 +68,8 @@ function Picker({
         body: JSON.stringify({ keys }),
       })
       if (!answer.ok) throw Error()
-      const review: Review = await answer.json()
-      if (
-        review.source !== 'local' ||
-        !review.rounds.length ||
-        review.rounds.some((r) => r.teamId !== filter.teamId || r.patch !== filter.patch)
-      )
-        throw Error()
+      const review: unknown = await answer.json()
+      if (!isLocalReview(review, { ...filter, count: keys.length })) throw Error()
       onLoad({ review, event: filter.event, keys })
     } catch {
       setError(
@@ -118,6 +103,7 @@ function Picker({
           <label>
             Tournament
             <select
+              autoFocus={!!current}
               disabled={busy}
               value={filter.event}
               onChange={(e) => select(entries.find((t) => t.event === e.target.value)!)}
@@ -238,6 +224,13 @@ function Picker({
 export function SampleApp({ catalog }: { catalog: Catalog }) {
   const [loaded, load] = useState<Loaded | null>(null)
   const [choosing, choose] = useState(true)
+  const trigger = useRef<HTMLButtonElement | null>(null)
+  useEffect(() => {
+    if (!choosing) {
+      trigger.current?.focus()
+      trigger.current = null
+    }
+  }, [choosing])
   const toggle = (open: boolean) => {
     choose(open)
     window.scrollTo(0, 0)
@@ -250,6 +243,7 @@ export function SampleApp({ catalog }: { catalog: Catalog }) {
           current={loaded}
           onClose={() => toggle(false)}
           onLoad={(v) => {
+            trigger.current = null
             load(v)
             toggle(false)
           }}
@@ -261,7 +255,10 @@ export function SampleApp({ catalog }: { catalog: Catalog }) {
             key={JSON.stringify(loaded.keys)}
             review={loaded.review}
             event={loaded.event}
-            browse={() => toggle(true)}
+            browse={(button) => {
+              trigger.current = button
+              toggle(true)
+            }}
           />
         </div>
       )}
