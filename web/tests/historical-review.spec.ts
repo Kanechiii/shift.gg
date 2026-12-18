@@ -40,6 +40,8 @@ async function mock(page: Page, fail = false) {
     return r.fulfill({ json: result })
   })
   await page.goto('/')
+  // Firefox may finish navigation before the first catalog fetch starts.
+  await expect(page.getByRole('heading', { name: 'Choose matches' })).toBeVisible()
   return seen
 }
 test('indexed selection, cancel, patch change and printed provenance', async ({ page }) => {
@@ -52,8 +54,10 @@ test('indexed selection, cancel, patch change and printed provenance', async ({ 
   expect(seen).toEqual([['one']])
   await page.getByLabel('Mark round').first().check()
   await page.getByRole('button', { name: 'Change sample' }).click()
+  await expect(page.getByRole('combobox', { name: 'Tournament' })).toBeFocused()
   await page.getByRole('combobox', { name: 'Tournament', exact: true }).selectOption('Autumn Circuit')
   await page.getByRole('button', { name: 'Cancel' }).click()
+  await expect(page.getByRole('button', { name: 'Change sample' })).toBeFocused()
   await expect(page.getByTestId('print').getByTestId('marked-round')).toHaveCount(1)
   await page.getByRole('button', { name: 'Change sample' }).click()
   await page.getByRole('combobox', { name: 'Tournament', exact: true }).selectOption('Autumn Circuit')
@@ -133,20 +137,51 @@ test('the one-action shortcut reproduces the seven-action manual brief', async (
   expect(await brief()).toEqual(manual)
 })
 
-test('failed replacement keeps the original review and draft available on cancel', async ({ page }) => {
+test('a partial reply cannot represent a two-match selection', async ({ page }) => {
   await mock(page)
-  await page.getByRole('button', { name: 'Load 1 match' }).click()
-  await page.getByLabel('Mark round').first().check()
-  await page.getByRole('button', { name: /Review brief/ }).click()
-  await page.getByLabel('Coach note').fill('Preserve my original sample')
-  await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'Change sample' }).click()
-  await page.getByRole('combobox', { name: 'Tournament', exact: true }).selectOption('Autumn Circuit')
-  await page.getByRole('checkbox').first().check()
-  await page.route('**/selection.json', (r) => r.fulfill({ status: 422, body: '' }))
-  await page.getByRole('button', { name: 'Load 1 match' }).click()
+  const second = { ...sample, key: 'second' }
+  await page.route('**/catalog.json', (r) =>
+    r.fulfill({ json: { entries: [sample, second], reference: [sample.key, second.key] } }),
+  )
+  await page.reload()
+  await page.getByRole('button', { name: 'Load 2 matches' }).click()
   await expect(page.getByRole('alert')).toBeVisible()
-  await page.getByRole('button', { name: 'Cancel' }).click()
-  await expect(page.getByTestId('print')).toContainText('Preserve my original sample')
-  await expect(page.getByTestId('print').getByTestId('marked-round')).toHaveCount(1)
+  await expect(page.getByTestId('print')).toHaveCount(0)
 })
+
+test('an incomplete catalog can be retried without opening a partial picker', async ({ page }) => {
+  await mock(page)
+  await page.route(
+    '**/catalog.json',
+    (r) => r.fulfill({ json: { entries: [{ ...sample, maps: null }], reference: [sample.key] } }),
+    { times: 1 },
+  )
+  await page.reload()
+  await expect(page.getByRole('heading', { name: 'Review unavailable' })).toBeVisible()
+  await page.getByRole('button', { name: 'Retry' }).click()
+  await expect(page.getByRole('heading', { name: 'Choose matches' })).toBeVisible()
+})
+
+for (const failure of ['rejected', 'incomplete']) {
+  test(failure + ' replacement keeps the original review and draft available on cancel', async ({ page }) => {
+    await mock(page)
+    await page.getByRole('button', { name: 'Load 1 match' }).click()
+    await page.getByLabel('Mark round').first().check()
+    await page.getByRole('button', { name: /Review brief/ }).click()
+    await page.getByLabel('Coach note').fill('Preserve my original sample')
+    await page.keyboard.press('Escape')
+    await page.getByRole('button', { name: 'Change sample' }).click()
+    await page.getByRole('combobox', { name: 'Tournament', exact: true }).selectOption('Autumn Circuit')
+    await page.getByRole('checkbox').first().check()
+    await page.route('**/selection.json', (r) => {
+      if (failure === 'rejected') return r.fulfill({ status: 422, body: '' })
+      const row = { ...demo.rounds[0], teamId: other.teamId, patch: other.patch, casts: null }
+      return r.fulfill({ json: { ...demo, source: 'local', rounds: [row] } })
+    })
+    await page.getByRole('button', { name: 'Load 1 match' }).click()
+    await expect(page.getByRole('alert')).toBeVisible()
+    await page.getByRole('button', { name: 'Cancel' }).click()
+    await expect(page.getByTestId('print')).toContainText('Preserve my original sample')
+    await expect(page.getByTestId('print').getByTestId('marked-round')).toHaveCount(1)
+  })
+}

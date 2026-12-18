@@ -72,10 +72,10 @@ export function TeamOverview({ team, open }: { team: Overview; open: (map: strin
                   <button
                     key={side}
                     disabled={!t.total}
-                    aria-label={'Review ' + title(m.map) + ' ' + sideNames[side].toLowerCase()}
                     onClick={() => open(m.map, side)}
                   >
                     <span>
+                      <span className="srOnly">Review {title(m.map)} {sideNames[side].toLowerCase()} </span>
                       <b>{pct(t.yes, t.known)}</b> {t.known ? t.yes + '/' + t.known : ''}{' '}
                       <ArrowUpRight size={14} />
                     </span>

@@ -1,12 +1,12 @@
 # Roundnote verification
 
-**599 fictional checks passed on Linux.** The two optional private checks were skipped for this revision.
+**612 fictional checks passed on Linux.** The two optional private checks were skipped for this revision.
 
 | Scope | Passed | What the checks cover |
 | --- | ---: | --- |
-| Python | 412 | 240 importer, catalog and server checks, 90 Git checks, 48 prompt checks, 12 input checks, 17 setup checks and 5 benchmark checks. |
-| TypeScript | 89 | Team totals, stable game labels, the five-metre radius, rounded ranges, one-cast sensitivity, timing, counterexamples, coverage gaps, cross-match comparisons, ranked pairs and loadout groups. |
-| Chromium | 98 | Four views at 12 widths from 320 to 1440 px. Offline art, three fictional maps, keyboard navigation, dialog actions, zoom counts, period filters, evidence links, draft recovery and all twelve questions on A4 with two marked rounds and a short note. |
+| Python | 414 | 240 importer, catalog and server checks, 90 Git checks, 48 prompt checks, 12 input checks, 19 setup checks and 5 benchmark checks. |
+| TypeScript | 94 | Catalog and review validation, round identities, team totals, stable game labels, the five-metre radius, rounded ranges, one-cast sensitivity, timing, counterexamples, coverage gaps, ranked pairs and loadout groups. |
+| Chromium | 104 | Four views at 12 widths from 320 to 1440 px. Offline art, keyboard navigation, chart labels, picker recovery, evidence links and all twelve questions on A4 with two marked rounds and a short note. |
 | Local reference | Skipped | Reconcile results, timing, possession and coverage for completed games. Check the picker, grid, both periods, review questions, marked rounds, private print view and loopback requests. |
 
 ## Repeat locally
@@ -14,6 +14,14 @@
 Follow [Setup](SETUP.md), then run `python tools/verify.py` with the virtual environment active. This excludes local inputs even if the terminal has a data path. It runs the Python, TypeScript, build, launcher and browser checks. Git checks run when the project has its own repository. For the authorized reference only, set an absolute external `STL_DATA_DIR` and run `python tools/verify.py --reference`. Private test output is suppressed. Never upload local diagnostics.
 
 In temporary repositories, clean commits passed and forced data additions failed. The tests also caught disguised records, deleted files in history, embedded settings and non-private destinations. Privacy tests use simulated GitHub responses. The hosted workflow checks full history and hook permissions, installs dependencies, builds and runs fictional tests. Review every diff before sending changes. Hosted checks run after a push.
+
+## Browser integration
+
+The fictional verifier starts the Python picker on a fresh loopback port. It generates eight matches in a temporary directory and deliberately removes one input. At 390 px, the browser marks a round, saves a note and tries to add the missing match. The service returns 422. Escape restores the draft and keyboard focus to **Change sample**. After the test restores the input, selecting all eight matches clears the old draft and shows 104 wins in 192 rounds. The test follows 96 attack rounds to the latest 12, marks one and checks the private label in print view.
+
+The test allows only the page, catalog and selection requests. It checks for browser errors, cookies and web storage. The test server accepts no arguments and stops when its input pipe closes. The browser test skips without the verifier's Python interpreter or after the local service cutoff.
+
+On Linux, Playwright also passed 98 tests each in Firefox and WebKit. The six tests that generate PDF files ran in Chromium only. A separate axe-core 4.14.1 scan found no violations in the four offline views and the brief dialog at 390 and 1440 px using WCAG A and AA rules through 2.2. Hands-on checks remain open below.
 
 ## Coaching checks
 
@@ -87,4 +95,4 @@ Additional offline Chromium checks at 320 and 390 px verified keyboard navigatio
 
 - Partial snapshots leave inventory unknown in the fictional test. Coverage on licensed feeds remains unverified for this revision.
 - Interactive PyCharm startup on Windows, physical phones, screen readers, Firefox and Safari still need hands-on checks.
-- Have a teammate explain the outlier, unknown inventory and small sample, then print a brief independently.
+- Give a teammate the standalone fictional build and ask them to find a change in Meridian defense without guidance. Have them explain the counterexample, unknown inventory and small sample, then print a brief with two marked rounds and a note. Record the build, device, browser and any step that required help.

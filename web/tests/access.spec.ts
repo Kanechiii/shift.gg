@@ -6,6 +6,18 @@ import demo from '../src/demo.json' with { type: 'json' }
 
 const readText = (path: string) => readFileSync(path, 'utf8').replaceAll('\r\n', '\n').trim()
 
+test('chart buttons announce the visible results as well as their context', async ({ page }) => {
+  await page.goto('/')
+  const button = (name: string) => page.getByRole('button', { name })
+  await expect.soft(button('Inspect Nov 2')).toHaveAccessibleName(/Inspect Nov 2 7\/10.*S1/)
+  await page.getByRole('button', { name: 'Team', exact: true }).click()
+  await expect.soft(button('Review Basin attack')).toHaveAccessibleName(/14\/33 0 unknown/)
+  await page.getByRole('button', { name: 'Operator', exact: true }).click()
+  await expect.soft(button('Meridian defense')).toHaveAccessibleName(/14\/42 2 unknown/)
+  await expect.soft(button('Show rounds with Operator')).toHaveAccessibleName(/50% won · 7\/14/)
+  await expect(button('Review possession on Nov 2')).toHaveAccessibleName(/Nov 2 3\/10/)
+})
+
 test('standalone file runs offline with a fictional label on screen and paper', async ({ page, context }) => {
   const requests: string[] = []
   page.on('request', (req) => {
@@ -67,20 +79,26 @@ test('one-file build includes fictional fixture and attribution only', () => {
   ])
     expect(html.includes(token), token).toBe(true)
 })
-test('local load failure never silently substitutes fictional data', async ({ page }) => {
-  await page.route('**/review.json', (r) => r.fulfill({ status: 503, body: '' }))
-  await page.route('**/', async (r) => {
-    const response = await r.fetch()
-    const body = (await response.text()).replace(
-      '<head>',
-      '<head><meta name="roundnote-source" content="local">',
+for (const failure of ['unavailable', 'incomplete']) {
+  test(failure + ' direct review never silently substitutes fictional data', async ({ page }) => {
+    await page.route('**/review.json', (r) =>
+      failure === 'unavailable'
+        ? r.fulfill({ status: 503, body: '' })
+        : r.fulfill({ json: { source: 'local', rounds: demo.rounds } }),
     )
-    await r.fulfill({ response, body })
+    await page.route('**/', async (r) => {
+      const response = await r.fetch()
+      const body = (await response.text()).replace(
+        '<head>',
+        '<head><meta name="roundnote-source" content="local">',
+      )
+      await r.fulfill({ response, body })
+    })
+    await page.goto('/')
+    await expect(page.getByRole('heading', { name: 'Review unavailable' })).toBeVisible()
+    await expect(page.locator('body')).not.toContainText('Fictional data')
   })
-  await page.goto('/')
-  await expect(page.getByRole('heading', { name: 'Review unavailable' })).toBeVisible()
-  await expect(page.locator('body')).not.toContainText('Fictional data')
-})
+}
 test('same-day sessions stay distinct in charts, evidence and print', async ({ page }) => {
   const r = demo.rounds[0]
   const rounds = [2, 1].map((i) => ({ ...r, key: 'fixture' + i, session: i, startedAt: 100 * i }))

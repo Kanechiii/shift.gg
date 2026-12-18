@@ -144,7 +144,7 @@ export function ReviewPage({
 }: {
   review: Review
   event?: string
-  browse?: () => void
+  browse?: (trigger: HTMLButtonElement) => void
 }) {
   const local = review.source === 'local',
     source = local ? 'Local data' : 'Fictional data'
@@ -698,7 +698,7 @@ export function ReviewPage({
               <ChevronDown size={14} />
             </button>
             {browse && (
-              <button className="matches changeSample" onClick={browse}>
+              <button className="matches changeSample" onClick={(e) => browse(e.currentTarget)}>
                 Change sample
               </button>
             )}

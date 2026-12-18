@@ -58,12 +58,9 @@ function Breakdown({
   return (
     <div className="bars">
       {matches.map((m) => (
-        <button
-          key={gameKey(m)}
-          aria-label={'Inspect ' + date(m.date) + m.suffix + ' ' + m.match}
-          onClick={() => inspect(m, 'All', inv)}
-        >
+        <button key={gameKey(m)} onClick={() => inspect(m, 'All', inv)}>
           <span>
+            <span className="srOnly">Inspect </span>
             {date(m.date)}
             {m.suffix}
           </span>
@@ -80,6 +77,7 @@ function Breakdown({
             />
           </span>
           <strong>{area ? (m.qualified ? m.hits + '/' + m.qualified : '—') : m.qualified}</strong>
+          <span className="srOnly">Match {m.match}</span>
           <ArrowUpRight size={14} />
         </button>
       ))}
@@ -213,7 +211,7 @@ export function Utility({
                     if (period !== key) inspectPeriod(key)
                   }}
                 >
-                  {periodLabels[key]}
+                  {periodLabels[key]}{' '}
                   <b>{count(key)}</b>
                 </button>
               ))}
@@ -408,14 +406,11 @@ export function Operator({
               <button
                 key={side}
                 className={f.map === m.map && f.side === side ? 'active' : ''}
-                aria-label={title(m.map) + ' ' + sideNames[side].toLowerCase()}
-                aria-description={
-                  `${t.with} out of ${t.known} known rounds, ${t.unknown} unknown` +
-                  (t.known > 0 && t.known < 10 ? '. Small sample' : '')
-                }
+                aria-description={t.known ? 'Operator possession in rounds with known inventory.' : 'No known inventory.'}
                 onClick={() => jump(m.map, side)}
               >
                 <span>
+                  <span className="srOnly">{title(m.map)} {sideNames[side].toLowerCase()} </span>
                   <b>{pct(t.with, t.known)}</b> {t.known ? t.with + '/' + t.known : ''}{' '}
                   <ArrowUpRight size={14} />
                 </span>
