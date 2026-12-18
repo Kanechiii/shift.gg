@@ -22,33 +22,59 @@ export type Practice = {
   rows: [Evidence, Evidence]
 }
 
-// Match the closest cast times across periods, retaining chronological order on ties.
-export function practice(s: Summary, periods = splitGames(s)): Practice | null {
-  if (!periods?.range || assess(s, periods).level !== 'review') return null
-  const { position } = periods.range
-  const before = periods.earlier.rows.filter(
-    (e) => e.state === (position === 'above' ? 'Elsewhere' : 'Inside area'),
-  )
-  const after = periods.latest.rows.filter(
-    (e) => e.state === (position === 'below' ? 'Elsewhere' : 'Inside area'),
-  )
-  let pair: Practice['rows'] | null = null
-  // Match the importer's microsecond precision so equal gaps stay tied after subtraction.
-  const micros = (row: Evidence) => Math.round(row.cast!.second * 1_000_000)
-  let best = Infinity
-  for (const a of before) {
-    for (const b of after) {
-      const gap = Math.abs(micros(a) - micros(b))
-      if (gap <= 2_000_000 && gap < best) {
-        best = gap
-        pair = [a, b]
-      }
+function candidates(rows: Evidence[], inside: boolean) {
+  return rows
+    .filter((e) => e.state === (inside ? 'Inside area' : 'Elsewhere'))
+    .map((row, order) => ({ row, order, micros: Math.round(row.cast!.second * 1_000_000) }))
+    .sort((a, b) => a.micros - b.micros)
+}
+
+// Walk the sorted times without building all pairs. On equal gaps prefer the
+// first earlier round, then the first latest round in chronological order.
+function takeClosest(before: ReturnType<typeof candidates>, after: ReturnType<typeof candidates>): Practice['rows'] | null {
+  let best = 2_000_000
+  let left = -1
+  let right = -1
+  let i = 0
+  let j = 0
+  while (i < before.length && j < after.length) {
+    const a = before[i]
+    const b = after[j]
+    const gap = Math.abs(a.micros - b.micros)
+    const earlier =
+      left < 0 || a.order < before[left].order || (a.order === before[left].order && b.order < after[right].order)
+    if (gap < best || (gap === best && earlier)) {
+      best = gap
+      left = i
+      right = j
     }
+    if (a.micros <= b.micros) i++
+    else j++
   }
-  if (!pair) return null
-  const prompt =
-    position === 'within'
-      ? 'Compare the two repeats. Ask teammates to recall each call independently, then practise a shared description.'
-      : 'Compare the inside and outside casts. Was the difference planned? Rehearse how the team communicated the change.'
-  return { label: 'Practice pair', prompt, rows: pair }
+  if (left < 0) return null
+  return [before.splice(left, 1)[0].row, after.splice(right, 1)[0].row]
+}
+
+const prompts = {
+  within: 'Compare the two repeats. Ask teammates to recall each call independently, then practise a shared description.',
+  below: 'Compare the earlier inside cast with the latest outside cast. Was the change planned? Rehearse the team call.',
+  above: 'Compare the earlier outside cast with the latest inside cast. What cue did the team use? Rehearse that call.',
+}
+
+export function rankedPractice(s: Summary, periods = splitGames(s), limit: 1 | 3 = 3): Practice[] {
+  if (!periods?.range || assess(s, periods).level !== 'review') return []
+  const { position } = periods.range
+  const before = candidates(periods.earlier.rows, position !== 'above')
+  const after = candidates(periods.latest.rows, position !== 'below')
+  const plans: Practice[] = []
+  while (plans.length < limit) {
+    const rows = takeClosest(before, after)
+    if (!rows) break
+    plans.push({ label: 'Practice pair', prompt: prompts[position], rows })
+  }
+  return plans
+}
+
+export function practice(s: Summary, periods = splitGames(s)): Practice | null {
+  return rankedPractice(s, periods, 1)[0] ?? null
 }

@@ -3,8 +3,9 @@ import { distance, gameKey, type Summary } from './analyze'
 
 export const periodLabels = { all: 'All games', earlier: 'Earlier games', latest: 'Latest game' }
 export type Period = keyof typeof periodLabels
+export const minGameCasts = 10
 
-function positionOf(share: number, low: number, high: number) {
+function positionOf(share: number, low: number, high: number): 'below' | 'above' | 'within' {
   // Use the same precision for the question, the sensitivity check and the printed range.
   return Math.round(share) < Math.round(low)
     ? 'below'
@@ -42,6 +43,13 @@ export function splitGames(s: Summary) {
   }
   const earlier = part(false)
   const latest = part(true)
+  const times = new Map<string, number[]>()
+  for (const p of earlier.points) {
+    const key = gameKey(p.round)
+    if (!times.has(key)) times.set(key, [])
+    times.get(key)!.push(p.second)
+  }
+  const medians = [...times.values()].map((values) => Number(median(values)!.toFixed(1)))
   // Pooled change weights each cast equally. The range gives each covered game one rate.
   const rates = earlier.matches.flatMap((m) => (m.qualified ? [(100 * m.hits) / m.qualified] : []))
   const low = Math.min(...rates)
@@ -50,9 +58,10 @@ export function splitGames(s: Summary) {
   return {
     earlier,
     latest,
+    earlierTimes: medians.length < 2 ? null : { low: Math.min(...medians), high: Math.max(...medians) },
     range: rates.length < 2 ? null : { low, high, games: rates.length, position },
     change: latest.rate - earlier.rate,
-    small: s.matches.some((game) => game.qualified < 10),
+    small: s.matches.some((game) => game.qualified < minGameCasts),
     gaps: s.rows.some((row) => row.state === 'Unreliable position'),
   }
 }
@@ -84,7 +93,7 @@ export function coverageWarning(periods: Periods | null) {
   if (periods?.small)
     return {
       level: 'thin',
-      reason: 'Small sample. At least one game has fewer than 10 reliable casts.',
+      reason: `Small sample. At least one game has fewer than ${minGameCasts} reliable casts.`,
     } as const
   if (periods?.gaps)
     return {

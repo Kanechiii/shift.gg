@@ -108,6 +108,53 @@ test('coaching questions open exact denominators, clear stale filters and make n
   expect(requests).toEqual([])
 })
 
+test('coaches can trace the supporting and contrary casts on a narrow screen without network calls', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 })
+  await page.goto('/')
+  const requests: string[] = []
+  page.on('request', (r) => requests.push(r.url()))
+  const q = page.getByRole('region', { name: 'Review questions' })
+  const count = page.getByTestId('evidence-count')
+  await page.getByRole('button', { name: 'Latest game, 10 casts' }).click()
+  await page.getByLabel('Inventory', { exact: true }).selectOption('unknown')
+  for (const [topic, summary, action, total] of [
+    ['How strong is the evidence?', '4/4 games', 'Check coverage', 40],
+    ['Across other matches?', '3 higher, 0 tied, 0 lower', 'Check other matches', 30],
+    ['What challenges the change?', '9/30 earlier', 'Review counterexamples', 12],
+  ] as const) {
+    await q.getByRole('button', { name: topic }).press('Enter')
+    await expect(q).toContainText(summary)
+    await q.getByRole('button', { name: action }).press('Enter')
+    await expect(count).toHaveText(total + ' rounds')
+    await expect(page.getByLabel('Inventory', { exact: true })).toHaveValue('All')
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+  }
+  await page.getByRole('button', { name: 'Show more rounds' }).click()
+  const rows = page.locator('.eRow.row')
+  await expect(rows.filter({ hasText: 'Elsewhere' })).toHaveCount(9)
+  await expect(rows.filter({ hasText: 'Nov 16' }).filter({ hasText: 'Inside area' })).toHaveCount(3)
+  expect(requests).toEqual([])
+})
+
+test('ranked examples preserve pair order and all automatic advice clears on a manual area', async ({ page }) => {
+  await page.goto('/')
+  const q = page.getByRole('region', { name: 'Review questions' })
+  await q.getByRole('button', { name: 'What should we practise first?' }).click()
+  await q.getByRole('button', { name: 'Open ranked pairs' }).click()
+  const rows = page.locator('.eRow.row')
+  await expect(rows).toHaveCount(6)
+  await expect(rows.locator('span:nth-child(3)')).toHaveText(['R04', 'R20', 'R15', 'R17', 'R19', 'R15'])
+  await expect(page.getByTestId('print')).toContainText('2026-11-02 R4')
+  await page.locator('svg.arena g[aria-label]').first().press('Enter')
+  await expect(page.getByRole('button', { name: 'Clear evidence group' })).toHaveCount(0)
+  for (const topic of ['What challenges the change?', 'Across other matches?', 'How strong is the evidence?', 'What should we practise first?']) {
+    await q.getByRole('button', { name: topic }).click()
+    await expect(q.locator('.finding')).toContainText('exploratory')
+    await expect(q.locator('.finding button')).toHaveCount(0)
+    await expect(page.getByTestId('print')).not.toContainText('2026-11-02 R4')
+  }
+})
+
 test('practice opens a time-matched pair without changing coach marks or drafts', async ({ page }) => {
   await page.goto('/')
   const practice = page.getByRole('region', { name: 'Practice topic' })
@@ -191,7 +238,7 @@ test('every fictional coaching question fits with the marked pair and disclaimer
   await page.getByLabel('Coach note').fill(note)
   await page.keyboard.press('Escape')
   const topics = page.locator('.topics button')
-  await expect(topics).toHaveCount(8)
+  await expect(topics).toHaveCount(12)
   const paper = page.getByTestId('print')
   for (const button of await topics.all()) {
     await button.click()

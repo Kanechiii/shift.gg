@@ -105,6 +105,33 @@ export function loadoutGroups(s: Summary) {
 }
 export type Economy = ReturnType<typeof loadoutGroups>
 
+// Keep the selection's cutoff fixed. Only compare matches with known
+// inventory on both sides, even if the pooled groups are well populated.
+export function pairedPossession(lower: EvidenceGroup, upper: EvidenceGroup) {
+  function groupRates(group: EvidenceGroup) {
+    const counts = new Map<string, { yes: number; known: number }>()
+    for (const { round: r } of group.rows) {
+      if (r.inventory === 'unknown') continue
+      const c = counts.get(r.match) ?? { yes: 0, known: 0 }
+      c.known++
+      if (r.inventory === 'with') c.yes++
+      counts.set(r.match, c)
+    }
+    return counts
+  }
+  const high = groupRates(upper)
+  const result = { higher: 0, tied: 0, lower: 0, total: 0, small: false }
+  for (const [match, a] of groupRates(lower)) {
+    const b = high.get(match)
+    if (!b) continue
+    const difference = b.yes * a.known - a.yes * b.known
+    result[difference > 0 ? 'higher' : difference < 0 ? 'lower' : 'tied']++
+    if (Math.min(a.known, b.known) < 10) result.small = true
+    result.total++
+  }
+  return result
+}
+
 export function profile(s: Summary) {
   const rounds = s.rows.map((e) => e.round)
   return {
