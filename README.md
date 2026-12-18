@@ -10,9 +10,10 @@ Open `web/dist/index.html` from the ZIP, or run `npm --prefix web ci` and `npm -
 
 1. In **Team**, review results across the selected matches. Select **Meridian defense** to open its utility.
 2. In **Review focus**, choose **Open 7 exceptions**. The same area contains 21 of 30 earlier casts and 3 of 10 latest casts. **Could one cast change it?** checks whether the latest share could reach the earlier range.
-3. Use **Open practice pair** to compare two casts at 14.6 seconds. This leaves your marks and notes alone.
-4. In **Operator**, select **Below median** to review all 21 rounds in that loadout group. Use **Compare** to view both inventory groups at the same scale.
-5. Return to **Utility**. **Pair examples** marks a repeat and an exception. Add a note and print **Review brief**. Each selection keeps its draft in memory until you reload or load another sample.
+3. Choose **What challenges the change?** and **Review counterexamples**. Nine earlier casts were already outside and three latest casts were still inside. Check **How strong is the evidence?** for sample sizes and missing positions.
+4. Use **Open practice pair** to compare two casts at 14.6 seconds. **What should we practise first?** opens a ranked list. Neither action changes your marks or notes.
+5. In **Operator**, select **Below median** to review all 21 rounds in that loadout group. Use **Compare** to view both inventory groups at the same scale.
+6. Return to **Utility**. **Pair examples** marks a repeat and an exception. Add a note and print **Review brief**. Each selection keeps its draft in memory until you reload or load another sample.
 
 Tab enters the map once. Arrow keys cycle through visible casts. Home and End jump to the first and last. Enter or Space moves the area when selection is available. The map shows how many casts in the selected period are visible. Fit map restores all points.
 
@@ -48,7 +49,13 @@ If a selection fails, check the two indexes and the selected files privately. A 
 
 **Review focus** requires an automatic area, two or more earlier games, at least ten reliable casts per game and no recorded casts left without reliable origins. It withholds the shortcut if moving one latest cast inside or outside would change the rounded range comparison. These are review heuristics. They cannot establish a trend.
 
-**Practice topic** matches the closest times up to two seconds apart, with the earliest pair breaking ties. A share within the range gets two repeats. Outside it, the pair contrasts a repeat with an exception. The brief separates suggestions, the selected question, marked rounds and the coach’s note.
+**Evidence checks** distinguish excluded rounds, rounds without a recorded cast and casts without a reliable position. Confidence depends on coverage, sample size and sensitivity. These checks do not estimate a probability. Counterexamples show earlier and latest casts that run against the direction of a supported change.
+
+**Across other matches?** compares the latest game with at least two other matches. It pools qualifying casts within each match, compares rounded shares and counts each match once. It leaves out the entire latest match from the comparison group. Earlier games still define the area. The timing comparison uses each earlier game's median to the nearest tenth of a second.
+
+**Loadout comparison** uses the same team median for every match. The pooled rates include all rounds with known loadout and inventory. The match counts require both groups in the same match and compare exact possession fractions. A difference cannot establish cause.
+
+**Practice topic** matches the closest times up to two seconds apart, with the earliest pair breaking ties. A share within the range gets two repeats. Outside it, the pair contrasts a repeat and an exception. **Open ranked pairs** takes the closest remaining pair each time, up to three pairs without reusing rounds. This orders examples by timing similarity. The coach decides what to practise.
 
 ## Tools and rights
 

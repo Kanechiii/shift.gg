@@ -1,12 +1,12 @@
 # Roundnote verification
 
-**552 fictional checks passed on Linux.** The two optional private checks were skipped for this revision.
+**569 fictional checks passed on Linux.** The two optional private checks were skipped for this revision.
 
 | Scope | Passed | What the checks cover |
 | --- | ---: | --- |
 | Python | 385 | 227 importer, catalog and server checks, 83 Git checks, 48 prompt checks, 10 input checks, 13 setup checks and 4 benchmark checks. |
-| TypeScript | 72 | Team totals, stable game labels, the inclusive five-metre radius, rounded ranges, one-cast sensitivity, timing spread, distance, evidence links, practice pair ties and loadout groups. |
-| Chromium | 95 | Four views at 12 widths from 320 to 1440 px. Offline art, three fictional maps, keyboard navigation, dialog actions, zoom counts, period filters, evidence links, draft recovery and all eight questions on A4 with two marked rounds and a short note. |
+| TypeScript | 87 | Team totals, stable game labels, the five-metre radius, rounded ranges, one-cast sensitivity, timing, counterexamples, coverage gaps, cross-match comparisons, ranked pairs and loadout groups. |
+| Chromium | 97 | Four views at 12 widths from 320 to 1440 px. Offline art, three fictional maps, keyboard navigation, dialog actions, zoom counts, period filters, evidence links, draft recovery and all twelve questions on A4 with two marked rounds and a short note. |
 | Local reference | Skipped | Reconcile results, timing, possession and coverage for completed games. Check the picker, grid, both periods, review questions, marked rounds, private print view and loopback requests. |
 
 ## Repeat locally
@@ -14,6 +14,12 @@
 Follow [Setup](SETUP.md), then run `python tools/verify.py` with the virtual environment active. This excludes local inputs even if the terminal has a data path. It runs the Python, TypeScript, build, launcher and browser checks. Git checks run when the project has its own repository. For the authorized reference only, set an absolute external `STL_DATA_DIR` and run `python tools/verify.py --reference`. Private test output is suppressed. Never upload local diagnostics.
 
 In temporary repositories, clean commits passed and forced data additions failed. The tests also caught disguised records, deleted files in history, embedded settings and non-private destinations. Privacy tests use simulated GitHub responses. The hosted workflow checks full history and hook permissions, installs dependencies, builds and runs fictional tests. Review every diff before sending changes. Hosted checks run after a push.
+
+## Coaching checks
+
+The fictional Meridian case links nine earlier exceptions and three latest repeats. The 320 px browser test opens those rounds after changing filters. A separate test checks the order of six suggested rounds and clears the suggestions after manual placement.
+
+In additional local checks, the time ranking agreed with an exhaustive search across 1,500 generated cases. Reversing the input order preserved the answers and evidence for 516 filter combinations. With eight generated games on loopback, Chromium at 390 and 1440 px opened 31 counterexamples and three ranked pairs. Removing one reliable origin withheld practice and linked to the affected round. No external requests were observed.
 
 ## Backend checks
 

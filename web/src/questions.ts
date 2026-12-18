@@ -1,4 +1,5 @@
 import type { Match, State, Summary } from './analyze'
+import { evidenceFindings } from './evidence'
 import {
   assess,
   coverageWarning,
@@ -8,13 +9,17 @@ import {
   splitGames,
   type Periods,
 } from './periods'
-import { timing, loadoutGroups, type Count, type Economy, type EvidenceGroup } from './scouting'
+import { timing, loadoutGroups, pairedPossession, type Count, type Economy, type EvidenceGroup } from './scouting'
 
 export const topics = {
   area: 'What changed?',
   variation: 'Outside the earlier range?',
+  counter: 'What challenges the change?',
+  confidence: 'How strong is the evidence?',
+  priority: 'What should we practise first?',
   sensitivity: 'Could one cast change it?',
   consistency: 'How consistent were casts?',
+  matches: 'Across other matches?',
   timing: 'When were casts recorded?',
   inventory: 'How did the groups compare?',
   loadout: 'How did loadouts compare?',
@@ -187,21 +192,6 @@ function when(s: Summary): Finding {
   }
 }
 
-function quality(s: Summary): Finding {
-  const state = (['Excluded', 'Unreliable position', 'No observed cast'] as const).find((type) =>
-    s.rows.some((r) => r.state === type),
-  )
-  return {
-    answer: s.eligible
-      ? `${s.points.length}/${s.eligible} eligible rounds have a reliable origin. ${s.rows.length - s.eligible} excluded.`
-      : 'No eligible rounds for this selection.',
-    advice: state
-      ? 'Start with “' + state + '”. A missing observation cannot prove an ability went unused.'
-      : 'Inspect round coverage again after changing the sample.',
-    link: state ? { label: 'Review gaps', state } : undefined,
-  }
-}
-
 function sensitivity(s: Summary, periods: Periods | null): Finding {
   const { check, reason, level } = assess(s, periods)
   if (!check || !periods?.range)
@@ -228,7 +218,7 @@ function consistency(s: Summary, periods: Periods | null, warning: string): Find
     }
   const { earlier, latest } = periods
   return {
-    answer: `${earlier.points.length} earlier and ${latest.points.length} latest casts. ${consistencyText(periods)}`,
+    answer: `${earlier.points.length} earlier and ${latest.points.length} latest casts. ${timingComparison(periods)}${consistencyText(periods)}`,
     advice:
       warning +
       'Spread measures the typical difference from each period’s median cast time. The earlier casts helped set the centre, so their distances can be smaller by design.',
@@ -237,6 +227,15 @@ function consistency(s: Summary, periods: Periods | null, warning: string): Find
       group: { label: 'Reliable casts', rows: s.rows.filter((e) => e.cast?.point) },
     },
   }
+}
+
+function timingComparison({ earlierTimes, latest, small, gaps }: Periods) {
+  if (!earlierTimes || small || gaps) return ''
+  const { low, high } = earlierTimes
+  const time = Number(latest.median.toFixed(1))
+  const relation = time < low ? 'earlier than' : time > high ? 'later than' : 'within'
+  const span = low === high ? low.toFixed(1) : low.toFixed(1) + '–' + high.toFixed(1)
+  return `Latest median ${time.toFixed(1)} s, ${relation} the range of earlier game medians (${span} s). `
 }
 
 export function consistencyText(periods: Periods) {
@@ -255,11 +254,15 @@ function loadout(s: Summary, economy: Economy): Finding {
     }
   const ratio = ({ yes, known }: Count) => yes + '/' + known
   const rows = s.rows.filter((e) => e.round.loadout != null && e.round.inventory !== 'unknown')
+  const pairs = pairedPossession(lower, upper)
+  const comparison = pairs.total < 2
+    ? 'Fewer than two matches cover both groups.'
+    : `Upper group vs lower in ${pairs.total} matches · ${pairs.higher} higher, ${pairs.tied} tied, ${pairs.lower} lower.`
   return {
-    answer: `Operator present in ${ratio(lower.possession)} below the team median (${cutoff.toLocaleString('en-US')}) and ${ratio(upper.possession)} at or above it. Excluded ${s.rows.length - known} rounds with unknown loadout and ${known - rows.length} more with unknown inventory.`,
+    answer: `Operator present in ${ratio(lower.possession)} below the median (${cutoff.toLocaleString('en-US')}) and ${ratio(upper.possession)} at or above it. ${comparison}`,
     advice:
-      caution(Math.min(lower.possession.known, upper.possession.known)) +
-      'Compare round wins in the Operator view. Equipped items count toward loadout, so these groups cannot isolate an Operator effect.',
+      (pairs.small ? 'Small groups within matches. ' : caution(Math.min(lower.possession.known, upper.possession.known))) +
+      `Excluded ${s.rows.length - known} unknown loadouts and ${known - rows.length} other unknown inventories. Equipped items count toward loadout, so this cannot establish cause.`,
     link: { label: 'Check known inventory', group: { label: 'Known loadout and inventory', rows } },
   }
 }
@@ -283,6 +286,6 @@ export function questions(
     loadout: loadout(s, economy),
     timing: when(s),
     inventory: exploratory ? range : comparison(s),
-    quality: quality(s),
+    ...evidenceFindings(s, periods, exploratory ? range : undefined),
   }
 }

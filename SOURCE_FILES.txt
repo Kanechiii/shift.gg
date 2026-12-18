@@ -58,6 +58,7 @@ web/src/contrast.test.ts
 web/src/contrast.ts
 web/src/cover.webp
 web/src/demo.json
+web/src/evidence.ts
 web/src/fictional.ts
 web/src/main.tsx
 web/src/model.ts

@@ -1,4 +1,4 @@
-import { practice } from './contrast'
+import { practice, rankedPractice } from './contrast'
 import { loadoutGroups } from './scouting'
 import { reviewFocus, questions } from './questions'
 import { expect, test } from 'vitest'
@@ -28,6 +28,124 @@ function sample(rounds: Round[], manual: XY | null = null) {
 const demo = analyze(fictional, defaults(fictional))
 const earlier = [...game(1, 6), ...game(2, 8)]
 const three = [...earlier, ...game(3, 3)]
+
+test('counterexamples link both sides of a drop and never count an unobserved cast', () => {
+  const finding = questions(demo).counter
+  expect(finding.answer).toContain('9/30 earlier')
+  expect(finding.answer).toContain('3/10 latest')
+  const rows = finding.link?.group?.rows
+  expect(rows).toHaveLength(12)
+  expect(rows).toEqual(demo.rows.filter((e) =>
+    e.state === (e.round.date === '2026-11-16' ? 'Inside area' : 'Elsewhere'),
+  ))
+})
+
+test('counterexamples reverse on a rise and never invent a change within the earlier range', () => {
+  const rise = questions(sample([...earlier, ...game(3, 10)])).counter
+  expect(rise.answer).toContain('14/20 earlier')
+  expect(rise.answer).toContain('0/10 latest')
+  expect(rise.link?.group?.rows).toHaveLength(14)
+  expect(rise.link?.group?.rows.every((e) => e.round.session !== 3 && e.state === 'Inside area')).toBe(true)
+  const stable = questions(sample([...earlier, ...game(3, 7)])).counter
+  expect(stable.answer).toContain('within')
+  expect(stable.link).toBeUndefined()
+  const none = questions(sample([...game(1, 10), ...game(2, 10), ...game(3, 0)])).counter
+  expect(none.link).toBeUndefined()
+  expect(none.advice).toMatch(/another game/)
+})
+
+test('counterexamples need a supported automatic comparison', () => {
+  for (const s of [sample(earlier), sample(three, [0, 0]), sample([...earlier, ...game(3, 5)]),
+    sample([...earlier, ...game(3, 1, 3)]), sample(three.map((r) => ({ ...r, startedAt: null })))]) {
+    const finding = questions(s).counter
+    expect(finding.answer).not.toMatch(/above|below|higher|lower|\d+\//)
+    expect(finding.link).toBeUndefined()
+  }
+  expect(questions(demo, true).counter.answer).toMatch(/exploratory/i)
+})
+
+test('confidence explains coverage, sample size and sensitivity without assigning a probability', () => {
+  const finding = questions(demo).confidence
+  expect(finding.answer).toContain('4/4 games')
+  expect(finding.answer).toContain('40/44')
+  expect(finding.answer).toContain('0 missing')
+  expect(finding.advice).toMatch(/one cast/i)
+  expect(finding.answer).not.toMatch(/%|predict|probab/i)
+  expect(finding.link?.group?.rows).toEqual(demo.rows.filter((r) => r.cast?.point))
+  const fragile = questions(sample([...earlier, ...game(3, 5)])).confidence
+  expect(fragile.advice).toContain('could change')
+  const empty = analyze(fictional, { ...defaults(fictional), matches: [] })
+  expect(questions(empty).confidence.answer).not.toMatch(/0\/0|NaN/)
+  expect(questions(demo, true).confidence.link).toBeUndefined()
+})
+
+test('confidence counts every weak game and gap even when one blocker takes precedence', () => {
+  const lost = { ...game(3, 1, 11)[10], casts: [{ ...seed.casts[0], point: null }] }
+  const rows = [...game(1, 1, 1), ...game(2, 8), ...game(3, 3), lost]
+  const q = questions(sample(rows))
+  expect(q.confidence.answer).toContain('2/3 games')
+  expect(q.confidence.answer).toContain('1 missing')
+  expect(q.confidence.advice).toContain('Small sample')
+  expect(q.confidence.link?.group?.rows.map((e) => e.round.key)).toEqual(['1-0', '3-10'])
+  expect(q.counter.link).toBeUndefined()
+})
+
+test('quality links the entire shortfall and distinguishes no event, missing position and exclusion', () => {
+  const rows = game(1, 6)
+  rows[1].issue = 'Uncertain roster'
+  rows[5].casts = []
+  rows[7].casts[0].point = null
+  const finding = questions(sample(rows)).quality
+  expect(finding.answer).toContain('7/9')
+  expect(finding.answer).toContain('1 excluded')
+  expect(finding.answer).toContain('1 without a recorded cast')
+  expect(finding.answer).toContain('1 missing')
+  expect(finding.link?.group?.rows.map((e) => e.round.number)).toEqual([2, 6, 8])
+  expect(questions(sample(three)).quality.link).toBeUndefined()
+  expect(questions(sample(rows.map((r) => ({ ...r, issue: 'Missing round boundary' })))).quality.answer)
+    .toContain('10 excluded')
+})
+
+test('each other match contributes one share even across restarts, excluding the entire latest match', () => {
+  const series = (match: string, session: number, hits: number) =>
+    game(session, hits).map((r) => ({ ...r, match }))
+  const s = sample([
+    ...series('first', 1, 6), ...series('first', 2, 8), ...series('next', 3, 6),
+    ...series('last', 4, 9), ...series('last', 5, 7),
+  ])
+  const finding = questions(s).matches
+  expect(finding.answer).toContain('70%')
+  expect(finding.answer).toContain('2 other matches')
+  expect(finding.answer).toContain('0 higher, 1 tied, 1 lower')
+  const linked = finding.link?.group?.rows
+  expect(linked).toHaveLength(30)
+  expect(linked?.every((e) => e.round.match !== 'last')).toBe(true)
+  expect(questions(demo).matches.answer).toContain('3 higher, 0 tied, 0 lower')
+})
+
+test('games from one match cannot provide independent cross-match support', () => {
+  for (const s of [sample(three), sample(three.map((r) => ({ ...r, match: r.session === 3 ? 'last' : 'one' })))]) {
+    const finding = questions(s).matches
+    expect(finding.answer).toMatch(/two other matches/)
+    expect(finding.link).toBeUndefined()
+  }
+  expect(questions(demo, true).matches.link).toBeUndefined()
+  expect(questions(sample([...earlier, ...game(3, 5)])).matches.link).toBeUndefined()
+})
+
+test('timing variation uses separate game medians at displayed precision and keeps the latest out', () => {
+  const shifted = (second: number) => sample(three.map((r) => ({
+    ...r,
+    casts: [{ ...r.casts[0], second: [0, 1, 4, second][r.session!] }],
+  })))
+  const late = questions(shifted(9)).consistency
+  expect(late.answer).toContain('9.0 s')
+  expect(late.answer).toContain('later than')
+  expect(late.answer).toContain('1.0–4.0 s')
+  expect(questions(shifted(4.04)).consistency.answer).toContain('within')
+  expect(questions(shifted(0)).consistency.answer).toContain('earlier than')
+  expect(questions(sample([...earlier, ...game(3, 1, 3)])).consistency.answer).not.toContain('game medians')
+})
 
 test('test one latest cast against a fixed, rounded earlier range without altering the sample', () => {
   const before = JSON.stringify(demo)
@@ -159,6 +277,29 @@ test('unknown loadouts never become zeroes or losses and cast exclusions do not 
   expect(tied.groups).toHaveLength(1)
 })
 
+test('loadout comparisons count both known groups within the same match and disclose small groups', () => {
+  expect(questions(demo).loadout.answer).toContain('0 higher, 0 tied, 4 lower')
+  expect(questions(demo).loadout.advice).toContain('Small')
+  const rows = game(1, 6).map((r, i): Round => ({
+    ...r,
+    match: ['a', 'a', 'b', 'b', 'c', 'c', 'd', 'd', 'e', 'e'][i],
+    loadout: i === 9 ? null : i % 2 || i === 8 ? 200 : 0,
+    inventory: i === 7 ? 'unknown' : [1, 2, 3, 4, 7].includes(i) ? 'with' : 'without',
+  }))
+  // One higher, one tie, one lower. The last two matches lack a known group each.
+  const finding = questions(sample(rows)).loadout
+  expect(finding.answer).toContain('1 higher, 1 tied, 1 lower')
+  expect(finding.link?.group?.rows.map((e) => e.round.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 9])
+})
+
+test('pooled inventory cannot stand in for a comparison within matches', () => {
+  const rows = game(1, 6).map((r, i) => ({ ...r, match: i < 5 ? 'low' : 'high', loadout: i < 5 ? 0 : 200 }))
+  const finding = questions(sample(rows)).loadout
+  expect(finding.answer).toMatch(/fewer than two matches/i)
+  expect(finding.answer).not.toMatch(/higher|lower|caused/)
+  expect(finding.link?.group?.rows).toHaveLength(10)
+})
+
 test('new questions give the correct samples for timing, sensitivity and loadout evidence', () => {
   const q = questions(demo)
   expect(q.sensitivity.answer).toContain('20–40%')
@@ -189,6 +330,57 @@ test('questions keep unknown and manual comparisons out of conclusions', () => {
   expect(q.loadout.answer).toContain('unavailable')
   expect(q.loadout.link).toBeUndefined()
   expect(q.loadout.answer).not.toContain('0/0')
+})
+
+test('ranked practice opens up to three distinct pairs in order and preserves the first suggestion', () => {
+  const s = sample([...three].reverse())
+  const before = JSON.stringify(s)
+  const plans = rankedPractice(s)
+  expect(plans.map((p) => p.rows.map((e) => e.round.key))).toEqual([
+    ['1-3', '3-3'], ['1-4', '3-4'], ['1-5', '3-5'],
+  ])
+  expect(plans[0]).toEqual(practice(s))
+  const priority = questions(s).priority
+  expect(priority.link?.group?.rows).toEqual(plans.flatMap((p) => p.rows))
+  expect(priority.answer).toContain('G1 R4')
+  expect(priority.answer).toContain('G3 R6')
+  expect(priority.advice).toContain('2 s')
+  expect(JSON.stringify(s)).toEqual(before)
+})
+
+test('ranked practice uses the closest remaining times, including ties in reverse time order', () => {
+  const rows = three.map((r) => {
+    const seconds = r.session === 3 ? [0, 0, 0, 8, 4, 12] : [10, 4.2, 4.1]
+    const second = r.session === 2 ? 90 : seconds[r.number - 1] ?? (r.session === 3 ? 40 : 80)
+    return { ...r, casts: [{ ...r.casts[0], second }] }
+  })
+  const plans = rankedPractice(sample(rows))
+  expect(plans.map((p) => p.rows.map((e) => e.round.key))).toEqual([
+    ['1-2', '3-4'], ['1-0', '3-3'],
+  ])
+})
+
+test('ranked practice is unavailable for unreliable samples or unmatched times', () => {
+  const isolated = three.map((r) => ({
+    ...r, casts: [{ ...r.casts[0], second: r.session === 3 ? 2.01 : 0 }],
+  }))
+  expect(questions(sample(isolated)).priority.answer).toContain('2 s')
+  const lost = { ...game(3, 1, 11)[10], casts: [{ ...seed.casts[0], point: null }] }
+  for (const s of [sample(earlier), sample([...three, lost]), sample(three, [0, 0]), sample(isolated),
+    sample([...earlier, ...game(3, 5)]), sample([...earlier, ...game(3, 2, 4)])]) {
+    expect(rankedPractice(s)).toEqual([])
+    expect(questions(s).priority.link).toBeUndefined()
+  }
+  expect(questions(demo, true).priority.link).toBeUndefined()
+})
+
+test('practice prompts describe the observed order and direct a fragile comparison back to review', () => {
+  expect(practice(demo)?.prompt).toMatch(/earlier inside.*latest outside/i)
+  expect(practice(sample([...earlier, ...game(3, 10)]))?.prompt).toMatch(/earlier outside.*latest inside/i)
+  expect(practice(sample([...earlier, ...game(3, 7)]))?.prompt).toMatch(/two repeats/i)
+  const fragile = questions(sample([...earlier, ...game(3, 5)]))
+  expect(fragile.priority.advice).toContain('another game')
+  expect(fragile.priority.link).toBeUndefined()
 })
 
 test('practice chooses the closest times and breaks exact ties with the earliest earlier round', () => {
