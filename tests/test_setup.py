@@ -76,6 +76,8 @@ def test_windows_job_checks_the_backend_with_fictional_inputs():
     assert 'persist-credentials: false' in job and 'fetch-depth: 0' in job
     assert 'python -I tools/git_guard.py history --all' in job
     assert 'python -m pytest -q tests' in job
+    assert job.index('python -m pytest -q tests') < job.index('from tools.profile_backend import main')
+    assert 'main() if in_period()' in job
     assert 'continue-on-error' not in job
 
 

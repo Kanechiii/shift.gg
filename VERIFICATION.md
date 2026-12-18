@@ -1,10 +1,10 @@
 # Roundnote verification
 
-**569 fictional checks passed on Linux.** The two optional private checks were skipped for this revision.
+**574 fictional checks passed on Linux.** The two optional private checks were skipped for this revision.
 
 | Scope | Passed | What the checks cover |
 | --- | ---: | --- |
-| Python | 385 | 227 importer, catalog and server checks, 83 Git checks, 48 prompt checks, 10 input checks, 13 setup checks and 4 benchmark checks. |
+| Python | 390 | 231 importer, catalog and server checks, 83 Git checks, 48 prompt checks, 10 input checks, 13 setup checks and 5 benchmark checks. |
 | TypeScript | 87 | Team totals, stable game labels, the five-metre radius, rounded ranges, one-cast sensitivity, timing, counterexamples, coverage gaps, cross-match comparisons, ranked pairs and loadout groups. |
 | Chromium | 97 | Four views at 12 widths from 320 to 1440 px. Offline art, three fictional maps, keyboard navigation, dialog actions, zoom counts, period filters, evidence links, draft recovery and all twelve questions on A4 with two marked rounds and a short note. |
 | Local reference | Skipped | Reconcile results, timing, possession and coverage for completed games. Check the picker, grid, both periods, review questions, marked rounds, private print view and loopback requests. |
@@ -23,7 +23,7 @@ In additional local checks, the time ranking agreed with an exhaustive search ac
 
 ## Backend checks
 
-Run `python -m pytest -q tests/test_server.py` to repeat 66 fictional server checks. They cover conflicting observations, 100 rejected requests followed by a valid selection, late and incomplete bodies, idle connections, interrupted responses, concurrent selections and three starts on the same loopback port. The picker accepts up to 4096 bytes per selection. For early rejections it sends the status first, then discards at most 64 KiB of incoming socket data for up to half a second.
+Run `python -m pytest -q tests/test_server.py` to repeat 70 fictional server checks. They cover conflicting observations, 100 rejected requests followed by a valid selection, late and incomplete bodies, idle connections, interrupted responses, concurrent selections and three starts on the same loopback port. The picker accepts up to 4096 bytes per selection. For early rejections it sends the status first, then discards at most 64 KiB of incoming socket data for up to half a second.
 
 The full verifier supplies its Python interpreter to the TypeScript suite. One test generates eight fictional 13–11 games in a temporary directory, imports them and validates the encoded review against the shared schema. The dashboard calculations recover 104 wins in 192 rounds, 96 attacking casts and 12 latest-game hits. Moving one cast would change the comparison, so the automatic review shortcut stays unavailable. Standalone web tests skip this check without `SCOUT_PYTHON`.
 
@@ -31,9 +31,23 @@ In a separate Linux check, Codex started the command-line server with eight gene
 
 Codex reproduced incomplete responses, conflicting game identities and truncated compressed files using fictional inputs. A separate Chromium run at 390 and 1440 px exercised the Python picker, a failed import, a successful retry and draft recovery after canceling a failed change. All requests stayed on loopback.
 
-Run `python -m tools.profile_backend` from the repository root with development dependencies installed. It creates eight temporary fictional matches (192 rounds), ignores local data settings and accepts no arguments. One Linux run measured median import at 12.4 ms and validation plus encoding at 28.7 ms across three warm runs. A separate run peaked at 0.48 MiB of traced Python allocations. These figures exclude fixture generation, native memory and browser work. Licensed input performance is unknown.
-
 The importer limits each decompressed line to 1 MiB and retains only fields required to match and locate a cast. This internal limit has not been checked against licensed snapshots. Fictional regressions cover malformed games, missing freeze snapshots, oversized lines and a one-line benchmark exit at the access cutoff.
+
+## Fictional performance checks
+
+Run `python -m tools.profile_backend` with development dependencies installed. It generates eight temporary matches, ignores local data settings and accepts no arguments. The Windows backend job runs it during the access period. It reports medians over nine warm runs. The two schema timings compare standard Draft 7 with the prepared validators on the same payload, outside the timed response. The response includes schema and consistency checks plus JSON encoding.
+
+In a separate Linux comparison against `72a85c3`, both versions processed the same fictional inputs in alternating order. Each batch had four warmups and 41 timed runs per version. Times below are medians in milliseconds. The total runs from the start of the import through the encoded response.
+
+| Matches | Rounds | Response before | Response after | Total before | Total after |
+| ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | 24 | 3.16 | 1.49 | 5.03 | 3.39 |
+| 4 | 96 | 12.46 | 5.76 | 18.97 | 12.24 |
+| 8 | 192 | 24.98 | 11.65 | 37.95 | 24.46 |
+
+For eight matches, the 95th percentile total fell from 41.53 to 26.29 ms. All 255 nonempty selections produced byte-identical responses. In another check, the prepared and standard validators agreed on 4,500 generated inputs across eight threads, including 2,885 rejections. Only the schema rules are reused. Each review is validated again.
+
+Separate runs measured peak traced Python allocations of 0.180 MiB during decompression and 0.477 MiB for the full eight-match operation. After 100 additional imports and garbage collection, live allocations rose by about 11 KiB. Weak references confirmed the release of every review. The command reports a shorter ten-import delta that can vary with interpreter allocations. These measurements exclude native memory, fixture generation and browser rendering. Performance with licensed inputs remains unknown.
 
 ## Tool record
 

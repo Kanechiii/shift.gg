@@ -556,3 +556,78 @@ def test_picker_import_retry_matches_direct_review(tmp_path, capsys, damage):
             worker.join()
     output = capsys.readouterr()
     assert not output.out and not output.err
+
+
+def test_review_reuses_schema_work_but_rechecks_mutated_casts(monkeypatch):
+    from scout.serve import review_schema
+
+    row = example()
+    review = Review(rounds=[row])
+    encode_review(review)
+    # Building a validator for each scalar again would scale with the round count.
+    built = 0
+    validator = type(review_schema())
+    evolve = validator.evolve
+
+    def track(self, **changes):
+        nonlocal built
+        built += 1
+        return evolve(self, **changes)
+
+    monkeypatch.setattr(validator, 'evolve', track)
+    assert review_schema().is_valid(vars(review))
+    row['casts'][0]['point'][1] = False
+    with pytest.raises(ValueError, match='Invalid review structure'):
+        encode_review(review)
+    assert built == 0
+
+
+def test_review_validation_agrees_with_draft7_for_every_field():
+    from jsonschema import Draft7Validator
+    from scout.serve import PROJECT, review_schema
+
+    original = Draft7Validator(json.loads((PROJECT / 'schema/review.json').read_text(encoding='utf-8')))
+    payload = vars(Review(rounds=[example(), dict(example('second'), number=2, startedAt=42)]))
+    row = payload['rounds'][1]
+    check = review_schema().is_valid
+    assert check(payload)
+    for obj in (payload, row, row['casts'][0]):
+        for field in [*obj, 'unexpected']:
+            saved = obj.copy()
+            obj.pop(field, None)
+            assert check(payload) == original.is_valid(payload)
+            for replacement in (None, True, -1, 0, 1.5, '', 'unknown', {}, [], [1], [1, 2], [1, 2, 3]):
+                obj[field] = replacement
+                assert check(payload) == original.is_valid(payload)
+            obj.clear()
+            obj.update(saved)
+    assert check(payload)
+
+
+def test_repeated_reviews_release_response_objects():
+    import gc
+    import weakref
+
+    class Row(dict):
+        pass
+
+    def send_one():
+        row = Row(example())
+        encode_review(Review(rounds=[row]))
+        return weakref.ref(row)
+
+    rows = [send_one() for _ in range(20)]
+    gc.collect()
+    assert all(ref() is None for ref in rows)
+
+
+def test_future_schema_references_and_tuple_items_use_standard_traversal():
+    from jsonschema import Draft7Validator
+    from scout.serve import _prepare_schema
+
+    schema = dict(type='array', definitions=dict(label=dict(type='string')),
+                  items=[{'$ref': '#/definitions/label'}, dict(type='integer')])
+    validator = _prepare_schema(schema)
+    assert type(validator) is Draft7Validator
+    assert validator.is_valid(['sample', 1])
+    assert not validator.is_valid([1, 'sample'])

@@ -1,5 +1,7 @@
 """The developer benchmark runs on its own fictional files and accepts no data path."""
+import re
 import sys
+import tracemalloc
 
 import pytest
 
@@ -11,6 +13,8 @@ def test_profile_ignores_local_configuration_and_reports_only_totals(tmp_path, m
     marker = tmp_path / 'private-marker'
     monkeypatch.setenv('STL_DATA_DIR', str(marker))
     original = catalog.indexed_entries
+    load = profile_backend.load
+    traced = []
 
     def check(root):
         assert root != marker and root.name.startswith('roundnote-fiction-')
@@ -18,13 +22,45 @@ def test_profile_ignores_local_configuration_and_reports_only_totals(tmp_path, m
         assert len({entry.date for entry in entries}) == 8
         return entries
 
+    def track(root, ids, team):
+        if tracemalloc.is_tracing():
+            traced.append(len(ids))
+        return load(root, ids, team)
+
     monkeypatch.setattr(catalog, 'indexed_entries', check)
+    monkeypatch.setattr(profile_backend, 'load', track)
     monkeypatch.setattr(sys, 'argv', ['tools.profile_backend'])
     profile_backend.main()
     output = capsys.readouterr()
     assert not output.err
-    assert '192 rounds' in output.out and 'ms' in output.out and 'MiB' in output.out
     assert not any(word in output.out for word in ('private-marker', 'Comets', 'roundnote-fiction-', '{'))
+    lines = output.out.splitlines()
+    assert len(lines) == 4
+    for n, line in zip((1, 4, 8), lines[1:], strict=True):
+        # One peak measurement, then one starting point and ten repeats.
+        assert traced.count(n) == 12
+        assert re.fullmatch(
+            rf'{n} (match|matches), {24 * n} rounds · import [\d.]+ ms · '
+            r'schema [\d.]+ -> [\d.]+ ms · response [\d.]+ ms · total [\d.]+ ms · '
+            r'decode peak [\d.]+ MiB · total peak [\d.]+ MiB · 10 more imports [+-]\d+ B', line)
+
+
+def test_benchmark_failure_discards_partial_results_and_stops_tracing(monkeypatch, capsys):
+    from tools import profile_backend
+
+    load = profile_backend.load
+
+    def fail(root, ids, team):
+        if len(ids) == 4 and tracemalloc.is_tracing():
+            raise ValueError('fixture unavailable')
+        return load(root, ids, team)
+
+    monkeypatch.setattr(profile_backend, 'load', fail)
+    monkeypatch.setattr(sys, 'argv', ['tools.profile_backend'])
+    with pytest.raises(ValueError, match='fixture unavailable'):
+        profile_backend.main()
+    assert not tracemalloc.is_tracing()
+    assert not capsys.readouterr().out
 
 
 def test_profile_refuses_a_custom_path(monkeypatch, capsys):
