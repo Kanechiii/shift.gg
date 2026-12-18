@@ -1,12 +1,12 @@
 # Roundnote verification
 
-**481 fictional checks passed.** The two optional private checks were skipped for this revision.
+**521 fictional checks passed on Linux.** The two optional private checks were skipped for this revision.
 
 | Scope | Passed | What the checks cover |
 | --- | ---: | --- |
-| Python | 336 | 179 importer, catalog and server checks, 83 Git checks, 48 prompt checks, 10 input checks, 12 setup checks and 4 benchmark checks. |
+| Python | 358 | 200 importer, catalog and server checks, 83 Git checks, 48 prompt checks, 10 input checks, 13 setup checks and 4 benchmark checks. |
 | TypeScript | 68 | Team totals, stable game labels, rounded ranges, one-cast sensitivity, timing spread, distance, evidence links, practice pair ties and loadout groups. |
-| Chromium | 77 | Four views at 12 widths from 320 to 1440 px. Offline art, three fictional maps, keyboard navigation, zoom counts, period filters, evidence links, draft recovery and all eight questions on A4 with two marked rounds and a short note. |
+| Chromium | 95 | Four views at 12 widths from 320 to 1440 px. Offline art, three fictional maps, keyboard navigation, dialog actions, zoom counts, period filters, evidence links, draft recovery and all eight questions on A4 with two marked rounds and a short note. |
 | Local reference | Skipped | Reconcile results, timing, possession and coverage for completed games. Check the picker, grid, both periods, review questions, marked rounds, private print view and loopback requests. |
 
 ## Repeat locally
@@ -16,6 +16,10 @@ Follow [Setup](SETUP.md), then run `python tools/verify.py` with the virtual env
 In temporary repositories, clean commits passed and forced data additions failed. The tests also caught disguised records, deleted files in history, embedded settings and non-private destinations. Privacy tests use simulated GitHub responses. The hosted workflow checks full history and hook permissions, installs dependencies, builds and runs fictional tests. Review every diff before sending changes. Hosted checks run after a push.
 
 ## Backend checks
+
+Run `python -m pytest -q tests/test_server.py` to repeat 63 fictional server checks. They cover 100 rejected requests followed by a valid selection, late and incomplete bodies, idle connections, interrupted responses, concurrent selections and three starts on the same loopback port. The picker accepts up to 4096 bytes per selection. For early rejections it sends the status first, then discards at most 64 KiB of incoming socket data for up to half a second.
+
+In a separate Linux check, Codex started the command-line server with eight generated matches, reproduced a failed import in Chromium by truncating a fictional file, restored the file and retried successfully. Canceling a change returned to the review. The browser made no external requests. The server stopped cleanly on each of three interrupts. Check the Windows backend job for results on that platform.
 
 Codex reproduced incomplete responses, conflicting game identities and truncated compressed files using fictional inputs. A separate Chromium run at 390 and 1440 px exercised the Python picker, a failed import, a successful retry and draft recovery after canceling a failed change. All requests stayed on loopback.
 
@@ -39,6 +43,6 @@ Additional offline Chromium checks at 320 and 390 px verified keyboard navigatio
 ## Still open
 
 - Partial snapshots leave inventory unknown in the fictional test. Coverage on licensed feeds remains unverified for this revision.
-- Native Windows, interactive PyCharm startup, physical phones, screen readers, Firefox and Safari remain unverified.
+- Interactive PyCharm startup on Windows, physical phones, screen readers, Firefox and Safari still need hands-on checks.
 - Have a teammate explain the outlier, unknown inventory and small sample, then print a brief independently.
 - Before any release, review eligibility, active data access, asset rights, Riot policies, open-source license visibility, judge access and the [submission checklist](https://cloud9.devpost.com/rules). Keep the repository private until release approval. The submission requires a public repository and a direct link to the workflow story.

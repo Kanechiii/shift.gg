@@ -2,11 +2,13 @@
 import argparse
 import json
 import os
+import socket
 import webbrowser
 from functools import cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import BoundedSemaphore
+from time import monotonic
 
 from jsonschema import Draft7Validator
 from zstandard import ZstdError
@@ -22,6 +24,9 @@ POLICY = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inl
           "img-src data:; font-src data:; connect-src 'self'; base-uri 'none'; "
           "form-action 'none'; frame-ancestors 'none'")
 INPUT_ERRORS = (OSError, ValueError, ZstdError, KeyError, TypeError, AttributeError, OverflowError)
+MAX_SELECTION_BYTES = 4096
+MAX_DISCARD_BYTES = 64 * 1024
+DISCARD_SECONDS = 0.5
 
 
 @cache
@@ -123,9 +128,18 @@ def make_server(review: Review | None, page: Path = PAGE, port: int = 8765, *, c
 
     class Handler(BaseHTTPRequestHandler):
         server: ThreadingHTTPServer
+        timeout = 10  # Socket inactivity limit, including the request line and headers.
 
         def log_message(self, *args):
             pass
+
+        def handle(self):
+            try:
+                super().handle()
+            except ConnectionError:
+                # A disconnect can interrupt the request, headers or body. Do
+                # not retry a partial response or log a traceback with local paths.
+                self.close_connection = True
 
         def send(self, status, body=b'', media='text/plain'):
             self.send_response(status)
@@ -137,15 +151,37 @@ def make_server(review: Review | None, page: Path = PAGE, port: int = 8765, *, c
             self.send_header('Referrer-Policy', 'no-referrer')
             self.send_header('X-Content-Type-Options', 'nosniff')
             self.end_headers()
-            try:
-                self.wfile.write(body)
-            except (BrokenPipeError, ConnectionResetError):
-                pass
+            self.wfile.write(body)
 
         def send_error(self, code, message=None, explain=None):
             # The standard HTML response can include the original request text.
             self.close_connection = True
+            if self.command == 'POST':
+                return self.reject_post(code)
             self.send(code)
+
+        def reject_post(self, status):
+            # Closing with unread bytes can reset a Windows connection. Send the
+            # rejection first, even when the client is waiting for 100 Continue.
+            self.close_connection = True
+            self.send(status)
+            try:
+                self.connection.shutdown(socket.SHUT_WR)
+                # Buffered bytes have already left the socket. Discard only what
+                # is still arriving, without relying on the rejected headers.
+                deadline = monotonic() + DISCARD_SECONDS
+                remaining = MAX_DISCARD_BYTES
+                while remaining:
+                    wait = deadline - monotonic()
+                    if wait <= 0:
+                        break
+                    self.connection.settimeout(wait)
+                    chunk = self.connection.recv(min(remaining, 8192))
+                    if not chunk:
+                        break
+                    remaining -= len(chunk)
+            except OSError:
+                pass  # The peer closed or the discard deadline expired.
 
         def allowed(self):
             host = f'127.0.0.1:{self.server.server_port}'
@@ -170,24 +206,34 @@ def make_server(review: Review | None, page: Path = PAGE, port: int = 8765, *, c
         # noinspection PyPep8Naming
         def do_POST(self):
             if not self.allowed():
-                return self.send(403)
+                return self.reject_post(403)
             if self.path != '/selection.json' or catalog is None:
-                return self.send(404)
+                return self.reject_post(404)
             if (len(self.headers.get_all('Content-Type', [])) != 1
                     or self.headers.get_content_type() != 'application/json'):
-                return self.send(415)
-            if 'Transfer-Encoding' in self.headers or len(self.headers.get_all('Content-Length', [])) != 1:
-                return self.send(400)
+                return self.reject_post(415)
+            lengths = self.headers.get_all('Content-Length', [])
+            if 'Transfer-Encoding' in self.headers or len(lengths) != 1:
+                return self.reject_post(400)
+            raw = lengths[0].strip(' \t')
+            if not raw.isascii() or not raw.isdigit():
+                return self.reject_post(400)
+            # Bound the conversion before int() sees a potentially very long header.
+            digits = raw.lstrip('0')
+            if not digits or len(digits) > len(str(MAX_SELECTION_BYTES)):
+                return self.reject_post(413)
+            length = int(digits)
+            if length > MAX_SELECTION_BYTES:
+                return self.reject_post(413)
             try:
-                length = int(self.headers['Content-Length'])
-                if not 0 < length <= 4096:
-                    return self.send(413)
-                self.connection.settimeout(10)
                 body = self.rfile.read(length)
-                if len(body) != length:
-                    return self.send(400)
+            except OSError:
+                return self.reject_post(400)
+            if len(body) != length:
+                return self.reject_post(400)
+            try:
                 keys = selection_keys(body)
-            except (OSError, ValueError, RecursionError):
+            except (ValueError, RecursionError):
                 return self.send(400)
             if not slot.acquire(blocking=False):
                 return self.send(409)

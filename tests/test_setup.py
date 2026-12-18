@@ -69,6 +69,16 @@ def test_ci_requires_hook_checks_and_only_runs_fictional_checks():
     assert positions == sorted(positions)
 
 
+def test_windows_job_checks_the_backend_with_fictional_inputs():
+    workflow = (ROOT / '.github/workflows/guard.yml').read_text(encoding='utf-8')
+    job = workflow.partition('  windows-backend:')[2]
+    assert 'runs-on: windows-2025' in job
+    assert 'persist-credentials: false' in job and 'fetch-depth: 0' in job
+    assert 'python -I tools/git_guard.py history --all' in job
+    assert 'python -m pytest -q tests' in job
+    assert 'continue-on-error' not in job
+
+
 def test_review_files_and_documentation_links_are_current():
     import re
     files = (ROOT / 'SOURCE_FILES.txt').read_text(encoding='utf-8').splitlines()
