@@ -1,6 +1,8 @@
 import json
-from http.client import HTTPConnection
-from threading import Thread
+import socket
+from concurrent.futures import ThreadPoolExecutor
+from http.client import HTTPConnection, HTTPResponse, IncompleteRead
+from threading import Event, Thread
 
 import pytest
 
@@ -89,7 +91,7 @@ class FixtureCatalog:
 
 
 @pytest.fixture
-def picker(tmp_path):
+def picker_service(tmp_path):
     page = tmp_path / 'index.html'
     page.write_text('<html><head></head><body>UI</body></html>', encoding='utf-8')
     catalog = FixtureCatalog()
@@ -97,10 +99,16 @@ def picker(tmp_path):
         worker = Thread(target=service.serve_forever, args=(0.02,), daemon=True)
         worker.start()
         try:
-            yield service.server_address, catalog
+            yield service, catalog
         finally:
             service.shutdown()
             worker.join()
+
+
+@pytest.fixture
+def picker(picker_service):
+    service, catalog = picker_service
+    return service.server_address, catalog
 
 
 def post(addr, body, route='/selection.json', **headers):
@@ -142,6 +150,178 @@ def test_invalid_selections_do_not_touch_feeds(picker):
     assert not catalog.calls
     code, payload = post(addr, '{"keys":["bad"]}')
     assert code == 422 and "local details" not in payload
+
+
+@pytest.mark.parametrize('length, status', [
+    ('+21', 400), ('2_1', 400), ('-1', 400), ('21, 21', 400), ('', 400),
+    ('0', 413), ('4097', 413), ('9' * 5000, 413),
+], ids=['signed', 'separator', 'negative', 'combined', 'empty', 'zero', 'oversize', 'many-digits'])
+def test_invalid_length_never_selects_a_sample(picker, length, status):
+    addr, catalog = picker
+    assert post(addr, '{"keys":["choice-1"]}', **{'Content-Length': length}) == (status, '')
+    assert not catalog.calls
+
+
+def test_selection_size_boundary_and_leading_zeroes(picker):
+    addr, catalog = picker
+    body = '{"keys":["choice-1"]}'.ljust(4096)
+    assert post(addr, body, **{'Content-Length': '0' * 5000 + '4096'})[0] == 200
+    assert catalog.calls == [['choice-1']]
+
+
+def test_rejection_arrives_before_late_body_and_drains_it(picker, monkeypatch):
+    addr, catalog = picker
+    received = Event()
+    recv = socket.socket.recv
+
+    def observe(sock, size, *args):
+        chunk = recv(sock, size, *args)
+        if chunk and sock.getsockname() == addr:
+            received.set()
+        return chunk
+
+    monkeypatch.setattr(socket.socket, 'recv', observe)
+    with socket.create_connection(addr, timeout=3) as client:
+        # The client waits for a decision before sending any payload.
+        client.sendall(b'POST /selection.json HTTP/1.1\r\nHost: example.org\r\n'
+                       b'Content-Length: 3\r\nExpect: 100-continue\r\n\r\n')
+        with HTTPResponse(client) as response:
+            response.begin()
+            assert response.status == 403 and response.read() == b''
+            assert response.headers['Cache-Control'] == 'no-store'
+        assert client.recv(1) == b''
+        client.sendall(b'abc')
+        assert received.wait(2)
+    assert not catalog.calls
+
+
+def test_repeated_rejections_keep_their_status_and_allow_retry(picker):
+    addr, catalog = picker
+    body = '{"keys":["choice-1"]}'
+    for _ in range(25):
+        assert post(addr, body, Origin='https://example.org') == (403, '')
+        assert post(addr, body, **{'Content-Type': 'text/plain'}) == (415, '')
+        assert post(addr, body, route='/data') == (404, '')
+        assert post(addr, 'x' * 4097) == (413, '')
+    assert not catalog.calls
+    assert post(addr, body)[0] == 200
+    assert catalog.calls == [['choice-1']]
+
+
+@pytest.mark.parametrize('headers', [
+    [], [('Content-Length', '21'), ('Content-Length', '21')],
+    [('Content-Length', '21'), ('Transfer-Encoding', 'chunked')],
+])
+def test_missing_or_ambiguous_length_rejected_before_selection(picker, headers):
+    addr, catalog = picker
+    client = HTTPConnection(*addr, timeout=3)
+    try:
+        client.putrequest('POST', '/selection.json')
+        client.putheader('Origin', 'http://%s:%d' % addr)
+        client.putheader('Content-Type', 'application/json')
+        for header, value in headers:
+            client.putheader(header, value)
+        client.endheaders(b'{"keys":["choice-1"]}')
+        response = client.getresponse()
+        assert response.status == 400 and response.read() == b''
+        assert not catalog.calls
+    finally:
+        client.close()
+
+
+def test_incomplete_post_and_idle_header_recover(picker_service, monkeypatch):
+    service, catalog = picker_service
+    addr = service.server_address
+    handler = service.RequestHandlerClass
+    assert handler.timeout is not None and 0 < handler.timeout <= 10
+    with monkeypatch.context() as patch:
+        patch.setattr(handler, 'timeout', 0.2)
+        with socket.create_connection(addr, timeout=3) as client:
+            client.sendall(b'POST /selection.json HTTP/1.1\r\nHost: ')
+            assert client.recv(1) == b''
+        for early_eof in [False, True]:
+            with socket.create_connection(addr, timeout=3) as client:
+                host = ('%s:%d' % addr).encode()
+                client.sendall(b'POST /selection.json HTTP/1.1\r\nHost: ' + host +
+                               b'\r\nOrigin: http://' + host + b'\r\nContent-Type: application/json'
+                               b'\r\nContent-Length: 21\r\n\r\n{"keys":')
+                if early_eof:
+                    client.shutdown(socket.SHUT_WR)
+                with HTTPResponse(client) as response:
+                    response.begin()
+                    assert response.status == 400 and response.read() == b''
+    assert not catalog.calls
+    assert post(addr, '{"keys":["choice-1"]}')[0] == 200
+
+
+@pytest.mark.parametrize('step', ['handle_one_request', 'end_headers', 'write'])
+def test_peer_abort_does_not_print_tracebacks(picker_service, monkeypatch, capsys, step):
+    service, _ = picker_service
+    handler = service.RequestHandlerClass
+    addr = service.server_address
+
+    def abort(*args):
+        raise ConnectionAbortedError('private-marker')
+
+    with monkeypatch.context() as patch:
+        if step == 'write':
+            original = handler.end_headers
+
+            def interrupt_body(self):
+                original(self)
+                self.wfile.write = abort
+
+            patch.setattr(handler, 'end_headers', interrupt_body)
+        else:
+            patch.setattr(handler, step, abort)
+        with pytest.raises((ConnectionError, IncompleteRead)):
+            fetch(addr, '/')
+    assert fetch(addr, '/')[0] == 200
+    captured = capsys.readouterr()
+    assert not captured.out and not captured.err
+
+
+def test_overlapping_selection_stays_busy_then_recovers(picker, monkeypatch):
+    addr, catalog = picker
+    started, resume = Event(), Event()
+    select = catalog.select
+    body = '{"keys":["choice-1"]}'
+
+    def wait_for_release(keys):
+        started.set()
+        assert resume.wait(5)
+        return select(keys)
+
+    monkeypatch.setattr(catalog, 'select', wait_for_release)
+    with ThreadPoolExecutor(max_workers=1) as pool:
+        first = pool.submit(post, addr, body)
+        try:
+            assert started.wait(2)
+            assert post(addr, body) == (409, '')
+            assert fetch(addr, '/catalog.json')[0] == 200
+        finally:
+            resume.set()
+        assert first.result()[0] == 200
+    assert post(addr, body)[0] == 200
+    assert catalog.calls == [['choice-1'], ['choice-1']]
+
+
+def test_picker_restarts_on_the_same_loopback_port(tmp_path):
+    page = tmp_path / 'index.html'
+    page.write_text('<head></head>', encoding='utf-8')
+    port = 0
+    for _ in range(3):
+        with make_server(None, page, port, catalog=FixtureCatalog()) as service:
+            port = service.server_port
+            worker = Thread(target=service.serve_forever, args=(0.02,), daemon=True)
+            worker.start()
+            try:
+                assert fetch(('127.0.0.1', port), '/catalog.json')[0] == 200
+            finally:
+                service.shutdown()
+                worker.join(timeout=3)
+        assert not worker.is_alive()
+        assert service.socket.fileno() == -1
 
 
 def test_review_service_locks_after_judging(picker, monkeypatch):
@@ -327,7 +507,8 @@ def test_browser_cannot_silently_round_a_large_integer(field):
         encode_review(Review(rounds=[row]))
 
 
-def test_picker_import_retry_matches_direct_review(tmp_path, capsys):
+@pytest.mark.parametrize('damage', ['corrupt', 'truncated'])
+def test_picker_import_retry_matches_direct_review(tmp_path, capsys, damage):
     from scout.catalog import Catalog
     from scout.importer import load
     from tests.test_importer import save, scored, write_feed
@@ -336,7 +517,8 @@ def test_picker_import_retry_matches_direct_review(tmp_path, capsys):
     page.write_text('<head></head>', encoding='utf-8')
     root = tmp_path / 'invented'
     save(root, scored())
-    (root / 'val/events_8_grid.jsonl.zst').write_bytes(b'private-marker')
+    feed = root / 'val/events_8_grid.jsonl.zst'
+    feed.write_bytes(b'private-marker' if damage == 'corrupt' else feed.read_bytes()[:-1])
     with make_server(None, page, 0, catalog=Catalog(root)) as service:
         worker = Thread(target=service.serve_forever, args=(0.02,), daemon=True)
         worker.start()
