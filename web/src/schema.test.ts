@@ -2,7 +2,13 @@ import { expect, test } from 'vitest'
 import Ajv from 'ajv'
 import schema from '../../schema/review.json'
 import demo from './demo.json'
+import config from '../vite.config'
 const validate = new Ajv().compile(schema)
+test('the preview ignores untracked public files and local environment variables', () => {
+  expect(config.publicDir).toBe(false)
+  expect(config.envDir).toBe(false)
+  expect(config.envPrefix).toEqual([])
+})
 test('fictional and authorized sources are explicit', () => {
   expect(validate(demo)).toBe(true)
   expect(validate({ ...demo, source: undefined })).toBe(false)

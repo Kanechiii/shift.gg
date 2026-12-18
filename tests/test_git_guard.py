@@ -67,6 +67,8 @@ def row(**fields):
     "web/src/other.webp", "tests/exports/summary.py", "docs/games.parquet",
     "docs/copy.json.md", "docs/copy.tsv.md", "docs/snapshot.json", "docs/export.tsv",
     "tests/snapshot.txt", "docs/README.md", "docs/LICENSE.md", "docs/AGENTS.md",
+    "web/src/private.db.ts", "web/src/report.pdf.ts", "docs/access.key.md",
+    "web/tests/token.pem.ts", "web/src/local.env.ts", "web/src/report.PDF.ts",
 ])
 def test_ignored_even_before_guard_and_forced_add_rejected(path):
     write(path)
@@ -420,3 +422,23 @@ def test_review_prompts_are_excluded_from_the_index():
     assert git("check-ignore", "--", path) == path
     git("add", "-f", "--", path)
     run_guard("staged", ok=False)
+
+
+def test_manifest_must_cover_exactly_the_index_even_when_working_copy_is_clean():
+    manifest = 'SOURCE_FILES.txt'
+    expected = 'README.md\nSOURCE_FILES.txt\n'
+    write('README.md')
+    write(manifest, expected)
+    git('add', '--', 'README.md', manifest)
+    run_guard('staged', '--check-manifest')
+    for stale in ('SOURCE_FILES.txt\n', expected + 'README.md\n', expected + 'docs/notes.md\n'):
+        write(manifest, stale)
+        git('add', '--', manifest)
+        write(manifest, expected)
+        run_guard('staged', '--check-manifest', ok=False)
+    git('add', '--', manifest)
+    write('docs/extra.md')
+    git('add', '--', 'docs/extra.md')
+    run_guard('staged', '--check-manifest', ok=False)
+    git('rm', '-f', '--cached', '--', manifest)
+    run_guard('staged', '--check-manifest', ok=False)

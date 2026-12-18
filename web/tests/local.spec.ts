@@ -1,26 +1,32 @@
 import { expect, test } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
+import { referenceEnabled } from './reference'
+
+test.use({ serviceWorkers: 'block', trace: 'off', screenshot: 'off', video: 'off' })
 
 test('authorized local review supports contrasting marked rounds and an unavailable ability', async ({
   page,
 }) => {
-  test.skip(!process.env.STL_DATA_DIR, 'Requires a separate authorized checkout')
+  test.skip(!referenceEnabled(process.env), 'Requires the explicit local verifier')
   test.setTimeout(120000)
   const service = spawn(
-    process.env.SCOUT_PYTHON || 'python',
+    process.env.SCOUT_PYTHON!,
     ['-m', 'scout.serve', '--no-browser', '--port', '0'],
-    { cwd: '..', stdio: ['ignore', 'pipe', 'inherit'] },
+    { cwd: '..', stdio: ['ignore', 'pipe', 'ignore'] },
   )
-  const seen = new Set<string>()
-  page.on('request', (r) => {
-    if (r.url().startsWith('http')) seen.add(new URL(r.url()).origin)
-  })
+  let blocked = false
   try {
     const lines = createInterface({ input: service.stdout })
     const first = await lines[Symbol.asyncIterator]().next()
     const url = String(first.value).match(/http:\/\/127\.0\.0\.1:\d+\//)?.[0]
     if (!url) throw Error('Local review failed to open')
+    const allowed = new Set([url, url + 'catalog.json', url + 'selection.json'])
+    await page.context().route('**/*', (route) => {
+      if (allowed.has(route.request().url())) return route.continue()
+      blocked = true
+      return route.abort()
+    })
     await page.goto(url)
     await expect(page.getByRole('heading', { name: 'Choose matches' })).toBeVisible()
     await page.getByRole('button', { name: 'Load 4 matches' }).click()
@@ -73,7 +79,7 @@ test('authorized local review supports contrasting marked rounds and an unavaila
     await expect(page.getByText(/Previous ability unavailable/)).toBeVisible()
     await expect(page.getByLabel('Ability', { exact: true })).toHaveValue('')
     await expect(page.getByTestId('print').getByTestId('marked-round')).toHaveCount(0)
-    expect([...seen]).toEqual([new URL(url).origin])
+    expect(blocked).toBe(false)
   } finally {
     service.kill()
   }

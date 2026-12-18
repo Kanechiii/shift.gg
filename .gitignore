@@ -81,3 +81,8 @@ val-ability-supplements/
 *.sqlite*
 *.duckdb*
 *.log.*
+*.[dD][bB].*
+*.[pP][dD][fF].*
+*.[kK][eE][yY].*
+*.[pP][eE][mM].*
+*.[eE][nN][vV].*

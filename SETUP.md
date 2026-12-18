@@ -71,13 +71,13 @@ The preflight checks both indexes and the compressed headers for four reference 
 
 **Roundnote Local** in PyCharm finds the default sibling automatically. Terminal environment variables apply only to that terminal and its child processes. For another path, use the terminal launcher above. If the presets are missing, create a [Python run configuration](https://www.jetbrains.com/help/pycharm/run-debug-configuration-python.html) targeting module `scout.serve`, working directory `$PROJECT_DIR$`, with `--demo` for the demo or no arguments for the local picker.
 
-For the complete private reference check, run `& $py tools/verify.py --reference` in the same terminal. Clear the variable afterward with `Remove-Item Env:STL_DATA_DIR`. Do not send logs, screenshots or printed reports from local matches to GitHub, chat or CI. Stop licensed use when permission ends, including any earlier revocation.
+For the complete private reference check, run `& $py tools/verify.py --reference` in the same terminal. Use a local temporary folder outside both checkouts. The verifier runs the fictional suite first and enables the private tests after preflight. A data path alone leaves those tests disabled. The launcher and verifier require an absolute external path for local inputs. Clear the variable afterward with `Remove-Item Env:STL_DATA_DIR`. Do not send logs, screenshots or printed reports from local matches to GitHub, chat or CI. Stop licensed use when permission ends, including any earlier revocation.
 
 ## Before each commit or PR
 
 1. Run `& $py tools/prompt_check.py` with a short task description. Keep records and secrets out of prompts. Check intent manually.
-2. Stage individual reviewed paths with `& $py -I tools/git_guard.py stage README.md`, replacing the example path. Review `git diff --cached --name-only`, `git diff --cached --check` and `git diff --cached`. Run `& $py -I tools/git_guard.py staged`.
+2. Stage individual reviewed paths with `& $py -I tools/git_guard.py stage README.md`, replacing the example path. When paths change, update and stage `SOURCE_FILES.txt` too. Review `git diff --cached --name-only`, `git diff --cached --check` and `git diff --cached`. Run `& $py -I tools/git_guard.py staged --check-manifest`.
 3. Before pushing or opening a PR, run `& $py -I tools/git_guard.py hooks` and `& $py -I tools/git_guard.py history --all`. Check the destination, outgoing changes, messages and PR attachments. Use fictional evidence only.
 4. If organizer files, records, extracts or caches appear in history, **stop and alert the team before pushing**. A deletion commit leaves historical copies. Do not bypass a failed check.
 
-The [submission rules](https://cloud9.devpost.com/rules) require a public open-source repository at submission. Keep this repository private pending explicit release approval.
+Keep this development repository private. Follow the [release review](VERIFICATION.md#before-public-release) before preparing a separate public repository under the [submission rules](https://cloud9.devpost.com/rules).

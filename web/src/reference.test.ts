@@ -5,15 +5,29 @@ import { analyze, defaults } from './analyze'
 import type { Review } from './model'
 import schema from '../../schema/review.json'
 import Ajv from 'ajv'
+import { resolve } from 'node:path'
+import { referenceEnabled } from '../tests/reference'
 
-test.skipIf(!process.env.STL_DATA_DIR)(
+test('local reference checks require explicit opt-in outside CI', () => {
+  const local = { STL_DATA_DIR: resolve('fictional'), SCOUT_PYTHON: resolve('python') }
+  const enabled = { ...local, ROUNDNOTE_REFERENCE: '1' }
+  expect(referenceEnabled(local)).toBe(false)
+  expect(referenceEnabled(enabled)).toBe(true)
+  expect(referenceEnabled({ ...enabled, CI: 'true' })).toBe(false)
+  expect(referenceEnabled({ ...enabled, GITHUB_ACTIONS: '' })).toBe(false)
+  expect(referenceEnabled({ ...enabled, STL_DATA_DIR: 'relative' })).toBe(false)
+  expect(referenceEnabled({ ...enabled, SCOUT_PYTHON: undefined })).toBe(false)
+})
+
+test.skipIf(!referenceEnabled(process.env))(
   'reproduce the authorized four-series reference locally',
   () => {
     const code =
       "from scout.importer import load; from dataclasses import asdict; from pathlib import Path; import json,os; print(json.dumps(asdict(load(Path(os.environ['STL_DATA_DIR'])))))"
     const review: Review = JSON.parse(
-      execFileSync(process.env.SCOUT_PYTHON || 'python', ['-c', code], {
+      execFileSync(process.env.SCOUT_PYTHON!, ['-c', code], {
         cwd: '..',
+        stdio: ['ignore', 'pipe', 'ignore'],
         encoding: 'utf8',
         maxBuffer: 5e6,
       }),

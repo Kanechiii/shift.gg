@@ -3,6 +3,7 @@ import argparse
 import json
 import os
 import socket
+import sys
 import webbrowser
 from functools import cache
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -153,6 +154,12 @@ def selection_keys(body):
     return keys
 
 
+class _LocalServer(ThreadingHTTPServer):
+    def handle_error(self, request, client_address):
+        # The default handler prints a traceback with local paths and values.
+        print('Local request failed.', file=sys.stderr)
+
+
 def make_server(review: Review | None, page: Path = PAGE, port: int = 8765, *, catalog=None) -> ThreadingHTTPServer:
     if not in_period():
         raise ValueError('Local review is closed. The fictional demo remains available.')
@@ -231,6 +238,10 @@ def make_server(review: Review | None, page: Path = PAGE, port: int = 8765, *, c
             host = f'127.0.0.1:{self.server.server_port}'
             origins = self.headers.get_all('Origin', [])
             sites = self.headers.get_all('Sec-Fetch-Site', [])
+            # Browsers may navigate to the app. Only fetches need private JSON.
+            if self.path != '/' and (sites == ['none'] or
+                                     self.headers.get_all('Sec-Fetch-Dest', []) not in ([], ['empty'])):
+                return False
             return (in_period() and self.headers.get_all('Host') == [host]
                     and (origins == ['http://' + host] or (not origins and self.command == 'GET'))
                     and sites in ([], ['same-origin'], ['none']))
@@ -294,7 +305,7 @@ def make_server(review: Review | None, page: Path = PAGE, port: int = 8765, *, c
                 return self.send(403)
             return self.send(200, reply, 'application/json')
 
-    return ThreadingHTTPServer(('127.0.0.1', port), Handler)
+    return _LocalServer(('127.0.0.1', port), Handler)
 
 
 def serve(review: Review | None, port: int = 8765, launch: bool = True, *, catalog=None) -> None:
@@ -310,7 +321,7 @@ def serve(review: Review | None, port: int = 8765, launch: bool = True, *, catal
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False, exit_on_error=False)
     parser.add_argument('--root', type=Path, default=os.environ.get('STL_DATA_DIR') or DEFAULT_ROOT)
     parser.add_argument('--team', help='Exact team name, used only with --series')
     group = parser.add_mutually_exclusive_group()
@@ -319,7 +330,12 @@ def main():
     group.add_argument('--demo', action='store_true', help='Open the standalone fictional HTML without a server.')
     parser.add_argument('--port', type=int, default=8765)
     parser.add_argument('--no-browser', action='store_true')
-    args = parser.parse_args()
+    try:
+        args, extra = parser.parse_known_args()
+    except argparse.ArgumentError:
+        parser.error('Invalid option or value. See --help.')
+    if extra:
+        parser.error('Unexpected arguments. See --help.')
     if not PAGE.is_file():
         parser.error('Run npm --prefix web run build first.')
     if args.team and not args.series:
@@ -332,18 +348,20 @@ def main():
         else:
             webbrowser.open(PAGE.as_uri())
         return
-    if os.environ.get('CI') or os.environ.get('GITHUB_ACTIONS'):
+    if 'CI' in os.environ or 'GITHUB_ACTIONS' in os.environ:
         parser.error('Local inputs are disabled in CI. Use --demo.')
     if not in_period():
         parser.error('The scheduled judging period has closed. Use --demo.')
-    if not (args.root / 'val' / 'series.csv').is_file() or not (args.root / 'meta' / 'games.csv').is_file():
-        parser.error('Missing indexes. Set STL_DATA_DIR to a separate authorized checkout containing both indexes.')
     try:
+        if not args.root.is_absolute() or args.root.resolve().is_relative_to(PROJECT):
+            parser.error('Use an absolute path to a separate authorized checkout.')
+        if not (args.root / 'val' / 'series.csv').is_file() or not (args.root / 'meta' / 'games.csv').is_file():
+            parser.error('Missing indexes. Set STL_DATA_DIR to a separate authorized checkout containing both indexes.')
         if args.reference or args.series:
             serve(load(args.root, args.series, args.team or 'Cloud9 GC'), args.port, not args.no_browser)
         else:
             serve(None, args.port, not args.no_browser, catalog=Catalog(args.root))
-    except INPUT_ERRORS:
+    except INPUT_ERRORS + (RuntimeError,):
         parser.error('Review unavailable. Check the external checkout, completed selections and local port.')
 
 

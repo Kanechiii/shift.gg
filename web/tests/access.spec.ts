@@ -4,6 +4,8 @@ import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import demo from '../src/demo.json' with { type: 'json' }
 
+const readText = (path: string) => readFileSync(path, 'utf8').replaceAll('\r\n', '\n').trim()
+
 test('standalone file runs offline with a fictional label on screen and paper', async ({ page, context }) => {
   const requests: string[] = []
   page.on('request', (req) => {
@@ -15,12 +17,32 @@ test('standalone file runs offline with a fictional label on screen and paper', 
   const publicReview = await page.evaluate(() => ({ source: document.documentElement.dataset.source }))
   expect(publicReview.source).toBe('synthetic')
   await expect(page.locator('header')).toContainText('Fictional data')
+  const disclaimer = readText('../README.md').split('\n').find((s) => s.startsWith("Roundnote isn't endorsed"))
+  expect(disclaimer).toBeTruthy()
+  await expect(page.locator('main footer')).toBeVisible()
+  await expect(page.locator('main footer')).toHaveText(disclaimer!)
   await page.getByRole('button', { name: 'Compare', exact: true }).click()
   await page.emulateMedia({ media: 'print' })
   await expect(page.getByTestId('print')).toBeVisible()
   await expect(page.getByTestId('print')).toContainText('Fictional data')
-  await expect(page.getByTestId('print').getByText(/isn't endorsed by Riot Games/)).toBeVisible()
+  await expect(page.getByTestId('print').getByText(disclaimer!, { exact: true })).toBeVisible()
   expect(requests).toEqual([])
+})
+test('the standalone build preserves notices for every locked runtime dependency', () => {
+  const notices = readText('../THIRD_PARTY_NOTICES.txt')
+  const html = readText('dist/index.html')
+  for (const text of [readText('../LICENSE'), notices]) {
+    expect(html.includes(text.replaceAll('&', '&amp;').replaceAll('<', '&lt;'))).toBe(true)
+  }
+  const packages: Record<string, { version: string; dev?: boolean }> =
+    JSON.parse(readText('package-lock.json')).packages
+  for (const [path, pkg] of Object.entries(packages)) {
+    if (!path || pkg.dev) continue
+    expect(path).toMatch(/^node_modules\/(?:@[\w-]+\/)?[\w.-]+$/)
+    const label = path.slice('node_modules/'.length) + ' ' + pkg.version
+    expect(notices.includes(label), label).toBe(true)
+    expect(notices.includes(readText(path + '/LICENSE')), label).toBe(true)
+  }
 })
 test('one-file build includes fictional fixture and attribution only', () => {
   expect(readdirSync('dist')).toEqual(['index.html'])

@@ -61,9 +61,10 @@ def test_partial_sample_stops_before_reading_feeds(sample, capsys):
 
 
 @pytest.mark.parametrize('key', ['CI', 'GITHUB_ACTIONS'])
-def test_ci_refuses_even_an_explicit_source_before_reading_any_files(sample, key, monkeypatch, capsys):
+@pytest.mark.parametrize('value', ['true', ''])
+def test_ci_refuses_even_an_explicit_source_before_reading_any_files(sample, key, value, monkeypatch, capsys):
     from scout import preflight
-    monkeypatch.setenv(key, 'true')
+    monkeypatch.setenv(key, value)
     monkeypatch.setattr(Path, 'open', lambda *args: pytest.fail('CI must never open local files'))
     assert preflight.main() == 1
     assert 'CI' in capsys.readouterr().out
