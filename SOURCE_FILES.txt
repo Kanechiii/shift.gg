@@ -16,6 +16,7 @@ SETUP.md
 SOURCE_FILES.txt
 THIRD_PARTY_NOTICES.txt
 VERIFICATION.md
+docs/desktop.md
 requirements-dev.txt
 requirements.txt
 schema/review.json
@@ -28,6 +29,7 @@ scout/serve.py
 tests/conftest.py
 tests/fictional_server.py
 tests/test_catalog.py
+tests/test_desktop.py
 tests/test_git_guard.py
 tests/test_importer.py
 tests/test_preflight.py
@@ -35,6 +37,8 @@ tests/test_profile.py
 tests/test_prompts.py
 tests/test_server.py
 tests/test_setup.py
+tools/desktop.py
+tools/desktop_smoke.py
 tools/git_guard.py
 tools/profile_backend.py
 tools/prompt_check.py

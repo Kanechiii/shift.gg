@@ -1,10 +1,10 @@
 # Roundnote verification
 
-**612 fictional checks passed on Linux.** The two optional private checks were skipped for this revision.
+**625 fictional checks passed on Linux.** The two optional private checks were skipped for this revision.
 
 | Scope | Passed | What the checks cover |
 | --- | ---: | --- |
-| Python | 414 | 240 importer, catalog and server checks, 90 Git checks, 48 prompt checks, 12 input checks, 19 setup checks and 5 benchmark checks. |
+| Python | 427 | 240 importer, catalog and server checks, 90 Git checks, 48 prompt checks, 12 input checks, 19 setup checks, 5 benchmark checks and 13 desktop packaging checks. |
 | TypeScript | 94 | Catalog and review validation, round identities, team totals, stable game labels, the five-metre radius, rounded ranges, one-cast sensitivity, timing, counterexamples, coverage gaps, ranked pairs and loadout groups. |
 | Chromium | 104 | Four views at 12 widths from 320 to 1440 px. Offline art, keyboard navigation, chart labels, picker recovery, evidence links and all twelve questions on A4 with two marked rounds and a short note. |
 | Local reference | Skipped | Reconcile results, timing, possession and coverage for completed games. Check the picker, grid, both periods, review questions, marked rounds, private print view and loopback requests. |
@@ -22,6 +22,10 @@ The fictional verifier starts the Python picker on a fresh loopback port. It gen
 The test allows only the page, catalog and selection requests. It checks for browser errors, cookies and web storage. The test server accepts no arguments and stops when its input pipe closes. The browser test skips without the verifier's Python interpreter or after the local service cutoff.
 
 On Linux, Playwright also passed 98 tests each in Firefox and WebKit. The six tests that generate PDF files ran in Chromium only. A separate axe-core 4.14.1 scan found no violations in the four offline views and the brief dialog at 390 and 1440 px using WCAG A and AA rules through 2.2. Hands-on checks remain open below.
+
+## Desktop previews
+
+The [desktop builder](docs/desktop.md) limits the native bundle to the window configuration and one reviewed fictional page. Tests check digest failures, complete license notices, exact archive contents, executable permissions, host selection and checksums. The Linux x64 window showed the fictional review and the native check navigated all four views. The portable ZIP opened offline in Chromium, Firefox and WebKit on Linux. See the workflow run for each candidate’s native results. Signing, notarization and manual desktop checks remain open.
 
 ## Coaching checks
 

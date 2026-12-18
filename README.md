@@ -2,11 +2,11 @@
 
 **Trace team results, utility patterns and Operator possession back to completed VALORANT rounds.** Built for Category 1 of the Cloud9 × JetBrains hackathon. Roundnote works at team level and keeps a coach’s interpretation separate from the measurements.
 
-[Windows and PyCharm setup](SETUP.md) · [Agent workflow](AI_SHOWCASE.md) · [Test results](VERIFICATION.md) · [Project rules](AGENTS.md)
+[Desktop previews](docs/desktop.md) · [Windows and PyCharm setup](SETUP.md) · [Agent workflow](AI_SHOWCASE.md) · [Test results](VERIFICATION.md) · [Project rules](AGENTS.md)
 
 ## Try the fictional case
 
-Open `web/dist/index.html` from the ZIP, or run `npm --prefix web ci` and `npm --prefix web run build` from a source checkout. The page runs offline.
+Extract the portable preview ZIP and open `Roundnote/index.html`. From source, run `npm --prefix web ci` and `npm --prefix web run build`, then open `web/dist/index.html`. The page runs offline.
 
 1. In **Team**, review results across the selected matches. Select **Meridian defense** to open its utility.
 2. In **Review focus**, choose **Open 7 exceptions**. The same area contains 21 of 30 earlier casts and 3 of 10 latest casts. **Could one cast change it?** checks whether the latest share could reach the earlier range.
