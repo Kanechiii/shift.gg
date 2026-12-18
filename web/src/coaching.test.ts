@@ -236,23 +236,27 @@ test('sensitivity describes a bounded change when every cast is on the same side
   for (const result of [outside, inside]) expect(result.answer).toMatch(/at most one/i)
 })
 
-test('a pooled sample cannot hide a small game in the range and consistency answers', () => {
+test('a pooled sample cannot hide a small game in the area and range comparisons', () => {
   const s = sample([...game(1, 1, 1), ...game(2, 12, 20), ...game(3, 4, 12)])
   expect(assess(s).level).toBe('thin')
   const q = questions(s)
   expect(q.variation.answer).toContain('60–100%')
-  for (const finding of [q.variation, q.consistency, q.sensitivity])
+  for (const finding of [q.area, q.variation, q.consistency, q.sensitivity])
     expect.soft(finding.advice).toContain(assess(s).reason)
+  expect(reviewFocus(s).link).toBeUndefined()
+  expect(practice(s)).toBeNull()
   expect(splitGames(s)?.small).toBe(true)
 })
 
-test('range and consistency flag unreliable positions even with ten reliable casts per game', () => {
+test('comparisons flag unreliable positions even with ten reliable casts per game', () => {
   const lost = { ...game(3, 1, 11)[10], casts: [{ ...seed.casts[0], point: null }] }
   const s = sample([...three, lost])
   expect(assess(s).level).toBe('gaps')
   const q = questions(s)
-  for (const finding of [q.variation, q.consistency, q.sensitivity])
+  for (const finding of [q.area, q.variation, q.consistency, q.sensitivity])
     expect.soft(finding.advice).toContain(assess(s).reason)
+  expect(reviewFocus(s).link).toBeUndefined()
+  expect(practice(s)).toBeNull()
 })
 
 test('tied timing bands open all leaders in round order and omit nonleaders', () => {

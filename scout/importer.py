@@ -101,19 +101,35 @@ def game_clock(game, starts):
 
 def status(snapshot: dict) -> str:
     """One team, one freeze-end observation. Incomplete negatives are inconclusive."""
-    players = snapshot.get('players') or []
-    ids = {p.get('id') for p in players}
-    complete = len(players) == len(ids) == 5 and all(ids)
+    players = snapshot.get('players')
+    if not isinstance(players, list):
+        return 'unknown'
+    ids = Counter(p['id'] for p in players if isinstance(p, dict)
+                  and isinstance(p.get('id'), str) and p['id'])
+    complete = len(players) == len(ids) == 5
     for p in players:
-        items = (p.get('inventory') or {}).get('items') or []
-        if not items:
+        if not isinstance(p, dict) or not isinstance(p.get('id'), str) or ids[p['id']] != 1:
+            continue
+        inventory = p.get('inventory')
+        items = inventory.get('items') if isinstance(inventory, dict) else None
+        if not isinstance(items, list) or not items:
             complete = False
+            continue
+        operator = set()
         for item in items:
-            quantity = item.get('quantity')
-            if not item.get('id') or type(quantity) is not int or quantity < 0:
+            if not isinstance(item, dict) or not isinstance(item.get('id'), str) or not item['id']:
                 complete = False
-            elif item['id'] == 'operator' and quantity > 0:
-                return 'with'
+                continue
+            quantity = item.get('quantity')
+            valid = type(quantity) is int and quantity >= 0
+            if not valid:
+                complete = False
+            if item['id'] == 'operator':
+                operator.add(quantity > 0 if valid else None)
+        if operator == {True}:
+            return 'with'
+        if len(operator) > 1:
+            complete = False
     return 'without' if complete else 'unknown'
 
 
@@ -157,15 +173,18 @@ def _origin(row):
 
 def _joined(supplement, gid, cast):
     event_id, actor, ability, at = cast
-    origin = supplement.get((gid, event_id))
-    if origin and (origin.player, origin.ability, origin.at) == (actor, ability, at):
+    origin = supplement.get((gid, event_id, at))
+    if origin and (origin.player, origin.ability) == (actor, ability):
         return origin
     return None
 
 
 def _plants(team, absent=None):
-    counts = [obj.get('completionCount') for obj in team.get('objectives') or []
-              if obj.get('type') == 'plantBomb']
+    objectives = team.get('objectives', [])
+    if not isinstance(objectives, list) or any(not isinstance(obj, dict) or not isinstance(obj.get('type'), str)
+                                               or not obj['type'] for obj in objectives):
+        return None
+    counts = [obj.get('completionCount') for obj in objectives if obj['type'] == 'plantBomb']
     if not counts:
         return absent
     if len(counts) == 1 and type(counts[0]) is int and counts[0] >= 0:
@@ -177,6 +196,29 @@ def _team_pair(teams, expected):
     return (isinstance(teams, list) and len(teams) == 2
             and all(isinstance(t, dict) and isinstance(t.get('id'), str) for t in teams)
             and {t['id'] for t in teams} == expected)
+
+
+def _live_round(segments, rid):
+    if not isinstance(segments, list):
+        return False
+    matches = [s for s in segments if isinstance(s, dict) and s.get('id') == rid and s.get('type') == 'round']
+    return len(matches) == 1 and matches[0].get('finished') is False
+
+
+def _roster(team):
+    players = team.get('players')
+    if not isinstance(players, list) or len(players) != 5:
+        return {}
+    roster = {}
+    for player in players:
+        if not isinstance(player, dict):
+            return {}
+        pid, character = player.get('id'), player.get('character')
+        name = character.get('name') if isinstance(character, dict) else None
+        if not isinstance(pid, str) or not pid or pid in roster or not isinstance(name, str) or not name:
+            return {}
+        roster[pid] = name
+    return roster
 
 
 def _completed_rounds(game, expected, review):
@@ -273,15 +315,17 @@ class Session:
         if kind in ('game-started-round', 'game-ended-round', 'game-!started-round', 'game-!ended-round'):
             key = actor, target
             if kind == 'game-!started-round':
-                self.times.pop(key, None)
+                self.times[key] = {'start_reversed': True}
                 if key == self.active:
                     self.active = None
             elif kind == 'game-!ended-round':
                 self.times[key].pop('end', None)
+                self.times[key]['end_reversed'] = True
             elif kind == 'game-started-round':
                 self.times[key] = {'start': at, 'casts': []}
                 self.active = key
             else:
+                self.times[key].pop('end_reversed', None)
                 self.times[key]['end'] = at
         if self.active and kind in ('player-used-ability', 'player-!used-ability'):
             events = self.times[self.active]['casts']
@@ -309,11 +353,11 @@ class Session:
             elif (self.valid and kind == 'round-ended-freezetime' and self.active == (gid, actor)
                   and game.get('started') is True and game.get('finished') is False
                   and _team_pair(game.get('teams'), self.team_ids(gid))
-                  and isinstance(game.get('segments'), list)
-                  and any(isinstance(seg, dict) and seg.get('id') == actor and seg.get('finished') is False
-                          for seg in game['segments'])):
+                  and _live_round(game.get('segments'), actor)):
                 window = self.times[gid, actor]
-                window['freeze'] = at
+                # A correction must reverse the old boundary before replacing it.
+                if window.setdefault('freeze', at) != at:
+                    window['freeze'] = None
                 for team in game['teams']:
                     observed = window.setdefault('inventory', {}).setdefault(team['id'], set())
                     observed.add(status(team))
@@ -336,10 +380,13 @@ class Session:
             rounds = _completed_rounds(g, self.team_ids(gid), review)
             if not rounds:
                 continue
-            # Check surviving events only, after applying round and ability reversals.
-            mapped = any(_joined(self.supplement, gid, cast)
-                         for r in rounds for cast in self.times[gid, r['id']].get('casts', []))
-            starts = [self.times[gid, r['id']].get('start') for r in rounds]
+            # Missing observations can leave the final score intact. An explicit
+            # reversal of a round still counted in that score cannot.
+            windows = [self.times[gid, r['id']] for r in rounds]
+            if any('start_reversed' in w or 'end_reversed' in w for w in windows):
+                review.warn(Diagnostic.SCORE)
+                continue
+            starts = [w.get('start') for w in windows]
             started_at, day = game_clock(g, starts)
             if started_at is None:
                 review.warn(Diagnostic.CLOCK)
@@ -347,23 +394,22 @@ class Session:
                 if t['id'] != entry.team_id:
                     continue
                 tid = t['id']
-                players = t.get('players') or []
-                roster = {p['id']: (p.get('character') or {}).get('name', '') for p in players
-                          if isinstance(p.get('id'), str) and p['id']}
+                roster = _roster(t)
                 agents = list(roster.values())
                 results = team_results(g['teams'], rounds, t)
-                for r in rounds:
+                mapped = False
+                game_rows = []
+                for r, times in zip(rounds, windows):
                     rid = r['id']
                     side = next((x.get('side') for x in r['teams'] if x['id'] == tid), None)
                     sides = [x.get('side') for x in r['teams']]
                     if 'attacker' not in sides or 'defender' not in sides:
                         review.warn(Diagnostic.TEAMS)
                         continue
-                    times = self.times[gid, rid]
-                    valid = all(k in times for k in ('start', 'freeze', 'end')) and times['start'] <= times['freeze'] <= \
-                            times['end']
+                    valid = (all(times.get(k) is not None for k in ('start', 'freeze', 'end'))
+                             and times['start'] <= times['freeze'] <= times['end'])
                     issue = '' if valid else BOUNDARY
-                    if len(players) != 5 or len(agents) != 5 or not all(agents):
+                    if not roster:
                         issue = ' · '.join(filter(None, (issue, ROSTER)))
                     observed = times.get('inventory', {}).get(tid, set())
                     stock = next(iter(observed)) if valid and len(observed) == 1 else 'unknown'
@@ -374,28 +420,33 @@ class Session:
                         review.warn(Diagnostic.RESULTS)
                     if stock == 'unknown' or loadout is None:
                         review.warn(Diagnostic.BUY)
-                    if not issue and not mapped:
-                        issue = SUPPLEMENT
                     seen = []
-                    if valid:
+                    if valid and roster:
                         for cast in times['casts']:
                             _, actor, ability, at = cast
-                            if not roster.get(actor) or not ability:
+                            if (actor not in roster or not isinstance(ability, str) or not ability
+                                    or not times['start'] <= at < times['freeze']):
                                 continue
                             origin = _joined(self.supplement, gid, cast)
+                            mapped |= origin is not None
                             point = origin.point if origin else None
                             seen.append(dict(agent=roster[actor], ability=ability, second=at - times['start'],
                                              quality='ok' if point is not None else None, point=point))
-                    casts = points(seen, times['freeze'] - times['start']) if valid else []
+                    casts = points(seen)
                     if any(cast['point'] is None for cast in casts):
                         review.warn(Diagnostic.ORIGIN)
-                    review.rounds.append(dict(
+                    game_rows.append(dict(
                         key=json.dumps(['val', series, session, gid, rid, tid], separators=(',', ':')),
                         match=series, game=gid, team=entry.team, teamId=tid,
                         date=day, startedAt=started_at, session=session,
                         patch=entry.patch, map=expected_map, number=r['sequenceNumber'], side=side,
                         won=won, planted=planted, loadout=loadout,
-                        agents=list(filter(None, agents)), issue=issue, inventory=stock, casts=casts))
+                        agents=agents.copy(), issue=issue, inventory=stock, casts=casts))
+                # Only a surviving, in-window team cast can confirm this game's source.
+                if not mapped:
+                    for row in game_rows:
+                        row['issue'] = row['issue'] or SUPPLEMENT
+                review.rounds.extend(game_rows)
 
 
 def _sessions(path, entry, supplement):
@@ -429,9 +480,36 @@ def _read_supplement(root, entry):
         games = {gid for _, gid in entry.games}
         for row in stream(extra):
             if row.get('in_grid') is True and row.get('grid_event_id') and row.get('game_id') in games:
-                key = row['game_id'], row['grid_event_id']
-                supplement[key] = None if key in supplement else _origin(row)
+                origin = _origin(row)
+                if origin is not None:
+                    key = row['game_id'], row['grid_event_id'], origin.at
+                    supplement[key] = None if key in supplement else origin
     return supplement
+
+
+def _resolve_sessions(path, entry, supplement):
+    # The supplement has no session number. Only defer sessions sharing a game
+    # ID so a single observation cannot be credited to two identical casts.
+    counts = Counter(gid for _, gid in entry.games)
+    repeated = {gid for gid, count in counts.items() if count > 1}
+    pending = []
+    seen = set()
+    for session in _sessions(path, entry, supplement):
+        if not session.valid or not supplement or repeated.isdisjoint(session.games):
+            yield session
+            continue
+        session.event_ids.clear()
+        for (gid, _), window in session.times.items():
+            if gid not in repeated or gid not in session.games:
+                continue
+            for cast in window.get('casts', ()):
+                if _joined(supplement, gid, cast):
+                    key = gid, cast[0], cast[3]
+                    if key in seen:
+                        supplement[key] = None
+                    seen.add(key)
+        pending.append(session)
+    yield from pending
 
 
 def _load_selected(root: Path, entries: list[Entry]) -> Review:
@@ -443,7 +521,7 @@ def _load_selected(root: Path, entries: list[Entry]) -> Review:
             supplement = _read_supplement(root, entry)
             first = len(review.rounds)
             found = False
-            for session in _sessions(path, entry, supplement):
+            for session in _resolve_sessions(path, entry, supplement):
                 if session.games:
                     found |= session.valid
                     session.finish(review)

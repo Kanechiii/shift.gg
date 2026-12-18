@@ -38,6 +38,16 @@ test('keep the baseline fixed, include the radius boundary and sort chronologica
   expect(s.matches.map((x) => x.hits)).toEqual([2, 0])
   expect(run([row(1, [2, 0])]).center).toBeNull()
 })
+test('the inclusive five-metre boundary survives decimal coordinate subtraction', () => {
+  // 300 cm east and 400 cm north is exactly 500 cm from the original cast.
+  const s = run([
+    row(1, [4.05, 4.05]),
+    row(7, [7.05, 8.05]),
+    row(8, [7.05, 8.050001]),
+  ])
+  expect(s.points.map((p) => p.inside)).toEqual([true, true, false])
+  expect(s.heldOut).toEqual({ hits: 1, qualified: 2 })
+})
 test('coverage and inventory denominators remain independent', () => {
   const s = run([
     row(1, [0, 0]),
@@ -169,4 +179,12 @@ test('daily numbering spans the team’s other maps but excludes other teams', (
     })
   const s = run([game(1), game(2, { teamId: 'unrelated' }), game(3, { map: 'Other map' }), game(4)])
   expect(s.matches.map((m) => m.suffix)).toEqual([' · G1', ' · G3'])
+})
+
+test('an unselected patch cannot change game labels, evidence or the held-out comparison', () => {
+  const shared = { date: '2026-11-06', game: 'same-id' }
+  const first = row(1, [0, 0], 'with', { ...shared, startedAt: 100 })
+  const second = row(7, [6, 0], 'without', { ...shared, startedAt: 200 })
+  const other = row(3, [10, 0], 'with', { ...shared, startedAt: null, match: 'other', patch: 'unselected' })
+  expect(run([first, other, second])).toEqual(run([first, second]))
 })

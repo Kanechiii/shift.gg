@@ -31,7 +31,7 @@ export type Link = {
 export type Finding = { answer: string; advice: string; link?: Link }
 const caution = (size: number) => (size < 10 ? 'Small sample. ' : '')
 
-function area(s: Summary): Finding {
+function area(s: Summary, warning: string): Finding {
   const latest = s.matches.at(-1)
   if (!latest || !s.center)
     return {
@@ -48,7 +48,7 @@ function area(s: Summary): Finding {
   return {
     answer: `The area contained ${s.hits - latest.hits}/${before} earlier casts and ${latest.hits}/${latest.qualified} in the latest game.`,
     advice:
-      caution(Math.min(before, latest.qualified)) +
+      (warning || caution(Math.min(before, latest.qualified))) +
       (exceptions
         ? 'Compare the latest exceptions with earlier repeats. Check whether timing also changed.'
         : 'All recent observations were inside. Check another game before calling this a pattern.'),
@@ -276,7 +276,7 @@ export function questions(
   const warning = coverage ? coverage.reason + ' ' : ''
   const range = variation(periods, exploratory, warning)
   return {
-    area: exploratory ? range : area(s),
+    area: exploratory ? range : area(s, warning),
     variation: range,
     sensitivity: exploratory ? range : sensitivity(s, periods),
     consistency: exploratory ? range : consistency(s, periods, warning),
