@@ -348,13 +348,16 @@ def test_nonfinite_catalog_rejected(tmp_path):
 
 
 @pytest.mark.parametrize('flag', ['CI', 'GITHUB_ACTIONS'])
-def test_ci_allows_offline_demo_and_rejects_local_launcher(tmp_path, monkeypatch, capsys, flag):
+@pytest.mark.parametrize('value', ['true', ''])
+def test_ci_allows_offline_demo_and_rejects_local_launcher(tmp_path, monkeypatch, capsys, flag, value):
     from scout import serve
     import sys
     page = tmp_path / 'index.html'
     page.write_text('<head></head>', encoding='utf-8')
     monkeypatch.setattr(serve, 'PAGE', page)
-    monkeypatch.setenv(flag, 'true')
+    for name in ('CI', 'GITHUB_ACTIONS'):
+        monkeypatch.delenv(name, raising=False)
+    monkeypatch.setenv(flag, value)
     monkeypatch.setenv('STL_DATA_DIR', str(tmp_path / 'private-folder'))
     monkeypatch.setattr(sys, 'argv', ['scout.serve', '--demo', '--no-browser'])
     serve.main()
@@ -465,17 +468,34 @@ def test_ambiguous_headers_never_select_a_sample(picker, header):
         client.close()
 
 
-def test_unexpected_import_failure_is_private_and_releases_picker(picker, monkeypatch, capsys):
-    addr, catalog = picker
+@pytest.mark.parametrize('error, status', [(ValueError, 422), (RuntimeError, 500)])
+def test_import_failure_is_private_and_releases_picker(picker_service, monkeypatch, capsys, error, status):
+    service, catalog = picker_service
+    addr = service.server_address
+    handler = service.RequestHandlerClass
+    send = handler.send
+    sent, resume = Event(), Event()
 
     def broken(keys):
-        raise RuntimeError('private-marker')
+        raise error('private-marker')
+
+    def pause_after_error(self, code, *args):
+        send(self, code, *args)
+        if code == status:
+            # Retry after the client sees the error but before send() returns.
+            sent.set()
+            resume.wait(5)
 
     body = '{"keys":["choice-1"]}'
-    with monkeypatch.context() as patch:
-        patch.setattr(catalog, 'select', broken)
-        assert post(addr, body) == (500, '')
-    assert post(addr, body)[0] == 200
+    monkeypatch.setattr(handler, 'send', pause_after_error)
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(catalog, 'select', broken)
+            assert post(addr, body) == (status, '')
+        assert sent.wait(2)
+        assert post(addr, body)[0] == 200
+    finally:
+        resume.set()
     output = capsys.readouterr()
     assert 'private-marker' not in output.out + output.err
 
@@ -631,3 +651,50 @@ def test_future_schema_references_and_tuple_items_use_standard_traversal():
     assert type(validator) is Draft7Validator
     assert validator.is_valid(['sample', 1])
     assert not validator.is_valid([1, 'sample'])
+
+
+@pytest.mark.parametrize('headers', [
+    {'Sec-Fetch-Site': 'none'},
+    {'Sec-Fetch-Site': 'same-origin', 'Sec-Fetch-Dest': 'document'},
+    {'Sec-Fetch-Dest': 'iframe'},
+])
+def test_browser_navigation_cannot_display_private_json(server, picker, headers):
+    addr, catalog = picker
+    for target, path in [(server, '/review.json'), (addr, '/catalog.json')]:
+        status, result, body = fetch(target, path, **headers)
+        assert (status, body) == (403, '')
+        assert result['Cache-Control'] == 'no-store'
+    assert post(addr, '{"keys":["choice-1"]}', **headers) == (403, '')
+    assert not catalog.calls
+    assert fetch(server, '/', **{'Sec-Fetch-Site': 'none', 'Sec-Fetch-Dest': 'document'})[0] == 200
+    assert fetch(server, '/review.json', **{'Sec-Fetch-Site': 'same-origin', 'Sec-Fetch-Dest': 'empty'})[0] == 200
+
+
+def test_unexpected_handler_error_never_logs_request_or_traceback(picker_service, monkeypatch, capsys):
+    from http.client import RemoteDisconnected
+
+    service, _ = picker_service
+
+    def unavailable(self):
+        raise RuntimeError('fictional-private-marker')
+
+    with monkeypatch.context() as patch:
+        patch.setattr(service.RequestHandlerClass, 'do_GET', unavailable)
+        with pytest.raises((RemoteDisconnected, ConnectionError)):
+            fetch(service.server_address, '/catalog.json')
+    assert fetch(service.server_address, '/catalog.json')[0] == 200
+    output = capsys.readouterr()
+    for text in ('fictional-private-marker', 'Traceback', __file__):
+        assert text not in output.out + output.err
+
+
+@pytest.mark.parametrize('args', [['--port', 'fictional-private-marker'], ['--no-browser', 'fictional-private-marker']])
+def test_launcher_rejects_invalid_arguments_without_repeating_them(args, monkeypatch, capsys):
+    import sys
+    from scout import serve
+
+    monkeypatch.setattr(sys, 'argv', ['scout.serve', *args])
+    with pytest.raises(SystemExit) as stop:
+        serve.main()
+    assert stop.value.code == 2
+    assert 'fictional-private-marker' not in capsys.readouterr().err

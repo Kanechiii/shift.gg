@@ -19,7 +19,7 @@ def check_header(root, relative):
 
 
 def main():
-    if os.environ.get('CI') or os.environ.get('GITHUB_ACTIONS'):
+    if 'CI' in os.environ or 'GITHUB_ACTIONS' in os.environ:
         print('Local inputs are disabled in CI.')
         return 1
     if not period.in_period():

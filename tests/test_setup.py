@@ -104,8 +104,11 @@ def test_reference_verification_runs_preflight_before_local_apps(tmp_path, monke
     monkeypatch.setattr(sys, 'argv', ['tools/verify.py', '--reference'])
     monkeypatch.setattr(verify.shutil, 'which', lambda _: 'npm')
     calls = []
+    guards = []
 
     def record(args, env, private=False):
+        if 'tools/git_guard.py' in args:
+            guards.append(args)
         if 'STL_DATA_DIR' in env:
             calls.append((args, private))
 
@@ -113,6 +116,8 @@ def test_reference_verification_runs_preflight_before_local_apps(tmp_path, monke
     verify.main()
     assert calls[0][0][1:] == ['-m', 'scout.preflight']
     assert len(calls) == 3 and all(private for _, private in calls)
+    if (ROOT / '.git').exists() and any('history' in args for args in guards):
+        assert any('--check-manifest' in args for args in guards)
 
 
 def test_windows_setup_keeps_the_starter_separate_and_tests_first():
@@ -165,3 +170,54 @@ def test_ide_guide_separates_source_assistance_and_private_review():
             'web/src/periods.css', 'web/src/periods.test.ts', 'web/tests/periods.spec.ts',
             'web/src/questions.ts'} <= set(manifest)
     assert not any(name.startswith('prompts/') for name in manifest)
+
+
+def test_only_the_explicit_local_verifier_enables_reference_checks(tmp_path, monkeypatch):
+    from tools.verify import test_env
+
+    for key in ('CI', 'GITHUB_ACTIONS'):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv('STL_DATA_DIR', str(tmp_path))
+    monkeypatch.setenv('ROUNDNOTE_REFERENCE', '1')
+    enabled = test_env(False).get('ROUNDNOTE_REFERENCE')
+    assert enabled is None
+    monkeypatch.delenv('ROUNDNOTE_REFERENCE')
+    assert test_env(True)['ROUNDNOTE_REFERENCE'] == '1'
+    monkeypatch.setenv('GITHUB_ACTIONS', '')
+    with pytest.raises(ValueError):
+        test_env(True)
+
+
+def test_private_launcher_failure_never_prints_paths(monkeypatch, capsys):
+    from tools import verify
+
+    def unavailable(*args, **kwargs):
+        raise OSError('private-path-marker')
+
+    monkeypatch.setattr(verify.subprocess, 'run', unavailable)
+    with pytest.raises(SystemExit) as stop:
+        verify.run(['test'], {}, private=True)
+    output = capsys.readouterr()
+    assert 'private-path-marker' not in str(stop.value) + output.out + output.err
+    assert stop.value.__suppress_context__
+
+
+def test_private_verification_requires_separate_temporary_storage(tmp_path, monkeypatch):
+    from tools import verify
+
+    for key in ('CI', 'GITHUB_ACTIONS'):
+        monkeypatch.delenv(key, raising=False)
+    monkeypatch.setenv('STL_DATA_DIR', str(tmp_path))
+    for parent in (ROOT, tmp_path):
+        monkeypatch.setattr(verify, 'gettempdir', lambda: str(parent), raising=False)
+        with pytest.raises(ValueError):
+            verify.test_env(True)
+
+
+def test_verifier_rejects_unexpected_values_without_echoing_them(monkeypatch, capsys):
+    from tools import verify
+
+    monkeypatch.setattr(sys, 'argv', ['tools/verify.py', '--reference=fictional-private-marker'])
+    with pytest.raises(SystemExit):
+        verify.main()
+    assert 'fictional-private-marker' not in capsys.readouterr().err

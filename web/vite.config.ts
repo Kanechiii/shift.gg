@@ -7,6 +7,10 @@ const notices = ['LICENSE', 'THIRD_PARTY_NOTICES.txt']
   .replaceAll('&', '&amp;')
   .replaceAll('<', '&lt;')
 export default defineConfig({
+  // Only explicitly imported assets belong in the fictional preview.
+  publicDir: false,
+  envDir: false,
+  envPrefix: [],
   plugins: [
     viteSingleFile(),
     {

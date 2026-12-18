@@ -5,7 +5,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
-from tempfile import TemporaryDirectory
+from tempfile import TemporaryDirectory, gettempdir
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -14,17 +14,29 @@ def test_env(reference):
     env = os.environ.copy()
     env.update(SCOUT_PYTHON=sys.executable, PYTEST_DISABLE_PLUGIN_AUTOLOAD='1')
     source = env.pop('STL_DATA_DIR', '')
+    env.pop('ROUNDNOTE_REFERENCE', None)
     if reference:
         folder = Path(source)
-        if (env.get('CI') or env.get('GITHUB_ACTIONS') or not folder.is_absolute()
-                or folder.resolve().is_relative_to(ROOT) or not folder.is_dir()):
+        if 'CI' in env or 'GITHUB_ACTIONS' in env or not folder.is_absolute():
             raise ValueError('Use a separate, absolute STL_DATA_DIR on an authorized local machine.')
+        scratch = Path(gettempdir()).resolve()
+        folder = folder.resolve()
+        if (folder.is_relative_to(ROOT) or not folder.is_dir()
+                or scratch.is_relative_to(ROOT) or scratch.is_relative_to(folder)):
+            raise ValueError('Keep temporary output outside the application and data checkouts.')
         env['STL_DATA_DIR'] = source
+        env['ROUNDNOTE_REFERENCE'] = '1'
     return env
 
 
 def run(args, env, private=False):
-    result = subprocess.run(args, cwd=ROOT, env=env, capture_output=private)
+    output = subprocess.DEVNULL if private else None
+    try:
+        result = subprocess.run(args, cwd=ROOT, env=env, stdout=output, stderr=output)
+    except OSError:
+        if private:
+            raise SystemExit('Local check could not start. Check the local setup.') from None
+        raise
     if result.returncode:
         if private:
             raise SystemExit('Local check failed. Keep diagnostic details private and check access and inputs.')
@@ -32,16 +44,21 @@ def run(args, env, private=False):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False, exit_on_error=False)
     parser.add_argument('--reference', action='store_true', help='Also verify the authorized four-series sample.')
-    args = parser.parse_args()
+    try:
+        args, extra = parser.parse_known_args()
+    except argparse.ArgumentError:
+        parser.error('Use --reference without a value.')
+    if extra:
+        parser.error('Unexpected arguments. See --help.')
     env = test_env(False)
     local = None
     if args.reference:
         try:
             local = test_env(True)
-        except ValueError as error:
-            parser.error(str(error))
+        except (OSError, RuntimeError, ValueError):
+            parser.error('Use a separate absolute STL_DATA_DIR and external temporary storage outside CI.')
     npm = shutil.which('npm.cmd' if os.name == 'nt' else 'npm')
     if not npm:
         parser.error('Install Node.js with npm before running the checks.')
@@ -49,14 +66,15 @@ def main():
     python = sys.executable
     if (ROOT / '.git').exists():
         guard = [python, '-I', 'tools/git_guard.py']
-        run([*guard, 'staged'], env)
         refs = subprocess.run(['git', 'for-each-ref', '--format=%(objectname)'],
                               cwd=ROOT, capture_output=True, check=True)
         if refs.stdout.strip() or subprocess.run(['git', 'rev-parse', '--verify', 'HEAD'],
                                                  cwd=ROOT, capture_output=True).returncode == 0:
+            run([*guard, 'staged', '--check-manifest'], env)
             run([*guard, 'history', '--all'], env)
             run([*guard, 'hooks'], env)
         else:
+            run([*guard, 'staged'], env)
             print('New repository. Check history after the first commit.', flush=True)
     else:
         print('Source archive. Initialize Git to enable index and history checks.', flush=True)

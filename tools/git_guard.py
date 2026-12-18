@@ -43,7 +43,7 @@ SOURCE = re.compile(
 )
 UNSAFE_NAME = re.compile(
     r"/(?:\.|(?:AGENTS|README|LICENSE[^/]*)\.md$)|\.\."
-    r"|\.(?:csv|jsonl?|tsv|zst|parquet|sqlite\w*|log|zip|duckdb|env)\.", re.I,
+    r"|\.(?:csv|jsonl?|tsv|zst|parquet|sqlite\w*|log|zip|duckdb|env|db|pdf|key|pem)\.", re.I,
 )
 # Match material embedded in otherwise approved source, even in commit messages.
 STARTER = re.compile(
@@ -209,9 +209,17 @@ def hooks():
     print("Both Git hooks use the project interpreter and match the executable index entries.")
 
 
-def staged(show=True, *, preflight=False):
+def staged(show=True, *, preflight=False, check_manifest=False):
     names = git("diff", "--cached", "--name-only", "-z", "--no-renames", "--no-ext-diff")
-    check_blobs(entries(git("ls-files", "--stage", "-z"), index=True))
+    indexed = dict(entries(git("ls-files", "--stage", "-z"), index=True))
+    check_blobs(indexed.items())
+    if check_manifest:
+        if "SOURCE_FILES.txt" not in indexed:
+            raise Blocked("Missing staged source manifest.")
+        listed = git("show", ":SOURCE_FILES.txt").decode("utf-8-sig").splitlines()
+        if sorted(listed) != sorted(indexed):
+            raise Blocked("The staged source manifest must list every indexed file exactly once.")
+        print(f"Verified {len(indexed)} source manifest entries against the index.")
     if git("diff", "--cached", "--name-only", "--diff-filter=D", "--no-renames", "--", ".aiignore"):
         raise Blocked("Keep the JetBrains exclusions in the project.")
     if not preflight and git("ls-files", "--", ".aiignore"):
@@ -336,7 +344,7 @@ def main(argv=None):
     modes = parser.add_subparsers(dest="mode", required=True)
     modes.add_parser("install")
     modes.add_parser("hooks")
-    modes.add_parser("staged")
+    modes.add_parser("staged").add_argument("--check-manifest", action="store_true")
     modes.add_parser("history").add_argument("--all", action="store_true")
     add = modes.add_parser("stage")
     add.add_argument("--dry-run", action="store_true")
@@ -354,7 +362,7 @@ def main(argv=None):
         elif args.mode == "hooks":
             hooks()
         elif args.mode == "staged":
-            staged()
+            staged(check_manifest=args.check_manifest)
         elif args.mode == "stage":
             stage(args.paths, args.manifest, args.dry_run)
         elif args.mode == "history":

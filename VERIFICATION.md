@@ -1,12 +1,12 @@
 # Roundnote verification
 
-**574 fictional checks passed on Linux.** The two optional private checks were skipped for this revision.
+**599 fictional checks passed on Linux.** The two optional private checks were skipped for this revision.
 
 | Scope | Passed | What the checks cover |
 | --- | ---: | --- |
-| Python | 390 | 231 importer, catalog and server checks, 83 Git checks, 48 prompt checks, 10 input checks, 13 setup checks and 5 benchmark checks. |
-| TypeScript | 87 | Team totals, stable game labels, the five-metre radius, rounded ranges, one-cast sensitivity, timing, counterexamples, coverage gaps, cross-match comparisons, ranked pairs and loadout groups. |
-| Chromium | 97 | Four views at 12 widths from 320 to 1440 px. Offline art, three fictional maps, keyboard navigation, dialog actions, zoom counts, period filters, evidence links, draft recovery and all twelve questions on A4 with two marked rounds and a short note. |
+| Python | 412 | 240 importer, catalog and server checks, 90 Git checks, 48 prompt checks, 12 input checks, 17 setup checks and 5 benchmark checks. |
+| TypeScript | 89 | Team totals, stable game labels, the five-metre radius, rounded ranges, one-cast sensitivity, timing, counterexamples, coverage gaps, cross-match comparisons, ranked pairs and loadout groups. |
+| Chromium | 98 | Four views at 12 widths from 320 to 1440 px. Offline art, three fictional maps, keyboard navigation, dialog actions, zoom counts, period filters, evidence links, draft recovery and all twelve questions on A4 with two marked rounds and a short note. |
 | Local reference | Skipped | Reconcile results, timing, possession and coverage for completed games. Check the picker, grid, both periods, review questions, marked rounds, private print view and loopback requests. |
 
 ## Repeat locally
@@ -23,7 +23,7 @@ In additional local checks, the time ranking agreed with an exhaustive search ac
 
 ## Backend checks
 
-Run `python -m pytest -q tests/test_server.py` to repeat 70 fictional server checks. They cover conflicting observations, 100 rejected requests followed by a valid selection, late and incomplete bodies, idle connections, interrupted responses, concurrent selections and three starts on the same loopback port. The picker accepts up to 4096 bytes per selection. For early rejections it sends the status first, then discards at most 64 KiB of incoming socket data for up to half a second.
+Run `python -m pytest -q tests/test_server.py` to repeat 79 fictional server checks. They cover conflicting observations, 100 rejected requests followed by a valid selection, late and incomplete bodies, idle connections, interrupted responses, concurrent selections and three starts on the same loopback port. Two checks pause the server after an import error reaches the client. An immediate retry succeeds for both invalid inputs and unexpected failures. The picker accepts up to 4096 bytes per selection. For early rejections it sends the status first, then discards at most 64 KiB of incoming socket data for up to half a second.
 
 The full verifier supplies its Python interpreter to the TypeScript suite. One test generates eight fictional 13–11 games in a temporary directory, imports them and validates the encoded review against the shared schema. The dashboard calculations recover 104 wins in 192 rounds, 96 attacking casts and 12 latest-game hits. Moving one cast would change the comparison, so the automatic review shortcut stays unavailable. Standalone web tests skip this check without `SCOUT_PYTHON`.
 
@@ -49,6 +49,27 @@ For eight matches, the 95th percentile total fell from 41.53 to 26.29 ms. All 25
 
 Separate runs measured peak traced Python allocations of 0.180 MiB during decompression and 0.477 MiB for the full eight-match operation. After 100 additional imports and garbage collection, live allocations rose by about 11 KiB. Weak references confirmed the release of every review. The command reports a shorter ten-import delta that can vary with interpreter allocations. These measurements exclude native memory, fixture generation and browser rendering. Performance with licensed inputs remains unknown.
 
+## Privacy and release review
+
+The development repository stays private. The following checks use synthetic fixtures or application source. They do not establish eligibility or grant publication rights.
+
+| Check | Evidence |
+| --- | --- |
+| Source | The verifier compares the staged manifest with every indexed path and scans reachable history, including deleted files. Separate tests reject duplicate and missing entries, extra source, disguised exports and changed hook permissions. |
+| Browser | At 390 and 1440 px, an eight-match fictional review used only the loopback page, catalog and selection endpoints. Chromium recorded no cookies, web storage, IndexedDB databases or Cache Storage entries. A direct browser visit to the catalog returned an empty 403. Other local processes can still reach the service. |
+| Test isolation | A data path alone left both private tests skipped. A simulated local launcher failure started no separate preview server and left no Playwright diagnostic files. Private test output is discarded. The verifier keeps temporary browser output outside both checkouts. |
+| Offline build | A temporary build ignored a fictional file in the public folder and a marker in a local environment file. The standalone build contains one HTML file. Chromium checked the full Riot disclaimer on screen and on paper. |
+| Licenses | The standalone build includes the project license and the notices for React, React DOM, Scheduler, Lucide and Inter. The browser suite checks locked runtime versions and installed license text. The original code and fictional fixtures use MIT. The organizer materials remain separate. |
+
+On 18 December 2026, `npm audit` covered 112 packages and `pip-audit` checked 13 installed Python distributions, including pip. Neither reported a known advisory. Repeat both checks against the versions used for release. Repository alert panels were unavailable during this review.
+
+### Before public release
+
+1. Have a second team member inspect a fresh source-only copy of the reviewed commit against `SOURCE_FILES.txt`. Check the artwork, fictional fixture, licenses, history and generated HTML. Record the commit and reviewer privately. Keep reports, local data, credentials, IDE state and development history out of the release copy.
+2. Confirm ownership and permissions for the [generated cover and workflow evidence](AI_SHOWCASE.md). The pinned cover was unchanged and had no visible official marks. The hash verifies the file identity only. Confirm JetBrains entitlement, actual tool use and [AI data settings](https://www.jetbrains.com/help/ai-assistant/how-we-handle-your-code-and-data.html) separately.
+3. Confirm team eligibility, registration and the authorized representative. Resolve [Riot registration and audit](https://developer.riotgames.com/policies/general) and [VALORANT policy](https://developer.riotgames.com/docs/valorant) questions before distribution. Retain completed team review only. Recheck the [organizer license](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md) before any private use.
+4. Obtain explicit release approval. Use the [current submission rules](https://cloud9.devpost.com/rules) to check the separate public repository, visible open-source license, free judge access, working demo or build, English description and methodology, JetBrains evidence and public YouTube demonstration. Include a direct link to the workflow story for the bonus prize. Keep the public demo fictional.
+
 ## Tool record
 
 The Linux run used Python 3.12, Node.js 24 and Chromium 158. Earlier source checks used PyCharm Community 2022.3.3 command-line tools. Reinspection cleared the verifier control-flow warning. Remaining suggestions concern spelling, test doubles, XML aliases and regular expressions. The IDE also warned about a package catalog refresh and the optional Zstandard CFFI skeleton. Dependency installation and compressed-stream tests succeeded separately.
@@ -67,4 +88,3 @@ Additional offline Chromium checks at 320 and 390 px verified keyboard navigatio
 - Partial snapshots leave inventory unknown in the fictional test. Coverage on licensed feeds remains unverified for this revision.
 - Interactive PyCharm startup on Windows, physical phones, screen readers, Firefox and Safari still need hands-on checks.
 - Have a teammate explain the outlier, unknown inventory and small sample, then print a brief independently.
-- Before any release, review eligibility, active data access, asset rights, Riot policies, open-source license visibility, judge access and the [submission checklist](https://cloud9.devpost.com/rules). Keep the repository private until release approval. The submission requires a public repository and a direct link to the workflow story.
