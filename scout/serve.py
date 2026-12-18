@@ -293,14 +293,16 @@ def make_server(review: Review | None, page: Path = PAGE, port: int = 8765, *, c
             if not slot.acquire(blocking=False):
                 return self.send(409)
             try:
-                reply = encode_review(catalog.select(keys))
+                try:
+                    reply = encode_review(catalog.select(keys))
+                finally:
+                    # A client can retry as soon as it receives the error headers.
+                    slot.release()
             except INPUT_ERRORS:
                 return self.send(422 if in_period() else 403)
             except Exception:
                 # The default request runner prints tracebacks containing local values and paths.
                 return self.send(500)
-            finally:
-                slot.release()
             if not in_period():
                 return self.send(403)
             return self.send(200, reply, 'application/json')

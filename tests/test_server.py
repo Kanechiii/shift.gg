@@ -468,17 +468,34 @@ def test_ambiguous_headers_never_select_a_sample(picker, header):
         client.close()
 
 
-def test_unexpected_import_failure_is_private_and_releases_picker(picker, monkeypatch, capsys):
-    addr, catalog = picker
+@pytest.mark.parametrize('error, status', [(ValueError, 422), (RuntimeError, 500)])
+def test_import_failure_is_private_and_releases_picker(picker_service, monkeypatch, capsys, error, status):
+    service, catalog = picker_service
+    addr = service.server_address
+    handler = service.RequestHandlerClass
+    send = handler.send
+    sent, resume = Event(), Event()
 
     def broken(keys):
-        raise RuntimeError('private-marker')
+        raise error('private-marker')
+
+    def pause_after_error(self, code, *args):
+        send(self, code, *args)
+        if code == status:
+            # Retry after the client sees the error but before send() returns.
+            sent.set()
+            resume.wait(5)
 
     body = '{"keys":["choice-1"]}'
-    with monkeypatch.context() as patch:
-        patch.setattr(catalog, 'select', broken)
-        assert post(addr, body) == (500, '')
-    assert post(addr, body)[0] == 200
+    monkeypatch.setattr(handler, 'send', pause_after_error)
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(catalog, 'select', broken)
+            assert post(addr, body) == (status, '')
+        assert sent.wait(2)
+        assert post(addr, body)[0] == 200
+    finally:
+        resume.set()
     output = capsys.readouterr()
     assert 'private-marker' not in output.out + output.err
 
