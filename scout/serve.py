@@ -10,7 +10,7 @@ from pathlib import Path
 from threading import BoundedSemaphore
 from time import monotonic
 
-from jsonschema import Draft7Validator
+from jsonschema import Draft7Validator, validators
 from zstandard import ZstdError
 
 from .catalog import BATCH_LIMIT, Catalog
@@ -29,10 +29,48 @@ MAX_DISCARD_BYTES = 64 * 1024
 DISCARD_SECONDS = 0.5
 
 
+def _prepare_schema(schema):
+    """Prepare inline child validators once. Never retain payloads or validation results."""
+    # Restrict the shortcut to the current inline vocabulary. References, tuple
+    # items and other future keywords need the library's normal resolution.
+    keywords = {'type', 'enum', 'minimum', 'minLength', 'minItems', 'maxItems', 'required',
+                'properties', 'additionalProperties', 'items', 'description'}
+    pending = [schema]
+    nodes = []
+    while pending:
+        rule = pending.pop()
+        if (not isinstance(rule, dict) or not rule.keys() <= keywords
+                or not isinstance(rule.get('additionalProperties', True), bool)):
+            return Draft7Validator(schema)
+        nodes.append(rule)
+        pending.extend(rule.get('properties', {}).values())
+        if 'items' in rule:
+            pending.append(rule['items'])
+
+    # Only replace descent through properties and homogeneous arrays. Draft 7
+    # still checks every constraint, including required and additional fields.
+    def properties(validator, fields, value, _schema):
+        if validator.is_type(value, 'object'):
+            for name, child in fields.items():
+                if name in value:
+                    yield from prepared[id(child)].iter_errors(value[name])
+
+    def items(validator, child, value, _schema):
+        if validator.is_type(value, 'array'):
+            check = prepared[id(child)].iter_errors
+            for item in value:
+                yield from check(item)
+
+    # Each validator holds its schema node, keeping that identity stable.
+    inline = validators.extend(Draft7Validator, {'properties': properties, 'items': items})
+    prepared = {id(rule): inline(rule) for rule in nodes}
+    return prepared[id(schema)]
+
+
 @cache
 def review_schema():
     schema = json.loads((PROJECT / 'schema' / 'review.json').read_text(encoding='utf-8'))
-    return Draft7Validator(schema)
+    return _prepare_schema(schema)
 
 
 def encode_review(review: Review) -> bytes:

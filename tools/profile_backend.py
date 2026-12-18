@@ -1,5 +1,6 @@
 """Measure only a generated fictional workload. Run as python -m tools.profile_backend."""
 from datetime import datetime, timedelta, timezone
+import gc
 import json
 from pathlib import Path
 from statistics import median
@@ -9,11 +10,12 @@ from time import perf_counter
 import tracemalloc
 
 import zstandard
+from jsonschema import Draft7Validator
 
-from scout.catalog import require_period
-from scout.importer import load
+from scout.catalog import Catalog, data_path, require_period
+from scout.importer import _blocks, load
 from scout.period import in_period
-from scout.serve import encode_review
+from scout.serve import encode_review, review_schema
 from tests.test_importer import event, game, game_row, series_row, write_indexes
 
 
@@ -78,30 +80,94 @@ def main():
 
 def _benchmark():
     with TemporaryDirectory(prefix='roundnote-fiction-') as folder:
-        root = Path(folder)
+        root = Path(folder).resolve()
         ids = _prepare(root)
+        lines = [_batch(root, ids[:size]) for size in (1, 4, 8)]
+    require_period()
+    print('Fictional benchmark · median of 9 warm runs · schema Draft 7 -> prepared · traced Python memory')
+    print(*lines, sep='\n')
 
-        def measure():
-            start = perf_counter()
-            review = load(root, ids, 'Comets')
-            loaded = perf_counter()
-            encode_review(review)
-            done = perf_counter()
-            if len(review.rounds) != 192 or review.warnings or any(r['issue'] or not r['casts'] for r in review.rounds):
-                raise ValueError('Incomplete fictional benchmark.')
-            return (loaded - start) * 1000, (done - loaded) * 1000
 
-        measure()  # Warm up imports, caches and the shared schema.
-        imports, responses = zip(*(measure() for _ in range(3)))
-        tracemalloc.start()
-        try:
-            measure()
-            peak = tracemalloc.get_traced_memory()[1]
-        finally:
-            tracemalloc.stop()
-    print(f'Fictional benchmark (8 matches, 192 rounds) · median of 3 runs')
-    print(f'Import {median(imports):.1f} ms · validate and encode {median(responses):.1f} ms')
-    print(f'Peak traced Python allocations in a separate run {peak / 2**20:.2f} MiB')
+def _batch(root, ids):
+    n = len(ids)
+    prepared = review_schema()
+    standard = Draft7Validator(prepared.schema)
+
+    def import_matches():
+        return load(root, ids, 'Comets')
+
+    def measure():
+        start = perf_counter()
+        review = import_matches()
+        loaded = perf_counter()
+        encode_review(review)
+        done = perf_counter()
+        if (len(review.rounds) != 24 * n or review.warnings
+                or any(r['issue'] or not r['casts'] for r in review.rounds)):
+            raise ValueError('Incomplete fictional benchmark.')
+        # Compare traversal on the same payload, outside the response timing.
+        payload = vars(review)
+        before = perf_counter()
+        valid = standard.is_valid(payload)
+        between = perf_counter()
+        checked = prepared.is_valid(payload)
+        after = perf_counter()
+        if not valid or not checked:
+            raise ValueError('Invalid fictional benchmark.')
+        return loaded - start, between - before, after - between, done - loaded, done - start
+
+    measure()
+    elapsed = zip(*(measure() for _ in range(9)), strict=True)
+    ingest, baseline, optimized, response, total = (median(values) * 1000 for values in elapsed)
+    decoded = _decode_peak(root, ids)
+    peak = _peak(lambda: encode_review(import_matches()))
+    growth = _retained(import_matches)
+    label = 'match' if n == 1 else 'matches'
+    return (f'{n} {label}, {24 * n} rounds · import {ingest:.2f} ms · schema {baseline:.2f} -> {optimized:.2f} ms'
+            f' · response {response:.2f} ms · total {total:.2f} ms · decode peak {decoded:.3f} MiB'
+            f' · total peak {peak:.3f} MiB · 10 more imports {growth:+d} B')
+
+
+def _peak(run):
+    tracemalloc.start()
+    try:
+        run()
+        return tracemalloc.get_traced_memory()[1] / 2**20
+    finally:
+        tracemalloc.stop()
+
+
+def _decode_peak(root, ids):
+    # Read both generated indexes first. Exclude catalog work, JSON parsing
+    # and review construction from this isolated decompression measurement.
+    catalog = Catalog(root)
+    selected = catalog.resolve(catalog.series_keys(ids, 'Comets'))
+    paths = []
+    for entry in selected:
+        paths.append(data_path(root, f'val/events_{entry.series}_grid.jsonl.zst'))
+        paths.append(data_path(root, f'val-ability-supplements/{entry.series}.jsonl.zst'))
+
+    def decode():
+        for path in paths:
+            for _ in _blocks(path):
+                pass
+
+    return _peak(decode)
+
+
+def _retained(run):
+    # Compare live allocations after collection. Do not retain reviews across runs.
+    tracemalloc.start()
+    try:
+        run()
+        gc.collect()
+        before = tracemalloc.get_traced_memory()[0]
+        for _ in range(10):
+            run()
+        gc.collect()
+        return tracemalloc.get_traced_memory()[0] - before
+    finally:
+        tracemalloc.stop()
 
 
 if __name__ == '__main__':
