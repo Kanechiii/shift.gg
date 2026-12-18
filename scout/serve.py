@@ -53,6 +53,12 @@ def encode_review(review: Review) -> bytes:
     for row in review.rounds:
         if row['issue'] not in ISSUES:
             raise ValueError('Invalid round diagnostic.')
+        if row['side'] == 'defender' and row.get('planted') is not None:
+            raise ValueError('Unexpected objective on defense.')
+        # The dashboard counts one observation per agent and ability in a round.
+        abilities = {(cast['agent'], cast['ability']) for cast in row['casts']}
+        if len(abilities) != len(row['casts']) or any(agent not in row['agents'] for agent, _ in abilities):
+            raise ValueError('Ambiguous cast evidence.')
         session = row.get('session', 1)
         if max(session, row['number'], row.get('loadout') or 0) > MAX_SAFE_INTEGER:
             raise ValueError('Integer outside the supported range.')

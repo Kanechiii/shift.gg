@@ -145,6 +145,26 @@ def test_inventory_conflict(tmp_path):
     assert load(tmp_path, ['8']).rounds[0]['inventory'] == 'unknown'
 
 
+@pytest.mark.parametrize('bad', [
+    None, dict(id='0', inventory='unknown'), dict(id='0', inventory=dict(items=[None])),
+    dict(id=12, inventory=dict(items=[dict(id='other', quantity=1)])),
+    dict(id='0', inventory=dict(items=[dict(id='operator', quantity=q) for q in (0, 1)])),
+])
+def test_unusable_inventory_preserves_the_rest_of_the_round(tmp_path, bad):
+    events = scored()
+    events[1]['seriesState']['games'][0]['teams'][0]['players'][0] = bad
+    save(tmp_path, events)
+    row, = load(tmp_path, ['8']).rounds
+    assert (row['inventory'], row['loadout'], row['won'], row['planted']) == ('unknown', 12345, True, True)
+
+
+def test_observed_holder_is_enough_but_incomplete_negatives_are_unknown():
+    from scout.importer import status
+    assert status(dict(players=[player(0, True)])) == 'with'
+    assert status(dict(players=[player(0)])) == 'unknown'
+    assert status(dict(players=[player(0), player(0, True)])) == 'unknown'
+
+
 def test_casts_order_and_duplicates():
     from scout.importer import points
     base = dict(agent='vesper', ability='tripwire', second=2, point=[1, 2], quality='ok')
@@ -315,6 +335,35 @@ def test_repeated_game_id_needs_supplement_from_its_own_session(tmp_path):
     assert b['issue'] == 'Missing ability supplement'
 
 
+@pytest.mark.parametrize('same_clock', [False, True])
+def test_session_restart_never_reuses_an_ambiguous_position(tmp_path, same_clock):
+    from scout.importer import stream
+
+    def compress(rows):
+        return zstandard.ZstdCompressor().compress('\n'.join(map(json.dumps, rows)).encode())
+
+    first = scored()
+    first.insert(1, event('player-used-ability', '0', 'echo', id='reused'))
+    save(tmp_path, first + [event('grid-started-feed')] + first)
+    path = tmp_path / 'val/events_8_grid.jsonl.zst'
+    envelopes = list(stream(path))
+    restart = len(first) + 1
+    if same_clock:
+        for previous, replayed in zip(envelopes, envelopes[restart:]):
+            replayed['occurredAt'] = previous['occurredAt']
+    path.write_bytes(compress(envelopes))
+    folder = tmp_path / 'val-ability-supplements'
+    folder.mkdir()
+    origins = [dict(grid_event_id='reused', game_id='beta', player_id='0', in_grid=True, ability='echo',
+                    occurred_at=envelopes[i]['occurredAt'], quality='ok',
+                    interpolated=dict(position=dict(x=i * 100, y=0))) for i in (1, restart + 1)]
+    (folder / '8.jsonl.zst').write_bytes(compress(origins[:1] if same_clock else origins))
+    rows = load(tmp_path, ['8']).rounds
+    assert [(r['session'], r['won']) for r in rows] == [(1, True), (2, True)]
+    assert [r['casts'][0]['point'] for r in rows] == ([None, None] if same_clock else [[1, 0], [7, 0]])
+    assert all(bool(r['issue']) == same_clock for r in rows)
+
+
 def scored():
     events = feed('beta')
     final = events[-1]['seriesState']['games'][0]
@@ -337,6 +386,30 @@ def test_team_observations_come_from_the_correct_snapshots(tmp_path):
     save(tmp_path, events)
     row, = load(tmp_path, ['8']).rounds
     assert (row['won'], row['planted'], row['loadout']) == (None, None, None)
+
+
+@pytest.mark.parametrize('bad', [None, [None], 'unknown', [{}], [dict(type='plantBomb', completionCount=True)]])
+def test_damaged_objective_is_not_a_confirmed_zero(tmp_path, bad):
+    events = scored()
+    final = events[-1]['seriesState']['games'][0]
+    final['teams'][0]['objectives'][0]['completionCount'] = 0
+    final['segments'][0]['teams'][0]['objectives'] = bad
+    save(tmp_path, events)
+    row, = load(tmp_path, ['8']).rounds
+    assert row['planted'] is None
+    assert row['won'] is True and row['loadout'] == 12345
+
+
+@pytest.mark.parametrize('bad', [None, dict(id='0', character=3), dict(id='0', character=dict(name=3))])
+def test_damaged_roster_only_excludes_utility(tmp_path, bad):
+    from scout.serve import encode_review
+
+    events = scored()
+    events[-1]['seriesState']['games'][0]['teams'][0]['players'][0] = bad
+    save(tmp_path, events)
+    row, = json.loads(encode_review(load(tmp_path, ['8'])))['rounds']
+    assert row['issue'] == 'Uncertain roster' and row['casts'] == []
+    assert (row['inventory'], row['loadout'], row['won'], row['planted']) == ('without', 12345, True, True)
 
 
 def test_conflicts_are_unknown_and_observed_zero_is_preserved(tmp_path):
@@ -427,6 +500,61 @@ def test_canceled_cast_cannot_supply_coverage(tmp_path):
     (folder / '8.jsonl.zst').write_bytes(zstandard.ZstdCompressor().compress(json.dumps(row).encode()))
     result, = load(tmp_path, ['8']).rounds
     assert result['issue'] == 'Missing ability supplement' and not result['casts']
+
+
+@pytest.mark.parametrize('actor, index', [('y0', 1), ('0', 2), ('0', 3)])
+def test_only_selected_team_casts_before_freeze_can_confirm_coverage(tmp_path, actor, index):
+    events = scored()
+    events.insert(index, event('player-used-ability', actor, 'echo', id='late'))
+    save(tmp_path, events)
+    folder = tmp_path / 'val-ability-supplements'
+    folder.mkdir()
+    row = dict(grid_event_id='late', game_id='beta', player_id=actor, in_grid=True, ability='echo',
+               occurred_at=f'2026-08-11T10:00:0{index}Z', quality='ok', interpolated=dict(position=dict(x=0, y=0)))
+    (folder / '8.jsonl.zst').write_bytes(zstandard.ZstdCompressor().compress(json.dumps(row).encode()))
+    result, = load(tmp_path, ['8']).rounds
+    assert result['issue'] == 'Missing ability supplement' and not result['casts']
+    assert result['won'] and result['loadout'] == 12345
+
+
+@pytest.mark.parametrize('problem', ['duplicate', 'wrong_type'])
+def test_ambiguous_live_round_cannot_supply_buy_end_observations(tmp_path, problem):
+    events = scored()
+    segments = events[1]['seriesState']['games'][0]['segments']
+    if problem == 'duplicate':
+        segments.append(segments[0].copy())
+    else:
+        segments[0]['type'] = 'half'
+    save(tmp_path, events)
+    row, = load(tmp_path, ['8']).rounds
+    assert row['won'] is True and row['planted'] is True
+    assert (row['issue'], row['inventory'], row['loadout']) == ('Missing round boundary', 'unknown', None)
+
+
+def test_a_second_freeze_cannot_extend_the_cast_window_without_a_reversal(tmp_path):
+    events = scored()
+    events[2:2] = [event('player-used-ability', '0', 'echo', id='between'), events[1]]
+    save(tmp_path, events)
+    row, = load(tmp_path, ['8']).rounds
+    assert row['won'] is True and row['planted'] is True
+    assert (row['issue'], row['casts']) == ('Missing round boundary', [])
+    assert (row['inventory'], row['loadout']) == ('unknown', None)
+    events.insert(3, event('round-!ended-freezetime', '1'))
+    save(tmp_path, events)
+    row, = load(tmp_path, ['8']).rounds
+    assert (row['inventory'], row['loadout'], row['casts'][0]['second']) == ('without', 12345, 2)
+
+
+@pytest.mark.parametrize('kind', ['game-!started-round', 'game-!ended-round'])
+def test_unresolved_round_reversal_excludes_stale_final_only(tmp_path, kind):
+    events = map_pair()
+    events.insert(4, event(kind, 'alpha', '1'))
+    save(tmp_path, events)
+    assert [row['game'] for row in load(tmp_path, ['8']).rounds] == ['beta']
+    correction = feed('alpha')[:3] if kind == 'game-!started-round' else [event('game-ended-round', 'alpha', '1')]
+    events[5:5] = correction
+    save(tmp_path, events)
+    assert [row['game'] for row in load(tmp_path, ['8']).rounds] == ['alpha', 'beta']
 
 
 def test_inconsistent_sides_cannot_supply_a_round(tmp_path):

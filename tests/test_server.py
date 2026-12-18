@@ -397,6 +397,23 @@ def test_session_is_part_of_round_identity_and_zero_is_known():
     assert json.loads(encode_review(Review(rounds=rows)))['rounds'] == rows
 
 
+@pytest.mark.parametrize('conflict', ['duplicate_cast', 'absent_agent', 'defender_plant'])
+def test_conflicting_observations_cannot_reach_the_dashboard(conflict, picker, monkeypatch):
+    addr, catalog = picker
+    row = example()
+    if conflict == 'duplicate_cast':
+        row['casts'].append(dict(row['casts'][0], second=6))
+    elif conflict == 'absent_agent':
+        row['casts'][0]['agent'] = 'Different'
+    else:
+        row['planted'] = True
+    review = Review(rounds=[row])
+    monkeypatch.setattr(catalog, 'select', lambda keys: review)
+    assert post(addr, '{"keys":["choice-1"]}') == (422, '')
+    with pytest.raises(ValueError):
+        encode_review(review)
+
+
 @pytest.mark.parametrize('extra', [dict(path='private-marker'), dict(maps='North'), dict(teamId=None)])
 def test_reject_unexpected_catalog_fields_before_binding(tmp_path, extra):
     catalog = FixtureCatalog()

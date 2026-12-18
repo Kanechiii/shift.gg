@@ -1,11 +1,11 @@
 # Roundnote verification
 
-**521 fictional checks passed on Linux.** The two optional private checks were skipped for this revision.
+**552 fictional checks passed on Linux.** The two optional private checks were skipped for this revision.
 
 | Scope | Passed | What the checks cover |
 | --- | ---: | --- |
-| Python | 358 | 200 importer, catalog and server checks, 83 Git checks, 48 prompt checks, 10 input checks, 13 setup checks and 4 benchmark checks. |
-| TypeScript | 68 | Team totals, stable game labels, rounded ranges, one-cast sensitivity, timing spread, distance, evidence links, practice pair ties and loadout groups. |
+| Python | 385 | 227 importer, catalog and server checks, 83 Git checks, 48 prompt checks, 10 input checks, 13 setup checks and 4 benchmark checks. |
+| TypeScript | 72 | Team totals, stable game labels, the inclusive five-metre radius, rounded ranges, one-cast sensitivity, timing spread, distance, evidence links, practice pair ties and loadout groups. |
 | Chromium | 95 | Four views at 12 widths from 320 to 1440 px. Offline art, three fictional maps, keyboard navigation, dialog actions, zoom counts, period filters, evidence links, draft recovery and all eight questions on A4 with two marked rounds and a short note. |
 | Local reference | Skipped | Reconcile results, timing, possession and coverage for completed games. Check the picker, grid, both periods, review questions, marked rounds, private print view and loopback requests. |
 
@@ -17,7 +17,9 @@ In temporary repositories, clean commits passed and forced data additions failed
 
 ## Backend checks
 
-Run `python -m pytest -q tests/test_server.py` to repeat 63 fictional server checks. They cover 100 rejected requests followed by a valid selection, late and incomplete bodies, idle connections, interrupted responses, concurrent selections and three starts on the same loopback port. The picker accepts up to 4096 bytes per selection. For early rejections it sends the status first, then discards at most 64 KiB of incoming socket data for up to half a second.
+Run `python -m pytest -q tests/test_server.py` to repeat 66 fictional server checks. They cover conflicting observations, 100 rejected requests followed by a valid selection, late and incomplete bodies, idle connections, interrupted responses, concurrent selections and three starts on the same loopback port. The picker accepts up to 4096 bytes per selection. For early rejections it sends the status first, then discards at most 64 KiB of incoming socket data for up to half a second.
+
+The full verifier supplies its Python interpreter to the TypeScript suite. One test generates eight fictional 13–11 games in a temporary directory, imports them and validates the encoded review against the shared schema. The dashboard calculations recover 104 wins in 192 rounds, 96 attacking casts and 12 latest-game hits. Moving one cast would change the comparison, so the automatic review shortcut stays unavailable. Standalone web tests skip this check without `SCOUT_PYTHON`.
 
 In a separate Linux check, Codex started the command-line server with eight generated matches, reproduced a failed import in Chromium by truncating a fictional file, restored the file and retried successfully. Canceling a change returned to the review. The browser made no external requests. The server stopped cleanly on each of three interrupts. Check the Windows backend job for results on that platform.
 

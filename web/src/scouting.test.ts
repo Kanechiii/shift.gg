@@ -1,9 +1,12 @@
-import { questions } from './questions'
+import { execFileSync } from 'node:child_process'
+import Ajv from 'ajv'
+import schema from '../../schema/review.json'
+import { questions, reviewFocus } from './questions'
 import { test, expect } from 'vitest'
 import { analyze, defaults, pool } from './analyze'
 import { overview, timing, profile } from './scouting'
 import { fictional } from './fictional'
-import type { Round } from './model'
+import type { Review, Round } from './model'
 
 const sample = fictional.rounds[0]
 const row = (n: number, facts: Partial<Round>): Round => ({
@@ -16,6 +19,40 @@ const row = (n: number, facts: Partial<Round>): Round => ({
   planted: null,
   ...facts,
 })
+
+// The full verifier supplies its interpreter. Standalone web tests need no Python installation.
+const python = process.env.SCOUT_PYTHON
+test.skipIf(!python)('generated matches reconcile from the Python importer through the coaching summary', () => {
+  const code = `
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+from scout.importer import load
+from scout.serve import encode_review
+from tools.profile_backend import _prepare
+
+with TemporaryDirectory(prefix='roundnote-fiction-') as folder:
+    root = Path(folder)
+    series = _prepare(root)
+    sys.stdout.buffer.write(encode_review(load(root, series, 'Comets')))
+`
+  const review: Review = JSON.parse(execFileSync(python!, ['-c', code], { cwd: '..', encoding: 'utf8' }))
+  expect(new Ajv().validate(schema, review)).toBe(true)
+  const f = defaults(review)
+  const team = overview(pool(review, f))
+  // Each of eight games ends 13–11, with twelve attacking wins and one defensive win.
+  expect(team.games).toBe(8)
+  expect(team.results).toEqual({ yes: 104, known: 192, total: 192 })
+  expect(team.maps[0].defender).toEqual({ yes: 8, known: 96, total: 96 })
+  expect(team.plants).toEqual({ yes: 0, known: 0, total: 96 })
+  expect(team.loadout).toEqual({ mean: 1250, known: 192 })
+  const s = analyze(review, f)
+  expect(profile(s).possession).toEqual({ yes: 0, known: 96, total: 96 })
+  expect(profile(s).economy.cutoff).toBe(650)
+  expect(timing(s).map((band) => band.rows.length)).toEqual([96, 0, 0])
+  expect(s.heldOut).toEqual({ hits: 12, qualified: 12 })
+  expect(reviewFocus(s)).toMatchObject({ level: 'sensitive', link: undefined })
+}, 15000)
 
 test('unknown results, objectives and loadouts never become losses or zeroes', () => {
   const rows = [
@@ -38,6 +75,38 @@ test('game counts use series, session and game together', () => {
   const rows = [row(1, {}), row(2, {}), row(1, { session: 2 }), row(1, { match: 'new', map: 'Hill' })]
   expect(overview(rows).maps.map((m) => m.games)).toEqual([2, 1])
   expect(overview(rows).games).toBe(3)
+})
+
+test('team totals, possession and evidence reconcile after a restart and a narrow selection', () => {
+  const restart = { session: 2, date: '2026-11-03' }
+  const rounds = [
+    row(1, { won: true, planted: true, loadout: 0, inventory: 'with' }),
+    row(2, { won: false, planted: false, loadout: 200, inventory: 'unknown', issue: 'Uncertain roster' }),
+    row(3, { ...restart, inventory: 'without', casts: [] }),
+    row(4, { ...restart, won: true, planted: false, loadout: 400, inventory: 'without' }),
+    row(5, { ...restart, side: 'defender', won: false, loadout: 600, inventory: 'with' }),
+    row(6, { patch: 'other', won: true }),
+    row(7, { teamId: 'other', won: true }),
+    row(8, { match: 'deselected', won: true }),
+  ]
+  const review = { ...fictional, rounds }
+  const filters = { ...defaults(review), matches: [sample.match] }
+  const team = overview(pool(review, filters))
+  expect(team.games).toBe(2)
+  expect(team.results).toEqual({ yes: 2, known: 4, total: 5 })
+  expect(team.plants).toEqual({ yes: 1, known: 3, total: 4 })
+  expect(team.loadout).toEqual({ mean: 300, known: 4 })
+  expect(team.maps[0].defender).toEqual({ yes: 0, known: 1, total: 1 })
+  const s = analyze(review, filters)
+  expect(s.eligible).toBe(3)
+  expect(s.points.map((p) => p.round.key)).toEqual(['test-1', 'test-4'])
+  expect(s.heldOut).toEqual({ hits: 1, qualified: 1 })
+  const p = profile(s)
+  expect(p.possession).toEqual({ yes: 1, known: 3, total: 4 })
+  expect(p.outcomes.without).toEqual({ yes: 1, known: 1, total: 2 })
+  expect(p.economy.cutoff).toBe(200)
+  expect(p.economy.groups.map((g) => g.rows.length)).toEqual([1, 2, 1])
+  expect(questions(s).inventory.link?.group?.rows.map((e) => e.round.key)).toEqual(['test-1', 'test-4'])
 })
 
 test('the offline example is fictional and responds to the chosen matches', () => {

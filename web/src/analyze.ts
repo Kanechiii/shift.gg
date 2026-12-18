@@ -98,7 +98,8 @@ function possession(rounds: Round[]) {
   })
 }
 export const distance = (a: XY, b: XY) => Math.hypot(a[0] - b[0], a[1] - b[1])
-const near = (a: XY, b: XY) => distance(a, b) <= 5
+// Decimal metres can subtract to just over 5 on the inclusive boundary.
+const near = (a: XY, b: XY) => distance(a, b) <= 5 + 1e-9
 function densest(points: XY[]) {
   let best: XY | null = null,
     count = 0
@@ -138,7 +139,7 @@ function knownOrder(date: string, games: Map<string, Round>) {
   return starts.every(Number.isFinite) && new Set(starts).size === games.size
 }
 
-function gameOrder(rounds: Round[], review: Review, team: string) {
+function gameOrder(rounds: Round[], review: Review, { team, patch }: Filters) {
   const selected = gamesByDay(rounds)
   const times = new Set<number>()
   let ordered = true
@@ -156,7 +157,9 @@ function gameOrder(rounds: Round[], review: Review, team: string) {
   // The loaded team day supplies stable labels only. It never changes the analysis sample.
   const labels = new Map<string, string>()
   if (sharedDates.size) {
-    const days = gamesByDay(review.rounds.filter((r) => r.teamId === team && sharedDates.has(r.date)))
+    const days = gamesByDay(
+      review.rounds.filter((r) => r.teamId === team && r.patch === patch && sharedDates.has(r.date)),
+    )
     for (const [date, games] of days) {
       const known = knownOrder(date, games)
       const keys = known ? [...games.values()].sort(compareGames).map(gameKey) : [...games.keys()].sort()
@@ -195,7 +198,7 @@ function summarize(rows: Evidence[]): Group {
 export function analyze(review: Review, f: Filters): Summary {
   const all = pool(review, f)
   const rounds = all.filter((r) => r.map === f.map && r.side === f.side).sort(compareGames)
-  const { labels, ordered } = gameOrder(rounds, review, f.team)
+  const { labels, ordered } = gameOrder(rounds, review, f)
   const excluded: Record<string, number> = {}
   const rows: Evidence[] = rounds.map((round) => {
     const suffix = labels.get(gameKey(round)) ?? ''
