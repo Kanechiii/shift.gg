@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import {
   Activity,
+  ArrowUp,
+  Bookmark,
   ChartNoAxesCombined,
   ArrowUpRight,
   CalendarDays,
@@ -14,6 +16,7 @@ import {
   HelpCircle,
   Layers3,
   Map as MapIcon,
+  MessagesSquare,
   Printer,
   RotateCcw,
   Shield,
@@ -163,7 +166,15 @@ export function ReviewPage({
   const [timeBand, setTimeBand] = useState<number | null>(null)
   const [group, setGroup] = useState<EvidenceGroup | null>(null)
   const [limit, setLimit] = useState(10)
-  const evidence = useRef<HTMLElement>(null)
+  const [markedOnly, setMarkedOnly] = useState(false)
+  const workspace = useRef<HTMLElement>(null)
+  function jump(selector: string) {
+    requestAnimationFrame(() => {
+      const target = workspace.current?.querySelector<HTMLElement>(selector)
+      target?.focus({ preventScroll: true })
+      target?.scrollIntoView({ block: 'start' })
+    })
+  }
   const s = useMemo(() => analyze(review, f), [review, f])
   const periods = useMemo(() => splitGames(s), [s])
   const focus = useMemo(() => reviewFocus(s, periods), [s, periods])
@@ -200,6 +211,7 @@ export function ReviewPage({
         ? date(first, true)
         : date(first, first.slice(0, 4) !== last.slice(0, 4)) + ' – ' + date(last, true)
   const inspect = (m?: Match, type = 'All', stock = 'All', scroll = true) => {
+    setMarkedOnly(false)
     setPeriod('all')
     setTimeBand(null)
     setGroup(null)
@@ -207,8 +219,7 @@ export function ReviewPage({
     setInv(stock)
     setGame(m ? gameKey(m) : '')
     setLimit(10)
-    if (scroll)
-      requestAnimationFrame(() => evidence.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }))
+    if (scroll) jump('#roundEvidence')
   }
   function inspectPeriod(next: Period, state = 'All', scroll = false) {
     inspect(undefined, state, 'All', scroll)
@@ -244,16 +255,24 @@ export function ReviewPage({
     setGroup(next)
   }
   const visible = group?.rows ?? (timeBand === null ? scope.rows : bands[timeBand].rows)
+  const narrowed =
+    markedOnly || game !== '' || state !== 'All' || inv !== 'All' ||
+    period !== 'all' || group !== null || timeBand !== null
   const filtered = visible.filter(
     ({ round: r, state: what }) =>
+      (!markedOnly || selectedKeys.includes(r.key)) &&
       (!game || game === gameKey(r)) &&
       (state === 'All' || state === what) &&
       (inv === 'All' || r.inventory === inv),
   )
   const activeGame = s.matches.find((m) => gameKey(m) === game)
   const marked = s.rows.filter((e) => selectedKeys.includes(e.round.key))
-  const toggle = (k: string) => mark((a) => (a.includes(k) ? a.filter((i) => i !== k) : [...a, k]))
-  const brief = (
+  function toggle(key: string) {
+    const removing = selectedKeys.includes(key)
+    if (removing && selectedKeys.length === 1) setMarkedOnly(false)
+    mark(removing ? selectedKeys.filter((k) => k !== key) : [...selectedKeys, key])
+  }
+  const brief = (editable: boolean) => (
     <>
       <div className="sourceLine">
         {local ? 'Local data · Keep private' : source} · {event && event + ' · '}
@@ -367,8 +386,26 @@ export function ReviewPage({
         </p>
       )}
       {!marked.length && <p>Mark contrasting rounds in Round evidence to add them here.</p>}
-      {marked.map((e) => (
-        <p data-testid="marked-round" key={e.round.key}>
+      {marked.map((e, index) => (
+        <p className="markedRound" data-testid="marked-round" key={e.round.key}>
+          {editable && (
+            <button
+              className="removeMark"
+              title="Remove from brief"
+              aria-label={`Remove ${date(e.round.date)}${e.suffix} round ${e.round.number} from brief`}
+              onClick={(event) => {
+                const body = event.currentTarget.closest('dialog')
+                toggle(e.round.key)
+                requestAnimationFrame(() => {
+                  const remaining = body?.querySelectorAll<HTMLButtonElement>('.removeMark')
+                  const next = remaining?.[index] ?? remaining?.[index - 1] ?? body?.querySelector('textarea')
+                  next?.focus()
+                })
+              }}
+            >
+              <X size={16} aria-hidden="true" />
+            </button>
+          )}
           {date(e.round.date)}
           {e.suffix} · Round {e.round.number} · {e.state} · {labels[e.round.inventory]} · {facts(e.round)}
           {e.cast?.point && ' · +' + e.cast.second.toFixed(1) + 's'}
@@ -385,7 +422,11 @@ export function ReviewPage({
   )
   const detail = mode !== 'Team' && (
     <>
-      <div className="toolbar" role="group" aria-label="Review filters">
+      <div
+        className={mode === 'Operator' ? 'toolbar operatorToolbar' : 'toolbar'}
+        role="group"
+        aria-label="Review filters"
+      >
         <Select
           name="Map"
           showName
@@ -431,6 +472,15 @@ export function ReviewPage({
           <RotateCcw size={15} />
           <span>Reset</span>
         </button>
+        <div className="jumpLinks" role="group" aria-label="Jump to section">
+          <button onClick={() => jump('#reviewDetails')}>
+            {mode === 'Operator' ? <Crosshair size={15} /> : <MessagesSquare size={15} />}
+            {mode === 'Operator' ? 'Results' : 'Questions'}
+          </button>
+          <button onClick={() => jump('#roundEvidence')}>
+            <FileText size={15} /> Evidence <b>{filtered.length}</b>
+          </button>
+        </div>
       </div>
       {mode !== 'Operator' && !f.agent && (
         <div className="message" role="status">
@@ -462,6 +512,7 @@ export function ReviewPage({
             if (f.map !== map || f.side !== side) change({ map, side })
             else inspect(undefined, 'All', 'All', false)
             setMode('Compare')
+            jump('.toolbar select')
           }}
         />
       ) : (
@@ -498,17 +549,20 @@ export function ReviewPage({
           }}
         />
       )}
-      <section className="card evidence" ref={evidence}>
+      <section className="card evidence" aria-labelledby="roundEvidence">
         <div className="evTitle">
           <div className="evHeading">
-            <h2>
+            <h2 id="roundEvidence" tabIndex={-1}>
               <FileText />
               Round evidence{' '}
-              <small data-testid="evidence-count">
+              <small data-testid="evidence-count" aria-live="polite" aria-atomic="true">
                 {filtered.length} {filtered.length === 1 ? 'round' : 'rounds'}
               </small>
             </h2>
-            <p className="evHint">Mark rounds to add them to the Review brief.</p>
+            <p className="evHint">
+              {title(f.map)} · {sideNames[f.side]} ·{' '}
+              {marked.length ? marked.length + ' marked in brief' : 'Mark rounds to add them to the brief'}
+            </p>
           </div>
           <div className="filters">
             {period !== 'all' && (
@@ -566,6 +620,26 @@ export function ReviewPage({
             />
           </div>
         </div>
+        <div className="evidenceActions">
+          <button
+            aria-pressed={markedOnly}
+            disabled={!marked.length}
+            onClick={() => {
+              setMarkedOnly(!markedOnly)
+              setLimit(10)
+            }}
+          >
+            <Bookmark size={15} /> Marked only
+          </button>
+          {narrowed && (
+            <button aria-label="Clear evidence filters" onClick={() => inspect()}>
+              <RotateCcw size={14} /> Clear
+            </button>
+          )}
+          <button onClick={() => jump('.toolbar select')}>
+            <ArrowUp size={15} /> Back to filters
+          </button>
+        </div>
         {excluded.length > 0 && (
           <div className="exclusions">
             Excluded from coverage · {excluded.map(([k, v]) => k + ' (' + v + ')').join(' · ')}
@@ -586,7 +660,10 @@ export function ReviewPage({
               type="checkbox"
               aria-label={`Mark round ${r.number} ${r.date}${suffix} · Side ${sideNames[r.side]} · Inventory ${labels[r.inventory]} · Cast origin ${what}`}
               checked={selectedKeys.includes(r.key)}
-              onChange={() => toggle(r.key)}
+              onChange={() => {
+                toggle(r.key)
+                if (markedOnly) jump('#roundEvidence')
+              }}
             />
             <b>
               {date(r.date, true)}
@@ -614,9 +691,10 @@ export function ReviewPage({
           </label>
         ))}
         {!filtered.length && (
-          <p className="blank">
-            No rounds match these filters. Marked rounds stay in the brief.{' '}
-            <button onClick={() => inspect(undefined, 'All', 'All', false)}>Clear evidence filters</button>
+          <p className="blank" role="status">
+            {s.rows.length
+              ? 'No rounds match these filters. Clear the filters to see all rounds. Marks stay in the brief.'
+              : 'No rounds for this side. Choose another side or map.'}
           </p>
         )}
         {filtered.length > limit && (
@@ -624,7 +702,15 @@ export function ReviewPage({
             <span>
               Showing {limit} of {filtered.length}
             </span>
-            <button className="more" onClick={() => setLimit((n) => n + 10)}>
+            <button
+              className="more"
+              onClick={() => {
+                setLimit(limit + 10)
+                requestAnimationFrame(() => {
+                  workspace.current?.querySelectorAll<HTMLInputElement>('.row input')[limit]?.focus()
+                })
+              }}
+            >
               Show more rounds <ChevronDown size={15} />
             </button>
           </div>
@@ -654,6 +740,7 @@ export function ReviewPage({
                   onClick={() => {
                     setMode(name)
                     inspect(undefined, 'All', 'All', false)
+                    window.scrollTo(0, 0)
                   }}
                 >
                   <Icon />
@@ -678,7 +765,7 @@ export function ReviewPage({
           </button>
         </div>
       </header>
-      <main className="frame">
+      <main className="frame" ref={workspace}>
         <div className="titleRow cover">
           <div className="eyebrow">
             <span className="line" />{' '}
@@ -720,9 +807,13 @@ export function ReviewPage({
         {mode === 'Team' && (
           <TeamOverview
             team={totals}
-            open={(map, side) => {
+            open={(map, side, gameId) => {
               if (f.map !== map || f.side !== side) change({ map, side })
               setMode('Utility')
+              if (gameId) {
+                setGame(gameId)
+                jump('#roundEvidence')
+              } else jump('.toolbar select')
             }}
           />
         )}
@@ -877,7 +968,7 @@ export function ReviewPage({
             </>
           ) : (
             <>
-              {brief}
+              {brief(true)}
               <label className="note">
                 Coach note
                 <textarea
@@ -897,7 +988,7 @@ export function ReviewPage({
       )}
       <article data-testid="print">
         <h1>Roundnote · Review brief</h1>
-        {brief}
+        {brief(false)}
         {note && (
           <>
             <h3>Coach note</h3>

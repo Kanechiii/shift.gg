@@ -431,3 +431,231 @@
     padding: 12pt 0 0;
   }
 }
+
+.loadingReview {
+  display: flex;
+  align-items: center;
+  gap: var(--rn-space-3);
+  color: var(--rn-interactive);
+  font-size: var(--rn-type-heading);
+}
+.unavailable [role='alert'] svg {
+  color: var(--rn-warning);
+}
+.unavailable h1 {
+  margin: var(--rn-space-3) 0;
+}
+
+/* In-page navigation follows the same reading order on narrow and wide screens. */
+.jumpLinks,
+.evidenceActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--rn-space-1);
+}
+.jumpLinks {
+  margin-left: auto;
+  grid-column: 1 / -1;
+}
+.evidenceActions {
+  padding: 0 clamp(12px, 2vw, 22px) 12px;
+}
+.jumpLinks button,
+.evidenceActions button,
+.historyLinks button {
+  min-height: 36px;
+  padding: 0 10px;
+  gap: 6px;
+  color: var(--rn-interactive);
+  border-radius: var(--rn-radius-control);
+  font-size: var(--rn-type-evidence);
+  font-weight: 540;
+}
+.jumpLinks b,
+.historyLinks b {
+  color: var(--rn-text);
+  font-weight: 600;
+}
+.jumpLinks button:hover,
+.historyLinks button:hover,
+.evidenceActions button:hover:enabled,
+.evidenceActions [aria-pressed='true'] {
+  background: var(--rn-selected);
+  color: var(--rn-interactive-hover);
+}
+.evidenceActions [aria-pressed='true'] svg {
+  fill: currentColor;
+}
+.evidenceActions button:last-child {
+  margin-left: auto;
+}
+.historyGame .historyLinks {
+  flex-wrap: wrap;
+  gap: var(--rn-space-1);
+  margin: 5px 0 -6px -10px;
+}
+#reviewDetails:focus-visible,
+#roundEvidence:focus-visible {
+  outline: 2px solid var(--rn-focus);
+  outline-offset: 3px;
+}
+#roundEvidence {
+  flex-wrap: wrap;
+}
+.evTitle {
+  gap: var(--rn-space-3);
+  flex-wrap: wrap;
+}
+.evHint {
+  overflow-wrap: anywhere;
+}
+.filters {
+  max-width: 100%;
+}
+@media (max-width: 960px) {
+  .jumpLinks {
+    width: 100%;
+    justify-content: space-between;
+    background: var(--rn-surface-0);
+    border-radius: var(--rn-radius-control);
+  }
+  .jumpLinks button {
+    flex: 1;
+    min-height: 40px;
+  }
+}
+@media (max-width: 560px) {
+  .jumpLinks button,
+  .historyLinks button,
+  .evidenceActions button {
+    min-height: 40px;
+    font-size: var(--rn-type-meta);
+    padding: 0 6px;
+    gap: var(--rn-space-1);
+  }
+  .historyGame .historyLinks {
+    margin-left: -6px;
+  }
+  .toolbar.operatorToolbar .select:nth-child(2) {
+    grid-column: 2 / 3;
+  }
+}
+@media (max-width: 380px) {
+  .operatorToolbar .selectName {
+    display: none;
+  }
+}
+
+dialog .markedRound {
+  display: flow-root;
+  padding: 10px 12px;
+  background: var(--rn-surface-inset);
+  border-inline-start: 2px solid var(--rn-interactive);
+  border-radius: var(--rn-radius-compact);
+}
+.removeMark {
+  float: right;
+  width: 36px;
+  height: 36px;
+  margin-left: var(--rn-space-2);
+  color: var(--rn-text-secondary);
+  border-radius: var(--rn-radius-control);
+}
+.removeMark:hover {
+  color: var(--rn-error-text);
+  background: var(--rn-error-surface);
+}
+
+/* The Operator view uses every round. Compare uses located casts in each group. */
+.inventoryBreakdown,
+.inventoryBars {
+  display: flex;
+  gap: var(--rn-space-4);
+  align-items: center;
+}
+.inventoryBreakdown {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--rn-border-structure);
+  font-size: var(--rn-type-evidence);
+}
+.inventoryBreakdown > div:first-child {
+  flex: 0 1 25%;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.inventoryBreakdown strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--rn-text);
+  font-size: var(--rn-type-heading);
+}
+.inventoryBreakdown span {
+  color: var(--rn-text-secondary);
+}
+.inventoryBars {
+  flex: 1;
+  gap: var(--rn-space-2);
+}
+.inventoryBars button {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: var(--rn-radius-control);
+}
+.inventoryBars button:hover:enabled,
+.inventoryBars button:focus-visible {
+  background: var(--rn-selected);
+}
+.inventoryBars b {
+  font-size: var(--rn-type-heading);
+}
+.inventoryBars .bar {
+  height: 5px;
+  grid-column: 1 / -1;
+}
+.inventoryBars .bar i {
+  background: var(--rn-data-other);
+}
+.inventoryBars button:nth-child(3) .bar i {
+  background: var(--rn-data-unknown);
+}
+.shareKey {
+  padding: 8px 16px;
+  background: var(--rn-surface-1);
+  border: 1px solid var(--rn-border-structure);
+  border-radius: var(--rn-radius-surface);
+  margin-bottom: 14px;
+}
+.shareKey .bar i {
+  background: var(--rn-data-focus);
+}
+@media (max-width: 960px) {
+  .inventoryBreakdown {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .inventoryBreakdown > div:first-child {
+    flex: auto;
+  }
+}
+@media (max-width: 580px) {
+  .inventoryBars {
+    display: grid;
+    gap: 0;
+  }
+  .inventoryBars button {
+    grid-template-columns: 112px 1fr auto;
+    min-height: 40px;
+    font-size: var(--rn-type-meta);
+    padding: 4px 0;
+  }
+  .inventoryBars .bar {
+    grid-area: 1 / 2;
+  }
+}

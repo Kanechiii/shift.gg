@@ -63,7 +63,7 @@ export function Possession({
 }) {
   const group = stats.possession
   return (
-    <section aria-label="Possession results" className="card flowCard operatorFacts">
+    <section id="reviewDetails" tabIndex={-1} aria-label="Possession results" className="card flowCard operatorFacts">
       <div>
         <h2>
           <ChartColumn />
@@ -138,7 +138,7 @@ export function ReviewQuestions({
 }) {
   const { answer, advice, link } = finding
   return (
-    <section className="card guidance" aria-label="Review questions">
+    <section id="reviewDetails" tabIndex={-1} className="card guidance" aria-label="Review questions">
       <div>
         <h2>
           <MessagesSquare />

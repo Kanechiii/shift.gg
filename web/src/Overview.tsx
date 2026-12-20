@@ -4,7 +4,13 @@ import { title, date, pct, sideNames } from './Panels'
 import type { Side } from './model'
 import { count, type Overview } from './scouting'
 
-export function TeamOverview({ team, open }: { team: Overview; open: (map: string, side: Side) => void }) {
+export function TeamOverview({
+  team,
+  open,
+}: {
+  team: Overview
+  open: (map: string, side: Side, game?: string) => void
+}) {
   const { maps, games, results, plants, loadout, history } = team
   return (
     <>
@@ -97,7 +103,7 @@ export function TeamOverview({ team, open }: { team: Overview; open: (map: strin
             <CalendarDays />
             Game history
           </h2>
-          <p>Round results in play order</p>
+          <p>Choose a side to see its rounds in play order.</p>
           <div className="keyRow">
             <span>Won</span>
             <span>Lost</span>
@@ -138,6 +144,20 @@ export function TeamOverview({ team, open }: { team: Overview; open: (map: strin
                       }
                     />
                   ))}
+                </div>
+                <div className="historyLinks">
+                  {(['attacker', 'defender'] as const).map((side) => {
+                    const n = rows.filter((r) => r.side === side).length
+                    return n > 0 && (
+                      <button key={side} onClick={() => open(first.map, side, gameKey(first))}>
+                        {sideNames[side]} <b>{n}</b>
+                        <span className="srOnly">
+                          {n === 1 ? 'round' : 'rounds'} · Game {i + 1} · {title(first.map)}
+                        </span>
+                        <ArrowUpRight size={14} aria-hidden="true" />
+                      </button>
+                    )
+                  })}
                 </div>
               </div>
             )

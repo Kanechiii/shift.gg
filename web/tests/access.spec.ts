@@ -125,3 +125,32 @@ test('same-day sessions stay distinct in charts, evidence and print', async ({ p
   await expect(marked.first()).toContainText('G1')
   await expect(marked.last()).toContainText('G2')
 })
+
+test('direct review announces loading and safely recovers after a failed request', async ({ page }) => {
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => { release = resolve })
+  let attempts = 0
+  await page.route('**/review.json', async (r) => {
+    if (++attempts > 1) return r.fulfill({ json: { ...demo, source: 'local' } })
+    await gate
+    await r.fulfill({ status: 503, body: 'fictional-error-marker' })
+  })
+  await page.route('**/', async (r) => {
+    const response = await r.fetch()
+    await r.fulfill({
+      response,
+      body: (await response.text()).replace('<head>', '<head><meta name="roundnote-source" content="local">'),
+    })
+  })
+  await page.goto('/')
+  try {
+    await expect(page.getByRole('status')).toContainText('Loading review')
+  } finally {
+    release()
+  }
+  await expect(page.getByRole('alert')).toContainText('Review unavailable')
+  await expect(page.locator('body')).not.toContainText('fictional-error-marker')
+  await page.getByRole('button', { name: 'Retry' }).click()
+  await expect(page.locator('header')).toContainText('Local data')
+  await expect(page.getByRole('heading', { name: 'Utility review' })).toBeVisible()
+})

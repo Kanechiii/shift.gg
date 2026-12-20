@@ -154,6 +154,40 @@ export function PeriodReport({ periods, manual }: { periods: Periods; manual: bo
   )
 }
 
+function LatestCoverage({
+  s,
+  open,
+}: {
+  s: Summary
+  open: (match: Match, state: 'No observed cast' | 'Unreliable position') => void
+}) {
+  const match = s.matches.at(-1)
+  if (!match?.eligible || match.qualified === match.eligible) return null
+  const id = gameKey(match)
+  const rows = s.rows.filter((e) => gameKey(e.round) === id)
+  const unlocated = rows.filter((e) => e.state === 'Unreliable position').length
+  const unobserved = rows.filter((e) => e.state === 'No observed cast').length
+  return (
+    <div className="latestCoverage" role="group" aria-label="Latest game coverage">
+      <span>
+        {match.qualified}/{match.eligible} {match.eligible === 1 ? 'round' : 'rounds'} located
+      </span>
+      {unlocated > 0 && (
+        <button type="button" onClick={() => open(match, 'Unreliable position')}>
+          {unlocated} unreliable {unlocated === 1 ? 'position' : 'positions'}
+          <ArrowUpRight size={14} aria-hidden="true" />
+        </button>
+      )}
+      {unobserved > 0 && (
+        <button type="button" onClick={() => open(match, 'No observed cast')}>
+          {unobserved} without an observed cast
+          <ArrowUpRight size={14} aria-hidden="true" />
+        </button>
+      )}
+    </div>
+  )
+}
+
 export function Utility({
   s,
   f,
@@ -280,6 +314,14 @@ export function Utility({
               )}
             </span>
           </div>
+          {latest && (
+            <LatestCoverage
+              s={s}
+              open={(match, state) =>
+                periods ? inspectPeriod('latest', state, true) : inspect(match, state)
+              }
+            />
+          )}
           {periods ? (
             <div className="trend" role="group" aria-label="Earlier games vs latest game">
               <div>
@@ -363,17 +405,65 @@ export function Utility({
     </div>
   )
 }
+function InventoryBreakdown({
+  s,
+  f,
+  inspect,
+  compare = false,
+}: Omit<Props, 'local'> & { compare?: boolean }) {
+  const keys = compare ? (['with', 'without'] as const) : (['with', 'without', 'unknown'] as const)
+  const labels = { with: 'With Operator', without: 'Without Operator', unknown: 'Unknown' }
+  return (
+    <div
+      className={compare ? 'inventoryBreakdown shareKey' : 'inventoryBreakdown'}
+      role="group"
+      aria-label={compare ? 'Area share by inventory' : 'Inventory at buy end'}
+    >
+      <div>
+        <strong>{title(f.map)} · {sideNames[f.side]}</strong>
+        <span>
+          {compare
+            ? s.manual ? 'Inside manual area · Exploratory' : 'Inside area / located casts'
+            : `${s.rows.length} ${s.rows.length === 1 ? 'round' : 'rounds'} at buy end`}
+        </span>
+      </div>
+      <div className="inventoryBars">
+        {keys.map((key) => {
+          const g = s.groups[key]
+          const n = compare ? g.hits : g.total
+          const total = compare ? g.qualified : s.rows.length
+          return (
+            <button
+              key={key}
+              disabled={!n}
+              onClick={() => inspect(undefined, compare ? 'Inside area' : 'All', key)}
+            >
+              <span>{labels[key]}</span>
+              <b>{n}{compare && '/' + total}</b>
+              <span className="bar" aria-hidden="true">
+                <i style={{ width: total ? pct(n, total) : 0 }} />
+              </span>
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
 export function Operator({
   s,
   f,
+  inspect,
   jump,
-}: Pick<Props, 's' | 'f'> & { jump: (map: string, side: Side) => void }) {
+}: Omit<Props, 'local'> & { jump: (map: string, side: Side) => void }) {
   const groups = s.maps.flatMap((m) => [m.attacker, m.defender])
   const known = groups.reduce((a, x) => a + x.known, 0),
     positive = groups.reduce((a, x) => a + x.with, 0),
     unknown = groups.reduce((a, x) => a + x.unknown, 0)
   return (
     <section className="card op">
+      <InventoryBreakdown s={s} f={f} inspect={inspect} />
       <div className="opIntro">
         <div>
           <h2>
@@ -406,6 +496,7 @@ export function Operator({
               <button
                 key={side}
                 className={f.map === m.map && f.side === side ? 'active' : ''}
+                disabled={!t.known && !t.unknown}
                 aria-description={t.known ? 'Operator possession in rounds with known inventory.' : 'No known inventory.'}
                 onClick={() => jump(m.map, side)}
               >
@@ -427,6 +518,7 @@ export function Operator({
     </section>
   )
 }
+
 export function Compare({ s, f, local, inspect }: Props) {
   const ok = s.label !== 'Insufficient coverage'
   const flag = (g: Group) =>
@@ -451,6 +543,7 @@ export function Compare({ s, f, local, inspect }: Props) {
           {s.groups.unknown.total} unknown <ArrowUpRight size={14} />
         </button>
       </div>
+      {ok && <InventoryBreakdown s={s} f={f} inspect={inspect} compare />}
       <div className="pair">
         {(['with', 'without'] as const).map((inv) => {
           const g = s.groups[inv]

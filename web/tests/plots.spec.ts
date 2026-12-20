@@ -109,6 +109,38 @@ test('no reliable cast, result or inventory never appears as zero percent or a g
   await expect(brief).not.toContainText('0%')
 })
 
+test('latest game coverage links only the round without an observed cast', async ({ page }) => {
+  await page.goto('/')
+  const coverage = page.getByRole('group', { name: 'Latest game coverage' })
+  await expect(coverage).toContainText('10/11 rounds located')
+  await expect(page.locator('.metric strong')).toHaveText('30%')
+  await page.getByRole('button', { name: 'Earlier games, 30 casts' }).click()
+  await expect(coverage).toHaveCount(0)
+  await page.getByRole('button', { name: 'Latest game, 10 casts' }).click()
+  await coverage.getByRole('button', { name: /1 without an observed cast/ }).press('Enter')
+  await expect(page.getByLabel('Evidence type')).toHaveValue('No observed cast')
+  await expect(page.getByTestId('evidence-count')).toHaveText('1 round')
+})
+
+test('latest game coverage separates missing positions from unobserved casts on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 })
+  const rounds = demo.rounds.map((r) =>
+    r.date === '2026-11-16' && r.map === 'Meridian' && r.side === 'defender'
+      ? { ...r, casts: r.casts.map((cast) => ({ ...cast, point: null })) }
+      : r,
+  )
+  await showRounds(page, rounds)
+  const coverage = page.getByRole('group', { name: 'Latest game coverage' })
+  await expect(page.locator('.metric strong')).toHaveText('—')
+  await expect(coverage).toContainText('0/11 rounds located')
+  await coverage.getByRole('button', { name: /10 unreliable positions/ }).click()
+  await expect(page.getByTestId('evidence-count')).toHaveText('10 rounds')
+  await coverage.getByRole('button', { name: /1 without an observed cast/ }).click()
+  await expect(page.getByTestId('evidence-count')).toHaveText('1 round')
+  await expect(page.getByLabel('Evidence type')).toHaveValue('No observed cast')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
+})
+
 async function sameDay(
   page: import('@playwright/test').Page,
   { missing = false, unknownOrder = false, separateMatches = false, latestOffset = 0 } = {},
@@ -129,6 +161,10 @@ async function sameDay(
       },
     ],
   }))
+  await showRounds(page, rounds)
+}
+
+async function showRounds(page: import('@playwright/test').Page, rounds: unknown[]) {
   await page.route('**/review.json', (r) => r.fulfill({ json: { ...demo, source: 'local', rounds } }))
   await page.route('**/', async (r) => {
     const response = await r.fetch()
@@ -150,6 +186,11 @@ test('missing latest positions show unavailable and label earlier baseline in th
   await expect(paper).toContainText(/3\/3 earlier.*place the area/)
   await expect(paper).not.toContainText('supplied')
   await expect(page.locator('.finding button')).toHaveCount(0)
+  const coverage = page.getByRole('group', { name: 'Latest game coverage' })
+  await expect(coverage).toContainText('0/2 rounds located')
+  await coverage.getByRole('button', { name: /2 unreliable positions/ }).click()
+  await expect(page.getByLabel('Evidence type')).toHaveValue('Unreliable position')
+  await expect(page.getByTestId('evidence-count')).toHaveText('2 rounds')
 })
 test('same-day point names expose game and state, including keyboard access on comparison plots', async ({
   page,
