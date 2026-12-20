@@ -128,7 +128,9 @@ test('the brief carries team totals, chosen question, evidence, cautions and the
 test('game history opens just that side and keeps the full analysis sample', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 730 })
   await page.getByRole('button', { name: 'Team', exact: true }).click()
-  await page.getByRole('button', { name: 'Game 1 · Meridian defense rounds' }).press('Enter')
+  const defense = page.getByRole('button', { name: 'Defense 11 rounds · Game 1 · Meridian', exact: true })
+  await expect(defense).toContainText('Defense 11')
+  await defense.press('Enter')
   await expect(page.getByLabel('Side', { exact: true })).toHaveValue('defender')
   await expect(page.getByTestId('evidence-count')).toHaveText('11 rounds')
   await expect(page.getByRole('heading', { name: /Round evidence/ })).toBeFocused()

@@ -149,12 +149,12 @@ export function TeamOverview({
                   {(['attacker', 'defender'] as const).map((side) => {
                     const n = rows.filter((r) => r.side === side).length
                     return n > 0 && (
-                      <button
-                        key={side}
-                        aria-label={`Game ${i + 1} · ${title(first.map)} ${sideNames[side].toLowerCase()} rounds · ${n}`}
-                        onClick={() => open(first.map, side, gameKey(first))}
-                      >
-                        {sideNames[side]} <b>{n}</b> <ArrowUpRight size={14} />
+                      <button key={side} onClick={() => open(first.map, side, gameKey(first))}>
+                        {sideNames[side]} <b>{n}</b>
+                        <span className="srOnly">
+                          {n === 1 ? 'round' : 'rounds'} · Game {i + 1} · {title(first.map)}
+                        </span>
+                        <ArrowUpRight size={14} aria-hidden="true" />
                       </button>
                     )
                   })}
