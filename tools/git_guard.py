@@ -13,10 +13,16 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-import xml.etree.ElementTree as ET
+from xml.etree import ElementTree
 
 HOOKS = (".githooks/pre-commit", ".githooks/pre-push")
 PINS = {
+    # Permit only these complete run profiles, never general npm or environment fields.
+    ".run/Roundnote DataGrip.run.xml": "778fc133389f12e86081483084363936957381c8f20db1ff3c85871b9d4f52f7",
+    ".run/Roundnote Qodana.run.xml": "6051a84e429f46b0227e46d37bf47b7a75054e0e166644088a981655ff87aa40",
+    ".run/Roundnote Review Lab.run.xml": "b882c05665cfb4ad6f958d583623557ab73868dbc967ecd2f1cd68d43167de82",
+    ".run/Roundnote Web Build.run.xml": "cd81744c3db87709f707a3113a202f000296f84d95332c9ec9d2f847acd5c2ec",
+    ".run/Roundnote Web Tests.run.xml": "5167ec0bd0d70b8b1773a7cab675c5efad29cf35d54a0e3a89940b8c9375cd10",
     ".aiignore": "71b4e2f573b1cb4512e6195b30fba594a94fdd7844f6327271dbb3a08cc0e673",
     "web/src/demo.json": "c2804cbf43903f1a6fce25ffa19163219bc7935b84e8feab1d734642bf5d767b",
     "web/src/cover.webp": "c6dc105d9d7ad4ec746d560a7ec97d18cb7dae8998bc9b34a5dafdea73aa5381",
@@ -64,7 +70,7 @@ BINARY = re.compile(
 RECORD = re.compile(
     r"\bpoint\s*:\s*\[\s*[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?\s*,\s*[+-]?(?:\d|\.\d)|"
     r"""\b(?:grid_event_id|in_grid|seriesState|includesFullState|interpolated)['"]?\s*:\s*"""
-    r"""(?:['"\d]|\{(?!\s*\})|true|false|null)|"""
+    r"""(?:['"\d]|\{(?!\s*})|true|false|null)|"""
     r"""['"]type['"]\s*:\s*['"](?:grid|series|game|round|player|team)-!?[\w-]+['"]|"""
     r"""\b(?:series_?id|game_?id|player_?id|match)['"]?\s*:\s*['"]?\d{4,}|"""
     r"""\boccurredAt['"]?\s*:\s*['"]\d{4}-|['"]source['"]\s*:\s*['"]local['"]|"""
@@ -83,7 +89,7 @@ class Blocked(Exception):
     """Only fixed, non-sensitive explanations belong here."""
 
 
-def git(*args, data=b""):
+def git(*args: str, data: bytes = b"") -> bytes:
     env = dict(os.environ, GIT_NO_REPLACE_OBJECTS="1", GIT_NO_LAZY_FETCH="1")
     return subprocess.run(
         ["git", *args], input=data, check=True, capture_output=True, env=env,
@@ -95,7 +101,7 @@ def check_path(path):
         raise Blocked("Path outside the source allowlist.")
 
 
-def check_text(text):
+def check_text(text: str) -> None:
     if BINARY.search(text):
         raise Blocked("Binary, encoded data or LFS pointer.")
     if STARTER.search(text):
@@ -111,8 +117,11 @@ def check_text(text):
                 raise Blocked("Possible table of extracted data.")
 
 
-def check_file(path, data):
+def check_file(path: str, data: bytes) -> None:
     if path in PINS:
+        # Git can check out the same shared profile with Windows line endings.
+        if path.startswith(".run/"):
+            data = data.replace(b"\r\n", b"\n")
         if hashlib.sha256(data).hexdigest() != PINS[path]:
             raise Blocked("A reviewed file has changed. Check the pinned source.")
         return
@@ -120,8 +129,8 @@ def check_file(path, data):
     check_text(text)
     if path.startswith(".run/"):
         try:
-            root = ET.fromstring(text)
-        except ET.ParseError:
+            root = ElementTree.fromstring(text)
+        except ElementTree.ParseError:
             raise Blocked("Invalid IDE configuration.") from None
         for element in root.iter():
             if (element.tag not in {"component", "configuration", "module", "option", "method"}
@@ -144,7 +153,7 @@ def size_limit(path):
     return 16 * 1024 * 1024 if path == "web/src/cover.webp" else 512 * 1024
 
 
-def entries(raw, *, index=False):
+def entries(raw: bytes, *, index: bool = False):
     """Decode NUL-delimited ls-files --stage or ls-tree -r records."""
     for record in raw.split(b"\0"):
         if not record:
@@ -233,7 +242,7 @@ def staged(show=True, *, preflight=False, check_manifest=False):
                 print(name.decode("ascii"))
 
 
-def read_local(path):
+def read_local(path: str) -> bytes:
     check_path(path)
     file = Path(path)
     if (any(p.is_symlink() or p.is_junction() for p in (file, *file.parents))
@@ -308,7 +317,7 @@ def private_github(url):
         raise Blocked("Only direct GitHub HTTPS or SSH destinations are allowed.")
     repo = match[1]
 
-    def gh(*args):
+    def gh(*args: str) -> bytes:
         return subprocess.run(
             ["gh", *args, "--hostname", "github.com"], check=True,
             capture_output=True, stdin=subprocess.DEVNULL, timeout=20,

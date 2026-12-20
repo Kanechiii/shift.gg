@@ -32,6 +32,65 @@ The verifier builds the app and runs fictional tests on port 4261. It checks the
 
 Select the [existing interpreter](https://www.jetbrains.com/help/pycharm/configuring-python-interpreter.html) at `.venv\Scripts\python.exe`. In the run selector, **Roundnote Verify** runs the same fictional checks (module `tools.verify`, no parameters). Then run **Roundnote Demo**. Confirm **Fictional data** and try **Pair examples**. After editing the frontend, run `npm.cmd --prefix web run build`.
 
+## Share the fictional case across JetBrains IDEs
+
+Open the **repository root** in each development IDE so it can discover the shared run configurations. Use a clean, source-only checkout. Keep data sources, credentials, local paths, IDE settings and query history outside Git. There is no production database connection.
+
+| IDE | Run configuration | Result |
+| --- | --- | --- |
+| PyCharm | Roundnote Verify | Full fictional workflow, including the Python importer and browser checks |
+| PyCharm | Roundnote Review Lab | Checks the fictional comparison and creates an untracked Jupyter notebook |
+| PyCharm | Roundnote Qodana | Optional local inspection of a temporary Python source copy |
+| PyCharm | Roundnote DataGrip | Validates the pinned fictional example and prints one read-only SQLite query |
+| WebStorm | Roundnote Web Tests | Runs Vitest once and excludes the private reference file |
+| WebStorm | Roundnote Web Build | Type-checks the app and builds the offline page |
+
+### Reproduce the coaching check in PyCharm
+
+Use a source-only checkout and select the project interpreter. Keep the licensed checkout closed and out of the project. Clear private input variables in the terminal and in your personal run settings. Do not edit the shared XML to add an interpreter path.
+
+1. Run **Roundnote Review Lab**. It accepts no arguments. The console shows four radii and a missing-position check. It uses Python's standard library and the pinned fictional example. The terminal equivalent is `python -m tools.review_lab`.
+2. Open the newly generated `Roundnote-Review.ipynb` at the project root. Review the cells. Choose a [local, IDE-managed Python kernel](https://www.jetbrains.com/help/pycharm/configuring-jupyter-notebook.html) and run all cells. If prompted, install the kernel only in a local development environment. The console check works without Jupyter.
+3. Change the second code cell from 3 to 4 or 6 metres. Compare the counts with the dashboard's five-metre area. The centre stays fixed. At three metres, four earlier and two latest placements move outside. At four or six metres, none change sides.
+4. In the last code cell, the SQLite check hides all latest positions. The share must be unavailable. The lab counts ten casts. The brief measures coverage over eleven eligible rounds, including one without a cast. The Operator count stays at 4 of 11 rounds. If the Python and SQL baselines disagree, the lab stops.
+5. Run **Roundnote DataGrip** to inspect the original query. In **Roundnote Demo**, choose **Pair examples** and compare the two rounds in the [workflow story](AI_SHOWCASE.md). Run **Roundnote Verify** before handoff.
+
+The lab never replaces a notebook. If you see the existing-file message, review your copy or move it aside and regenerate. Keep notebooks, checkpoints, IDE settings and output local. Never paste match data into a notebook. If PyCharm does not detect a shared configuration, check the project root and interpreter. You can also use a personal Python configuration with the module above and the project root as the working directory.
+
+### Optional local Qodana scan
+
+Use **Code → Inspect Code** in PyCharm for an immediate inspection on a clean source copy. For the separate [Qodana Community for Python](https://www.jetbrains.com/help/qodana/python.html) scan, use a local Docker engine running Linux containers. Confirm the [Docker Desktop terms](https://docs.docker.com/desktop/setup/install/windows-install/) apply to your setup. No Qodana Cloud connection or token is required.
+
+With the local engine running, fetch the official image once. This step downloads a tool and does not mount the repository.
+
+```powershell
+docker --host npipe:////./pipe/docker_engine pull jetbrains/qodana-python-community:2026.3
+```
+
+Run **Roundnote Qodana** or `python -m tools.qodana`. The launcher uses the Windows default Docker pipe or the local Unix socket. It checks and copies only the listed Python files and the inspection profile into temporary storage. It runs with container networking disabled, reads the local SARIF report and discards the temporary copy. The original tree, notebook, Git metadata, environment credentials and data sources stay outside the mounts. Use a nonsynced temporary directory outside your checkouts.
+
+A missing engine, unavailable image, failed run or invalid report is an incomplete check. Findings also exit with an error. Inspect the listed locations in PyCharm. This source scan does not install dependencies, so verify import warnings in the project interpreter. Keep Docker optional for normal development and CI.
+
+### WebStorm
+
+Select Node.js 24 and npm for this project. Run `npm.cmd --prefix web ci` once in PowerShell, or use `npm` on macOS and Linux. Use **Roundnote Web Tests** after an edit, then **Roundnote Web Build**. Open `web/dist/index.html` and confirm the fictional label. The standalone test run skips the Python integration check without an interpreter. **Roundnote Verify** supplies it.
+
+If WebStorm does not discover the [npm configurations](https://www.jetbrains.com/help/webstorm/run-debug-configuration-npm.html), run `npm --prefix web run test -- --run --exclude src/reference.test.ts` and `npm --prefix web run build` from the project root. Keep personal configuration changes local. The source guard checks the exact contents of the two WebStorm presets and the Review Lab, DataGrip and Qodana presets.
+
+### PyCharm and DataGrip
+
+1. Run **Roundnote DataGrip** in PyCharm or run `python -m tools.datagrip` from the project root with the virtual environment active. It accepts no arguments. It checks the fictional fixture before parsing, tests the query in memory and prints SQL only when the results match.
+2. In [DataGrip](https://www.jetbrains.com/help/datagrip/sqlite.html), add a SQLite data source, choose **URL only**, enter `jdbc:sqlite::memory:` and test the connection. Download the SQLite driver if prompted. The URL needs no credentials.
+3. Open a query console for this source. Copy the SQL from the first Roundnote comment through the end of the SELECT statement. Run the whole statement once. It uses the fictional Meridian defense rounds and creates no tables.
+4. In **Roundnote Demo**, use Utility with Meridian, Defense, Vesper and Tripwire selected. Compare the automatic area with the results below. The latest game never chooses the centre. Switch to Operator to compare inventory coverage.
+
+| Games | Inside area / located | Inside | Operator / known | Unknown inventory |
+| --- | ---: | ---: | ---: | ---: |
+| Earlier | 21 / 30 | 70% | 10 / 31 | 2 |
+| Latest | 3 / 10 | 30% | 4 / 11 | 0 |
+
+Four of the 44 rounds have no matching cast. Keep those rounds in the inventory count. Never substitute a local match, copy private review output into the console or attach a licensed database. If the numbers differ, check the fictional label, filters and automatic area before changing the calculation.
+
 ## Use JetBrains AI on source only
 
 1. Open a clean application clone in PyCharm, with no licensed checkout, local logs or private environment variables available to the agent. Sign in with the JetBrains account that holds AI Ultimate.

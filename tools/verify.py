@@ -49,7 +49,7 @@ def main():
     try:
         args, extra = parser.parse_known_args()
     except argparse.ArgumentError:
-        parser.error('Use --reference without a value.')
+        return parser.error('Use --reference without a value.')
     if extra:
         parser.error('Unexpected arguments. See --help.')
     env = test_env(False)

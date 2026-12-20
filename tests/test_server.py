@@ -2,7 +2,9 @@ import json
 import socket
 from concurrent.futures import ThreadPoolExecutor
 from http.client import HTTPConnection, HTTPResponse, IncompleteRead
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Event, Thread
+from unittest import mock
 
 import pytest
 
@@ -10,12 +12,25 @@ from scout.importer import Review
 from scout.serve import encode_review, make_server
 
 
-def example(key='chosen'):
-    cast = dict(agent='Vesper', ability='Echo', point=[1.5, -2], second=0)
+def example_cast(*, agent='Vesper', second=0, point=None):
+    return dict(agent=agent, ability='Echo', point=[1.5, -2] if point is None else point, second=second)
+
+
+def example(key='chosen', *, casts=None, planted=None):
     return dict(key=key, team='Comets', teamId='a', match='sample', session=1, game='g',
                 map='North', date='2026-01-01', patch='A', side='defender', number=1,
-                agents=['Vesper'], inventory='unknown', casts=[cast], issue='',
-                won=None, planted=None, loadout=0)
+                agents=['Vesper'], inventory='unknown', casts=[example_cast()] if casts is None else casts, issue='',
+                won=None, planted=planted, loadout=0)
+
+
+def loopback_address(service: ThreadingHTTPServer) -> tuple[str, int]:
+    """Check the actual IPv4 endpoint before opening a test connection."""
+    address = service.server_address
+    assert len(address) == 2
+    host, port = address
+    assert isinstance(host, str) and host == '127.0.0.1'
+    assert isinstance(port, int) and 0 < port <= 65535
+    return host, port
 
 
 @pytest.fixture()
@@ -23,11 +38,11 @@ def server(tmp_path):
     page = tmp_path / 'index.html'
     page.write_text('<html><head></head><body>Fiction</body></html>', encoding='utf-8')
     with make_server(Review(rounds=[example('sensitive-record')]), page, 0) as httpd:
-        assert httpd.server_address[0] == '127.0.0.1'
+        addr = loopback_address(httpd)
         worker = Thread(target=httpd.serve_forever, args=(0.02,), daemon=True)
         worker.start()
         try:
-            yield httpd.server_address
+            yield addr
         finally:
             httpd.shutdown()
             worker.join()
@@ -73,14 +88,18 @@ def test_no_silent_fallback(tmp_path):
 
 
 class FixtureCatalog:
-    def __init__(self):
+    def __init__(self, rows=None):
         self.calls = []
+        self.rows = rows
 
     def entries(self):
+        if self.rows is not None:
+            return self.rows
         return [dict(key="choice-1", teamId="a", event="Fictional Cup", team="Comets",
                      patch="A", stage="Pool", date="2026-01-01", maps=["North"])]
 
-    def reference_keys(self):
+    @staticmethod
+    def reference_keys():
         return ["choice-1"]
 
     def select(self, keys):
@@ -105,14 +124,31 @@ def picker_service(tmp_path):
             worker.join()
 
 
+def request_handler(service) -> type[BaseHTTPRequestHandler]:
+    handler = service.RequestHandlerClass
+    assert isinstance(handler, type) and issubclass(handler, BaseHTTPRequestHandler)
+    return handler
+
+
 @pytest.fixture
 def picker(picker_service):
     service, catalog = picker_service
-    return service.server_address, catalog
+    return loopback_address(service), catalog
+
+
+def host_port(address: tuple[str, int]) -> str:
+    host, port = address
+    return f'{host}:{port:d}'
+
+
+def origin(address: tuple[str, int]) -> str:
+    host, port = address
+    assert host == '127.0.0.1'
+    return f'http://127.0.0.1:{port:d}'
 
 
 def post(addr, body, route='/selection.json', **headers):
-    default = {'Content-Type': 'application/json', 'Origin': 'http://%s:%d' % addr}
+    default = {'Content-Type': 'application/json', 'Origin': origin(addr)}
     client = HTTPConnection(*addr, timeout=3)
     try:
         client.request('POST', route, body=body, headers=default | headers)
@@ -180,7 +216,7 @@ def test_rejection_arrives_before_late_body_and_drains_it(picker, monkeypatch):
             received.set()
         return chunk
 
-    monkeypatch.setattr(socket.socket, 'recv', observe)
+    monkeypatch.setattr(socket.socket, recv.__name__, observe)
     with socket.create_connection(addr, timeout=3) as client:
         # The client waits for a decision before sending any payload.
         client.sendall(b'POST /selection.json HTTP/1.1\r\nHost: example.org\r\n'
@@ -217,7 +253,7 @@ def test_missing_or_ambiguous_length_rejected_before_selection(picker, headers):
     client = HTTPConnection(*addr, timeout=3)
     try:
         client.putrequest('POST', '/selection.json')
-        client.putheader('Origin', 'http://%s:%d' % addr)
+        client.putheader('Origin', origin(addr))
         client.putheader('Content-Type', 'application/json')
         for header, value in headers:
             client.putheader(header, value)
@@ -229,27 +265,28 @@ def test_missing_or_ambiguous_length_rejected_before_selection(picker, headers):
         client.close()
 
 
-def test_incomplete_post_and_idle_header_recover(picker_service, monkeypatch):
+def test_incomplete_post_and_idle_header_recover(picker_service):
     service, catalog = picker_service
-    addr = service.server_address
-    handler = service.RequestHandlerClass
-    assert handler.timeout is not None and 0 < handler.timeout <= 10
-    with monkeypatch.context() as patch:
-        patch.setattr(handler, 'timeout', 0.2)
+    addr = loopback_address(service)
+    handler = request_handler(service)
+    timeout = handler.timeout
+    assert timeout is not None and 0 < timeout <= 10
+    with mock.patch.multiple(handler, timeout=0.2):
         with socket.create_connection(addr, timeout=3) as client:
             client.sendall(b'POST /selection.json HTTP/1.1\r\nHost: ')
             assert client.recv(1) == b''
         for early_eof in [False, True]:
             with socket.create_connection(addr, timeout=3) as client:
-                host = ('%s:%d' % addr).encode()
+                host = host_port(addr).encode()
                 client.sendall(b'POST /selection.json HTTP/1.1\r\nHost: ' + host +
-                               b'\r\nOrigin: http://' + host + b'\r\nContent-Type: application/json'
+                               b'\r\nOrigin: ' + origin(addr).encode() + b'\r\nContent-Type: application/json'
                                b'\r\nContent-Length: 21\r\n\r\n{"keys":')
                 if early_eof:
                     client.shutdown(socket.SHUT_WR)
                 with HTTPResponse(client) as response:
                     response.begin()
                     assert response.status == 400 and response.read() == b''
+    assert handler.timeout == timeout
     assert not catalog.calls
     assert post(addr, '{"keys":["choice-1"]}')[0] == 200
 
@@ -257,10 +294,10 @@ def test_incomplete_post_and_idle_header_recover(picker_service, monkeypatch):
 @pytest.mark.parametrize('step', ['handle_one_request', 'end_headers', 'write'])
 def test_peer_abort_does_not_print_tracebacks(picker_service, monkeypatch, capsys, step):
     service, _ = picker_service
-    handler = service.RequestHandlerClass
-    addr = service.server_address
+    handler = request_handler(service)
+    addr = loopback_address(service)
 
-    def abort(*args):
+    def abort(*_args):
         raise ConnectionAbortedError('private-marker')
 
     with monkeypatch.context() as patch:
@@ -274,7 +311,8 @@ def test_peer_abort_does_not_print_tracebacks(picker_service, monkeypatch, capsy
             patch.setattr(handler, 'end_headers', interrupt_body)
         else:
             patch.setattr(handler, step, abort)
-        with pytest.raises((ConnectionError, IncompleteRead)):
+        errors: tuple[type[Exception], ...] = (ConnectionError, IncompleteRead)
+        with pytest.raises(errors):
             fetch(addr, '/')
     assert fetch(addr, '/')[0] == 200
     captured = capsys.readouterr()
@@ -331,15 +369,14 @@ def test_review_service_locks_after_judging(picker, monkeypatch):
     addr, catalog = picker
     assert app.in_period(datetime(2027, 2, 3, 22, 59, tzinfo=timezone.utc))
     assert not app.in_period(datetime(2027, 2, 3, 23, 0, tzinfo=timezone.utc))
-    monkeypatch.setattr(app, 'in_period', lambda: False)
+    monkeypatch.setattr('scout.serve.in_period', lambda: False)
     assert fetch(addr, '/catalog.json')[0] == 403
     assert post(addr, '{"keys":["choice-1"]}')[0] == 403
     assert not catalog.calls
 
 
 def test_nonfinite_catalog_rejected(tmp_path):
-    bad = FixtureCatalog()
-    bad.entries = lambda: [{'patch': float('nan')}]
+    bad = FixtureCatalog([{'patch': float('nan')}])
     page = tmp_path / 'index.html'
     page.write_text('<head></head>', encoding='utf-8')
     with pytest.raises(ValueError):
@@ -372,9 +409,9 @@ def test_ci_allows_offline_demo_and_rejects_local_launcher(tmp_path, monkeypatch
 
 @pytest.mark.parametrize('change', [
     dict(extra='private-marker'), dict(inventory='invalid'), dict(loadout=False), dict(won=1),
-    dict(casts=[dict(example()['casts'][0], point=[0])]),
-    dict(casts=[dict(example()['casts'][0], raw='private-marker')]),
-    dict(casts=[dict(example()['casts'][0], second=-1)]), dict(date=''),
+    dict(casts=[example_cast(point=[0])]),
+    dict(casts=[dict(example_cast(), raw='private-marker')]),
+    dict(casts=[example_cast(second=-1)]), dict(date=''),
 ])
 def test_invalid_review_never_served_or_echoed(change, picker, monkeypatch):
     addr, catalog = picker
@@ -403,13 +440,12 @@ def test_session_is_part_of_round_identity_and_zero_is_known():
 @pytest.mark.parametrize('conflict', ['duplicate_cast', 'absent_agent', 'defender_plant'])
 def test_conflicting_observations_cannot_reach_the_dashboard(conflict, picker, monkeypatch):
     addr, catalog = picker
-    row = example()
     if conflict == 'duplicate_cast':
-        row['casts'].append(dict(row['casts'][0], second=6))
+        row = example(casts=[example_cast(), example_cast(second=6)])
     elif conflict == 'absent_agent':
-        row['casts'][0]['agent'] = 'Different'
+        row = example(casts=[example_cast(agent='Different')])
     else:
-        row['planted'] = True
+        row = example(planted=True)
     review = Review(rounds=[row])
     monkeypatch.setattr(catalog, 'select', lambda keys: review)
     assert post(addr, '{"keys":["choice-1"]}') == (422, '')
@@ -419,9 +455,8 @@ def test_conflicting_observations_cannot_reach_the_dashboard(conflict, picker, m
 
 @pytest.mark.parametrize('extra', [dict(path='private-marker'), dict(maps='North'), dict(teamId=None)])
 def test_reject_unexpected_catalog_fields_before_binding(tmp_path, extra):
-    catalog = FixtureCatalog()
-    row, = catalog.entries()
-    catalog.entries = lambda: [row | extra]
+    row, = FixtureCatalog().entries()
+    catalog = FixtureCatalog([row | extra])
     page = tmp_path / 'index.html'
     page.write_text('<head></head>', encoding='utf-8')
     with pytest.raises(ValueError) as error:
@@ -455,7 +490,7 @@ def test_ambiguous_headers_never_select_a_sample(picker, header):
     try:
         body = b'{"keys":["choice-1"]}'
         client.putrequest('POST', '/selection.json')
-        client.putheader('Origin', 'http://%s:%d' % addr)
+        client.putheader('Origin', origin(addr))
         client.putheader('Sec-Fetch-Site', 'same-origin')
         client.putheader('Content-Type', 'application/json')
         client.putheader(header, 'unexpected')
@@ -468,18 +503,34 @@ def test_ambiguous_headers_never_select_a_sample(picker, header):
         client.close()
 
 
-@pytest.mark.parametrize('error, status', [(ValueError, 422), (RuntimeError, 500)])
-def test_import_failure_is_private_and_releases_picker(picker_service, monkeypatch, capsys, error, status):
+@pytest.mark.parametrize('failure, expected', [(KeyError, ValueError), (LookupError, RuntimeError)])
+def test_selection_failure_discards_private_details(failure, expected):
+    from scout.serve import selection_payload
+
+    class UnavailableCatalog:
+        @staticmethod
+        def select(_keys):
+            raise failure('private-marker')
+
+    with pytest.raises(expected) as caught:
+        selection_payload(UnavailableCatalog(), ['choice-1'])
+    assert 'private-marker' not in str(caught.value)
+    assert caught.value.__suppress_context__
+
+
+@pytest.mark.parametrize('error, status', [(ValueError, 422), (RuntimeError, 500), (LookupError, 500)])
+def test_import_failure_is_private_and_releases_picker(picker_service, capsys, error, status: int):
     service, catalog = picker_service
-    addr = service.server_address
-    handler = service.RequestHandlerClass
-    send = handler.send
+    addr = loopback_address(service)
+    handler = request_handler(service)
+    send = getattr(handler, 'send')
+    assert callable(send)
     sent, resume = Event(), Event()
 
-    def broken(keys):
+    def broken(_keys):
         raise error('private-marker')
 
-    def pause_after_error(self, code, *args):
+    def pause_after_error(self, code: int, *args):
         send(self, code, *args)
         if code == status:
             # Retry after the client sees the error but before send() returns.
@@ -487,15 +538,15 @@ def test_import_failure_is_private_and_releases_picker(picker_service, monkeypat
             resume.wait(5)
 
     body = '{"keys":["choice-1"]}'
-    monkeypatch.setattr(handler, 'send', pause_after_error)
-    try:
-        with monkeypatch.context() as patch:
-            patch.setattr(catalog, 'select', broken)
-            assert post(addr, body) == (status, '')
-        assert sent.wait(2)
-        assert post(addr, body)[0] == 200
-    finally:
-        resume.set()
+    with mock.patch.multiple(handler, send=pause_after_error):
+        try:
+            with mock.patch.multiple(catalog, select=broken):
+                assert post(addr, body) == (status, '')
+            assert sent.wait(2)
+            assert post(addr, body)[0] == 200
+        finally:
+            resume.set()
+    assert getattr(handler, 'send') is send
     output = capsys.readouterr()
     assert 'private-marker' not in output.out + output.err
 
@@ -514,7 +565,7 @@ def test_invalid_method_is_never_reflected_or_cached(server):
 def test_picker_rechecks_expiration_after_selection(picker, monkeypatch):
     addr, catalog = picker
 
-    def close(keys):
+    def close(_keys):
         monkeypatch.setattr('scout.serve.in_period', lambda: False)
         return Review(rounds=[example()])
 
@@ -560,7 +611,7 @@ def test_picker_import_retry_matches_direct_review(tmp_path, capsys, damage):
         worker = Thread(target=service.serve_forever, args=(0.02,), daemon=True)
         worker.start()
         try:
-            addr = service.server_address
+            addr = loopback_address(service)
             choices = json.loads(fetch(addr, '/catalog.json')[2])
             key = next(e['key'] for e in choices['entries'] if e['teamId'] == 'X')
             request = json.dumps(dict(keys=[key]))
@@ -581,7 +632,8 @@ def test_picker_import_retry_matches_direct_review(tmp_path, capsys, damage):
 def test_review_reuses_schema_work_but_rechecks_mutated_casts(monkeypatch):
     from scout.serve import review_schema
 
-    row = example()
+    point = [1.5, -2]
+    row = example(casts=[example_cast(point=point)])
     review = Review(rounds=[row])
     encode_review(review)
     # Building a validator for each scalar again would scale with the round count.
@@ -596,7 +648,7 @@ def test_review_reuses_schema_work_but_rechecks_mutated_casts(monkeypatch):
 
     monkeypatch.setattr(validator, 'evolve', track)
     assert review_schema().is_valid(vars(review))
-    row['casts'][0]['point'][1] = False
+    point[1] = False
     with pytest.raises(ValueError, match='Invalid review structure'):
         encode_review(review)
     assert built == 0
@@ -670,19 +722,27 @@ def test_browser_navigation_cannot_display_private_json(server, picker, headers)
     assert fetch(server, '/review.json', **{'Sec-Fetch-Site': 'same-origin', 'Sec-Fetch-Dest': 'empty'})[0] == 200
 
 
-def test_unexpected_handler_error_never_logs_request_or_traceback(picker_service, monkeypatch, capsys):
-    from http.client import RemoteDisconnected
-
+def test_request_logger_accepts_standard_keyword_without_output(picker_service, capsys):
     service, _ = picker_service
+    handler = request_handler(service)
+    request = object.__new__(handler)
+    request.log_message(format='fictional-private-marker')
+    request.log_message('%s', 'fictional-private-marker')
+    output = capsys.readouterr()
+    assert not output.out and not output.err
 
-    def unavailable(self):
+
+def test_unexpected_handler_error_never_logs_request_or_traceback(picker_service, capsys):
+    service, _ = picker_service
+    addr = loopback_address(service)
+
+    def unavailable(_request):
         raise RuntimeError('fictional-private-marker')
 
-    with monkeypatch.context() as patch:
-        patch.setattr(service.RequestHandlerClass, 'do_GET', unavailable)
-        with pytest.raises((RemoteDisconnected, ConnectionError)):
-            fetch(service.server_address, '/catalog.json')
-    assert fetch(service.server_address, '/catalog.json')[0] == 200
+    with mock.patch.multiple(request_handler(service), do_GET=unavailable):
+        with pytest.raises(ConnectionError):
+            fetch(addr, '/catalog.json')
+    assert fetch(addr, '/catalog.json')[0] == 200
     output = capsys.readouterr()
     for text in ('fictional-private-marker', 'Traceback', __file__):
         assert text not in output.out + output.err

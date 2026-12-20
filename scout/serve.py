@@ -154,6 +154,21 @@ def selection_keys(body):
     return keys
 
 
+def selection_payload(catalog, keys: list[str]) -> bytes:
+    """Translate provider failures to fixed messages before returning to HTTP handling."""
+    try:
+        return encode_review(catalog.select(keys))
+    except INPUT_ERRORS:
+        raise ValueError('Invalid review selection.') from None
+    except Exception:
+        # Provider exceptions may include local paths, identifiers or records.
+        raise RuntimeError('Review unavailable.') from None
+
+
+def _loopback_origin(port: int) -> str:
+    return f'http://127.0.0.1:{port}'
+
+
 class _LocalServer(ThreadingHTTPServer):
     def handle_error(self, request, client_address):
         # The default handler prints a traceback with local paths and values.
@@ -178,11 +193,10 @@ def make_server(review: Review | None, page: Path = PAGE, port: int = 8765, *, c
     slot = BoundedSemaphore(1)
 
     class Handler(BaseHTTPRequestHandler):
-        server: ThreadingHTTPServer
         timeout = 10  # Socket inactivity limit, including the request line and headers.
 
-        def log_message(self, *args):
-            pass
+        def log_message(self, *_args: object, **_kwargs: object) -> None:
+            """Never emit local request text, even through the standard logging hook."""
 
         def handle(self):
             try:
@@ -192,7 +206,7 @@ def make_server(review: Review | None, page: Path = PAGE, port: int = 8765, *, c
                 # not retry a partial response or log a traceback with local paths.
                 self.close_connection = True
 
-        def send(self, status, body=b'', media='text/plain'):
+        def send(self, status, body=b'', media='text/plain') -> None:
             self.send_response(status)
             self.send_header('Content-Type', media + '; charset=utf-8')
             self.send_header('Content-Length', str(len(body)))
@@ -204,14 +218,15 @@ def make_server(review: Review | None, page: Path = PAGE, port: int = 8765, *, c
             self.end_headers()
             self.wfile.write(body)
 
-        def send_error(self, code, message=None, explain=None):
+        def send_error(self, code, message=None, explain=None) -> None:
             # The standard HTML response can include the original request text.
             self.close_connection = True
             if self.command == 'POST':
-                return self.reject_post(code)
-            self.send(code)
+                self.reject_post(code)
+            else:
+                self.send(code)
 
-        def reject_post(self, status):
+        def reject_post(self, status) -> None:
             # Closing with unread bytes can reset a Windows connection. Send the
             # rejection first, even when the client is waiting for 100 Continue.
             self.close_connection = True
@@ -235,6 +250,8 @@ def make_server(review: Review | None, page: Path = PAGE, port: int = 8765, *, c
                 pass  # The peer closed or the discard deadline expired.
 
         def allowed(self):
+            if not isinstance(self.server, ThreadingHTTPServer):
+                return False
             host = f'127.0.0.1:{self.server.server_port}'
             origins = self.headers.get_all('Origin', [])
             sites = self.headers.get_all('Sec-Fetch-Site', [])
@@ -243,76 +260,90 @@ def make_server(review: Review | None, page: Path = PAGE, port: int = 8765, *, c
                                      self.headers.get_all('Sec-Fetch-Dest', []) not in ([], ['empty'])):
                 return False
             return (in_period() and self.headers.get_all('Host') == [host]
-                    and (origins == ['http://' + host] or (not origins and self.command == 'GET'))
+                    and (origins == [_loopback_origin(self.server.server_port)] or (not origins and self.command == 'GET'))
                     and sites in ([], ['same-origin'], ['none']))
 
         # noinspection PyPep8Naming
-        def do_GET(self):
+        def do_GET(self) -> None:
             if not self.allowed():
-                return self.send(403)
-            if self.path == '/':
-                return self.send(200, html, 'text/html')
-            if self.path == '/review.json' and payload is not None:
-                return self.send(200, payload, 'application/json')
-            if self.path == '/catalog.json' and choices is not None:
-                return self.send(200, choices, 'application/json')
-            return self.send(404)
+                self.send(403)
+            elif self.path == '/':
+                self.send(200, html, 'text/html')
+            elif self.path == '/review.json' and payload is not None:
+                self.send(200, payload, 'application/json')
+            elif self.path == '/catalog.json' and choices is not None:
+                self.send(200, choices, 'application/json')
+            else:
+                self.send(404)
 
         # noinspection PyPep8Naming
-        def do_POST(self):
+        def do_POST(self) -> None:
             if not self.allowed():
-                return self.reject_post(403)
+                self.reject_post(403)
+                return
             if self.path != '/selection.json' or catalog is None:
-                return self.reject_post(404)
+                self.reject_post(404)
+                return
             if (len(self.headers.get_all('Content-Type', [])) != 1
                     or self.headers.get_content_type() != 'application/json'):
-                return self.reject_post(415)
+                self.reject_post(415)
+                return
             lengths = self.headers.get_all('Content-Length', [])
             if 'Transfer-Encoding' in self.headers or len(lengths) != 1:
-                return self.reject_post(400)
+                self.reject_post(400)
+                return
             raw = lengths[0].strip(' \t')
             if not raw.isascii() or not raw.isdigit():
-                return self.reject_post(400)
+                self.reject_post(400)
+                return
             # Bound the conversion before int() sees a potentially very long header.
             digits = raw.lstrip('0')
             if not digits or len(digits) > len(str(MAX_SELECTION_BYTES)):
-                return self.reject_post(413)
+                self.reject_post(413)
+                return
             length = int(digits)
             if length > MAX_SELECTION_BYTES:
-                return self.reject_post(413)
+                self.reject_post(413)
+                return
             try:
                 body = self.rfile.read(length)
             except OSError:
-                return self.reject_post(400)
+                self.reject_post(400)
+                return
             if len(body) != length:
-                return self.reject_post(400)
+                self.reject_post(400)
+                return
             try:
                 keys = selection_keys(body)
             except (ValueError, RecursionError):
-                return self.send(400)
+                self.send(400)
+                return
             if not slot.acquire(blocking=False):
-                return self.send(409)
+                self.send(409)
+                return
             try:
                 try:
-                    reply = encode_review(catalog.select(keys))
+                    reply = selection_payload(catalog, keys)
                 finally:
                     # A client can retry as soon as it receives the error headers.
                     slot.release()
-            except INPUT_ERRORS:
-                return self.send(422 if in_period() else 403)
-            except Exception:
-                # The default request runner prints tracebacks containing local values and paths.
-                return self.send(500)
+            except ValueError:
+                self.send(422 if in_period() else 403)
+                return
+            except RuntimeError:
+                self.send(500)
+                return
             if not in_period():
-                return self.send(403)
-            return self.send(200, reply, 'application/json')
+                self.send(403)
+                return
+            self.send(200, reply, 'application/json')
 
     return _LocalServer(('127.0.0.1', port), Handler)
 
 
 def serve(review: Review | None, port: int = 8765, launch: bool = True, *, catalog=None) -> None:
     with make_server(review, PAGE, port, catalog=catalog) as httpd:
-        url = f'http://127.0.0.1:{httpd.server_port}/'
+        url = _loopback_origin(httpd.server_port) + '/'
         print(f'Local review at {url}  Press Ctrl+C to stop.', flush=True)
         if launch:
             webbrowser.open(url)
@@ -335,7 +366,7 @@ def main():
     try:
         args, extra = parser.parse_known_args()
     except argparse.ArgumentError:
-        parser.error('Invalid option or value. See --help.')
+        return parser.error('Invalid option or value. See --help.')
     if extra:
         parser.error('Unexpected arguments. See --help.')
     if not PAGE.is_file():

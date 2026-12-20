@@ -1,10 +1,10 @@
 # Roundnote verification
 
-**612 fictional checks passed on Linux.** The two optional private checks were skipped for this revision.
+**638 fictional checks passed on Linux.** The two optional private checks were skipped for this revision.
 
 | Scope | Passed | What the checks cover |
 | --- | ---: | --- |
-| Python | 414 | 240 importer, catalog and server checks, 90 Git checks, 48 prompt checks, 12 input checks, 19 setup checks and 5 benchmark checks. |
+| Python | 440 | 240 importer, catalog and server checks, 90 Git checks, 48 prompt checks, 12 input checks, 19 setup checks, 5 benchmark checks and 26 JetBrains workflow checks. |
 | TypeScript | 94 | Catalog and review validation, round identities, team totals, stable game labels, the five-metre radius, rounded ranges, one-cast sensitivity, timing, counterexamples, coverage gaps, ranked pairs and loadout groups. |
 | Chromium | 104 | Four views at 12 widths from 320 to 1440 px. Offline art, keyboard navigation, chart labels, picker recovery, evidence links and all twelve questions on A4 with two marked rounds and a short note. |
 | Local reference | Skipped | Reconcile results, timing, possession and coverage for completed games. Check the picker, grid, both periods, review questions, marked rounds, private print view and loopback requests. |
@@ -80,7 +80,23 @@ On 18 December 2026, `npm audit` covered 112 packages and `pip-audit` checked 13
 
 ## Tool record
 
-The Linux run used Python 3.12, Node.js 24 and Chromium 158. Earlier source checks used PyCharm Community 2022.3.3 command-line tools. Reinspection cleared the verifier control-flow warning. Remaining suggestions concern spelling, test doubles, XML aliases and regular expressions. The IDE also warned about a package catalog refresh and the optional Zstandard CFFI skeleton. Dependency installation and compressed-stream tests succeeded separately.
+For the [shared JetBrains workflow](SETUP.md#share-the-fictional-case-across-jetbrains-ides), the generated SQLite query returned the same two rows in Python and Xerial SQLite JDBC 3.55.0.0 with writes disabled. Neither session created tables. The earlier area contained 21 of 30 casts and the latest contained 3 of 10. Two unknown inventories stayed out of the known inventory count.
+
+### Checking the coaching example
+
+The [Review Lab](tools/review_lab.py) reproduced 21/30 and 3/10 at four, five and six metres. At three metres it found 17/30 and 1/10 with the same centre. After all ten latest locations were withheld, both SQLite and the JDBC driver returned a null latest percentage and four Operator rounds out of eleven. A separate offline Chromium check with the same ten positions masked showed a dash, 0/11 reliable rounds and no pairing shortcut. The eleventh round had no recorded cast. All inputs were fictional.
+
+The generated notebook passed format validation and ran at all four radii with an in-process Jupyter kernel. The sandbox blocked a separate kernel connection. Five fresh offline Chromium sessions reproduced the manual brief in one action with no HTTP requests. No timing claim is based on those action counts.
+
+PyCharm Community 2022.3.3 inspected an isolated source copy. Its unbound-variable warning led to a failing input-error test. After the file-exists handler moved to the notebook writer, the regression passed and reinspection cleared that warning. Spelling, an existing XML alias and a redundant regular-expression escape remain. The IDE also warned about its package index and optional Zstandard skeleton.
+
+The Qodana tests simulate a local Docker invocation. They check the mounted file set, no container network, report validation, restricted console output and cleanup. No Docker engine was available for a live scan. Leave the scan unverified until the team runs it locally. Windows line endings were tested on Linux. The interactive PyCharm and DataGrip sessions still need verification on the team's machines.
+
+### Other development checks
+
+The commands read from the WebStorm presets built the page and passed 92 standalone tests. One Python integration test skipped without its interpreter and passed with it. The private reference file was excluded in both runs. A fresh checkout using Windows line endings reproduced the same Git tree and worksheet. These checks ran on Linux.
+
+The Linux run used Python 3.12, Node.js 24 and Chromium 158. An earlier PyCharm inspection also cleared the verifier control-flow warning after a separate fix for abbreviated private-check arguments. Dependency installation and compressed-stream tests succeeded separately.
 
 ```sh
 "$PYCHARM_HOME/bin/format.sh" -allowDefaults -r -m '*.py' "$PWD/scout" "$PWD/tests" "$PWD/tools"

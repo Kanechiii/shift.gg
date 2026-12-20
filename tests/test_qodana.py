@@ -1,0 +1,123 @@
+"""Exercise the scan boundary without Docker, a registry or a cloud account."""
+import json
+from pathlib import Path
+import sys
+
+import pytest
+
+
+def test_isolated_scan_uses_only_checked_python_and_the_profile(monkeypatch, capsys):
+    from tools import qodana
+    seen = []
+
+    def simulate(command: list[str], **options):
+        assert command[1:3] == ['--host', qodana.ENDPOINT]
+        assert '--pull=never' in command and '--network=none' in command
+        assert qodana.IMAGE in command and '--rm' in command
+        assert not any(flag in command for flag in ('-e', '--env', '--env-file', '--apply-fixes'))
+        assert not any(key.startswith(('DOCKER_', 'QODANA_')) for key in options['env'])
+        mounts = [value for value in command if value.startswith('type=bind,')]
+        assert len(mounts) == 2
+        source, results = [Path(value.split('src=')[1].split(',')[0]) for value in mounts]
+        seen.extend((source, results))
+        paths = {item.relative_to(source).as_posix() for item in source.rglob('*') if item.is_file()}
+        assert {'scout/importer.py', 'tools/review_lab.py', 'tools/roundnote.xml'} <= paths
+        assert all(p == 'tools/roundnote.xml' or
+                   (p.startswith(('scout/', 'tools/')) and p.endswith('.py')) for p in paths)
+        assert not any(x.is_symlink() for x in source.rglob('*'))
+        assert Path.cwd() not in source.parents
+        content = {'runs': [{'tool': {'driver': {'name': 'Qodana'}}, 'results': [],
+                             'invocations': [{'executionSuccessful': True}]}]}
+        (results / 'qodana.sarif.json').write_text(json.dumps(content))
+
+    monkeypatch.setenv('DOCKER_HOST', 'other')
+    monkeypatch.setenv('QODANA_TOKEN', 'unused')
+    monkeypatch.setattr(qodana.shutil, 'which', lambda name: 'docker')
+    monkeypatch.setattr(qodana.subprocess, 'run', simulate)
+    monkeypatch.setattr(sys, 'argv', ['tools.qodana'])
+    qodana.main()
+    assert seen and all(not item.exists() for item in seen)
+    assert '0 findings' in capsys.readouterr().out
+
+
+def test_missing_docker_cannot_be_reported_as_a_scan(monkeypatch, capsys):
+    from tools import qodana
+    monkeypatch.setattr(sys, 'argv', ['tools.qodana'])
+    monkeypatch.setattr(qodana.shutil, 'which', lambda name: None)
+    with pytest.raises(SystemExit, match='Docker'):
+        qodana.main()
+    assert not capsys.readouterr().out
+
+
+def test_scan_rejects_other_targets_before_access(monkeypatch):
+    from tools import qodana
+    monkeypatch.setattr(sys, 'argv', ['tools.qodana', '--reference'])
+    with pytest.raises(SystemExit, match='no arguments'):
+        qodana.main()
+
+
+@pytest.mark.parametrize('report', [{}, {'runs': []}, {'runs': [{'results': []}]},
+                                    {'runs': [{'tool': {'driver': {'name': 'Qodana'}}, 'results': []}]},
+                                    {'runs': [{'tool': {'driver': {'name': 'Qodana'}}, 'results': [], 'invocations': []}]},
+                                    {'runs': [{'tool': {'driver': {'name': 'Qodana'}}}]}])
+def test_incomplete_reports_never_count_as_zero(report):
+    from tools import qodana
+    from tools.git_guard import Blocked
+    with pytest.raises(Blocked):
+        qodana.findings(report)
+
+
+def test_scan_rejects_unapproved_text_before_docker(monkeypatch):
+    from tools import qodana
+    monkeypatch.setattr(sys, 'argv', ['tools.qodana'])
+    monkeypatch.setattr(qodana.shutil, 'which', lambda name: 'docker')
+    monkeypatch.setattr('tools.qodana.read_local', lambda path: b'\x00')
+    monkeypatch.setattr(qodana.subprocess, 'run', lambda *a, **kw: pytest.fail('started Docker'))
+    with pytest.raises(SystemExit, match='scan'):
+        qodana.main()
+
+
+def test_scan_does_not_report_success_after_an_aborted_invocation():
+    from tools import qodana
+    from tools.git_guard import Blocked
+    run = {'tool': {'driver': {'name': 'Qodana'}}, 'results': [],
+           'invocations': [{'executionSuccessful': False}]}
+    with pytest.raises(Blocked):
+        qodana.findings({'runs': [run]})
+
+
+@pytest.mark.parametrize('driver, invocation', [
+    ('NotQodana', {'executionSuccessful': True}),
+    ('Qodana', {}),
+    ('Qodana', {'executionSuccessful': 'false'}),
+    ('Qodana', {'executionSuccessful': True, 'toolExecutionNotifications': [{'level': 'error'}]}),
+])
+def test_invalid_scan_metadata_cannot_mean_zero_findings(driver, invocation):
+    from tools import qodana
+    from tools.git_guard import Blocked
+    run = {'tool': {'driver': {'name': driver}}, 'results': [], 'invocations': [invocation]}
+    with pytest.raises(Blocked):
+        qodana.findings({'runs': [run]})
+
+
+def test_successful_invocation_preserves_findings():
+    from tools import qodana
+    issue = {'ruleId': 'PyUnusedLocal', 'message': {'text': 'fictional warning'}}
+    run = {'tool': {'driver': {'name': 'Qodana Community for Python'}}, 'results': [issue],
+           'invocations': [{'executionSuccessful': True, 'toolExecutionNotifications': [{'level': 'warning'}]}]}
+    assert qodana.findings({'runs': [run]}) == [issue]
+
+
+def test_report_shows_only_local_source_locations_and_rule_ids(monkeypatch, capsys):
+    from tools import qodana
+    problem = {'ruleId': 'PyUnusedLocal', 'message': {'text': 'sensitive example'},
+               'locations': [{'physicalLocation': {'artifactLocation': {'uri': 'scout/importer.py'},
+                                                   'region': {'startLine': 10}}}]}
+    monkeypatch.setattr(qodana, 'scan', lambda *_: [problem, {'ruleId': 'sensitive example'}])
+    monkeypatch.setattr(qodana.shutil, 'which', lambda name: 'docker')
+    monkeypatch.setattr(sys, 'argv', ['tools.qodana'])
+    with pytest.raises(SystemExit, match='Review'):
+        qodana.main()
+    output = capsys.readouterr().out
+    assert '2 findings' in output and 'scout/importer.py:10  PyUnusedLocal' in output
+    assert 'sensitive example' not in output

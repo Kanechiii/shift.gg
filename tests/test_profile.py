@@ -28,7 +28,7 @@ def test_profile_ignores_local_configuration_and_reports_only_totals(tmp_path, m
         return load(root, ids, team)
 
     monkeypatch.setattr(catalog, 'indexed_entries', check)
-    monkeypatch.setattr(profile_backend, 'load', track)
+    monkeypatch.setattr('tools.profile_backend.load', track)
     monkeypatch.setattr(sys, 'argv', ['tools.profile_backend'])
     profile_backend.main()
     output = capsys.readouterr()
@@ -55,7 +55,7 @@ def test_benchmark_failure_discards_partial_results_and_stops_tracing(monkeypatc
             raise ValueError('fixture unavailable')
         return load(root, ids, team)
 
-    monkeypatch.setattr(profile_backend, 'load', fail)
+    monkeypatch.setattr('tools.profile_backend.load', fail)
     monkeypatch.setattr(sys, 'argv', ['tools.profile_backend'])
     with pytest.raises(ValueError, match='fixture unavailable'):
         profile_backend.main()
@@ -88,11 +88,11 @@ def test_profile_expiry_during_a_run_does_not_leak_a_path(monkeypatch):
     from scout import period
     from tools import profile_backend
 
-    def expire(*args):
+    def expire(*_args):
         monkeypatch.setattr(period, 'now_utc', lambda: period.CLOSE)
         raise ValueError('private-marker')
 
-    monkeypatch.setattr(profile_backend, 'load', expire)
+    monkeypatch.setattr('tools.profile_backend.load', expire)
     monkeypatch.setattr(sys, 'argv', ['tools.profile_backend'])
     with pytest.raises(SystemExit) as stop:
         profile_backend.main()

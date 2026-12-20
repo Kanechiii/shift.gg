@@ -7,7 +7,7 @@ from threading import Thread
 from scout.catalog import Catalog
 from scout.period import in_period
 from scout.serve import make_server
-from tools.profile_backend import _prepare
+from tools.profile_backend import prepare_fictional
 
 
 def main():
@@ -18,7 +18,7 @@ def main():
         return
     with TemporaryDirectory(prefix='roundnote-fiction-') as folder:
         root = Path(folder).resolve()
-        ids = _prepare(root)
+        ids = prepare_fictional(root)
         catalog = Catalog(root)
         oldest = root / 'val' / f'events_{ids[0]}_grid.jsonl.zst'
         missing = oldest.rename(root / 'unavailable')

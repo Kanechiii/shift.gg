@@ -2,7 +2,7 @@
 import os
 from pathlib import Path
 import sys
-import xml.etree.ElementTree as ET
+from xml.etree import ElementTree
 
 import pytest
 
@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_fictional_browser_server_refuses_external_arguments(monkeypatch):
     from tests import fictional_server
     monkeypatch.setattr(sys, 'argv', ['fictional_server', '--root', 'unexpected'])
-    monkeypatch.setattr(fictional_server, '_prepare', lambda _: pytest.fail('Unexpected fixture creation'))
+    monkeypatch.setattr('tests.fictional_server.prepare_fictional', lambda _: pytest.fail('Unexpected fixture creation'))
     with pytest.raises(SystemExit, match='accepts no arguments'):
         fictional_server.main()
 
@@ -20,8 +20,8 @@ def test_fictional_browser_server_refuses_external_arguments(monkeypatch):
 def test_fictional_browser_server_stays_closed_after_cutoff(monkeypatch, capsys):
     from tests import fictional_server
     monkeypatch.setattr(sys, 'argv', ['fictional_server'])
-    monkeypatch.setattr(fictional_server, 'in_period', lambda: False)
-    monkeypatch.setattr(fictional_server, '_prepare', lambda _: pytest.fail('Unexpected fixture creation'))
+    monkeypatch.setattr('tests.fictional_server.in_period', lambda: False)
+    monkeypatch.setattr('tests.fictional_server.prepare_fictional', lambda _: pytest.fail('Unexpected fixture creation'))
     fictional_server.main()
     assert capsys.readouterr().out == 'closed\n'
 
@@ -32,7 +32,8 @@ def test_pycharm_launch_configuration(kind, args):
     name = f'.run/Roundnote {kind}.run.xml'
     body = (ROOT / name).read_bytes()
     check_file(name, body)
-    config = ET.fromstring(body).find('configuration')
+    config = ElementTree.fromstring(body).find('configuration')
+    assert config is not None, f'Missing configuration in {name}'
     assert config.get('type') == 'PythonConfigurationType'
     options = {e.get('name'): e.get('value') for e in config.findall('option')}
     assert options['SCRIPT_NAME'] == 'scout.serve'
@@ -108,7 +109,7 @@ def test_review_files_and_documentation_links_are_current():
         if not item.endswith('.md'):
             continue
         body = (ROOT / item).read_text(encoding='utf-8')
-        for target in re.findall(r'\]\(([^)#]+)', body):
+        for target in re.findall(r']\(([^)#]+)', body):
             if '://' not in target:
                 assert ((ROOT / item).parent / target).is_file(), item
 
@@ -152,7 +153,8 @@ def test_verify_configuration_is_fictional_only():
     name = '.run/Roundnote Verify.run.xml'
     body = (ROOT / name).read_bytes()
     check_file(name, body)
-    config = ET.fromstring(body).find('configuration')
+    config = ElementTree.fromstring(body).find('configuration')
+    assert config is not None, f'Missing configuration in {name}'
     options = {e.get('name'): e.get('value') for e in config.findall('option')}
     assert config.get('name') == 'Roundnote Verify' and config.get('type') == 'PythonConfigurationType'
     assert options['MODULE_MODE'] == options['IS_MODULE_SDK'] == 'true'
@@ -208,7 +210,7 @@ def test_only_the_explicit_local_verifier_enables_reference_checks(tmp_path, mon
 def test_private_launcher_failure_never_prints_paths(monkeypatch, capsys):
     from tools import verify
 
-    def unavailable(*args, **kwargs):
+    def unavailable(*_args, **_kwargs):
         raise OSError('private-path-marker')
 
     monkeypatch.setattr(verify.subprocess, 'run', unavailable)
@@ -226,7 +228,7 @@ def test_private_verification_requires_separate_temporary_storage(tmp_path, monk
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv('STL_DATA_DIR', str(tmp_path))
     for parent in (ROOT, tmp_path):
-        monkeypatch.setattr(verify, 'gettempdir', lambda: str(parent), raising=False)
+        monkeypatch.setattr('tools.verify.gettempdir', lambda folder=parent: str(folder))
         with pytest.raises(ValueError):
             verify.test_env(True)
 
