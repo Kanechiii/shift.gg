@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client'
-import { ReviewPage } from './Review'
+import { LoaderCircle, RotateCcw, TriangleAlert } from 'lucide-react'
+import { Disclaimer, ReviewPage } from './Review'
 import { SampleApp } from './Samples'
 import { isCatalog, isLocalReview } from './local'
 import { fictional } from './fictional'
@@ -18,6 +19,17 @@ async function fetchLocal(path: string): Promise<unknown> {
 }
 async function start() {
   const local = document.querySelector('meta[name="roundnote-source"]')?.getAttribute('content') === 'local'
+  if (local) {
+    root.render(
+      <main className="picker unavailable">
+        <div className="loadingReview" role="status">
+          <LoaderCircle className="spin" size={20} aria-hidden="true" />
+          Loading review…
+        </div>
+        <Disclaimer />
+      </main>,
+    )
+  }
   if (local && document.querySelector('meta[name="roundnote-picker"]')) {
     const catalog = await fetchLocal('/catalog.json')
     if (!isCatalog(catalog)) throw Error()
@@ -37,11 +49,16 @@ async function start() {
 start().catch(() =>
   root.render(
     <main className="picker unavailable">
-      <h1>Review unavailable</h1>
-      <p>Check the local source and team selection, then reload.</p>
+      <div role="alert">
+        <TriangleAlert size={24} aria-hidden="true" />
+        <h1>Review unavailable</h1>
+        <p>Check the local source and team selection, then reload.</p>
+      </div>
       <button className="matches" onClick={() => location.reload()}>
+        <RotateCcw size={15} aria-hidden="true" />
         Retry
       </button>
+      <Disclaimer />
     </main>,
   ),
 )

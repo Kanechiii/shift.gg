@@ -694,6 +694,28 @@ select option {
   font-size: 16px;
   font-weight: 590;
 }
+.latestCoverage {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 var(--rn-space-3);
+  margin: 0 0 var(--rn-space-2);
+  color: var(--rn-text-secondary);
+  font-size: var(--rn-type-evidence);
+}
+.latestCoverage button {
+  min-height: 32px;
+  gap: var(--rn-space-1);
+  color: var(--rn-interactive);
+  text-align: left;
+}
+.latestCoverage button:hover,
+.latestCoverage button:focus-visible {
+  color: var(--rn-interactive-hover);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .takeaway {
   font-size: 14px;
   color: #c8d0dd;
@@ -1622,7 +1644,7 @@ article {
   .toolbar .select:nth-child(3) {
     grid-column: 1/3;
   }
-  .matches svg:first-child {
+  .scope .matches svg:first-child {
     display: none;
   }
   .reset span {
@@ -1668,7 +1690,9 @@ article {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  * {
+  *,
+  *::before,
+  *::after {
     transition: none !important;
     animation: none !important;
     scroll-behavior: auto !important;

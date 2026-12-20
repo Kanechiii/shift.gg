@@ -124,3 +124,99 @@ test('the brief carries team totals, chosen question, evidence, cautions and the
   await expect(paper).not.toContainText('When were casts recorded?')
   await expect(paper.getByTestId('marked-round')).toHaveCount(0)
 })
+
+test('game history opens just that side and keeps the full analysis sample', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 730 })
+  await page.getByRole('button', { name: 'Team', exact: true }).click()
+  await page.getByRole('button', { name: 'Game 1 · Meridian defense rounds' }).press('Enter')
+  await expect(page.getByLabel('Side', { exact: true })).toHaveValue('defender')
+  await expect(page.getByTestId('evidence-count')).toHaveText('11 rounds')
+  await expect(page.getByRole('heading', { name: /Round evidence/ })).toBeFocused()
+  await expect(page.locator('.row').first()).toContainText('Nov 2')
+  await expect(page.getByRole('button', { name: '4 matches' })).toBeVisible()
+  await page.getByRole('button', { name: 'Clear evidence filters' }).click()
+  await expect(page.getByTestId('evidence-count')).toHaveText('44 rounds')
+})
+
+test('review shortcuts keep filters and focus across all three detail views', async ({ page }) => {
+  for (const view of ['Utility', 'Operator', 'Compare']) {
+    await page.getByRole('button', { name: view, exact: true }).click()
+    await expect(page.getByRole('heading', { level: 1 })).toBeInViewport()
+    const jump = page.getByRole('group', { name: 'Jump to section' })
+    const section = view === 'Operator' ? 'Possession results' : 'Review questions'
+    await jump.getByRole('button').first().press('Enter')
+    await expect(page.getByRole('region', { name: section })).toBeFocused()
+    await page.getByLabel('Inventory', { exact: true }).selectOption('with')
+    await jump.getByRole('button', { name: /Evidence/ }).press('Enter')
+    await expect(page.getByRole('heading', { name: /Round evidence/ })).toBeFocused()
+    await expect(page.getByTestId('evidence-count')).toHaveText('14 rounds')
+    await page.getByRole('button', { name: 'Back to filters' }).press('Enter')
+    await expect(page.getByLabel('Map', { exact: true })).toBeFocused()
+  }
+})
+
+test('marked-only evidence is reversible and a chart opens its own rows', async ({ page }) => {
+  await page.getByLabel('Mark round').first().check()
+  const marked = page.getByRole('button', { name: 'Marked only' })
+  await marked.click()
+  await expect(page.getByTestId('evidence-count')).toHaveText('1 round')
+  await page.getByRole('button', { name: 'Open 7 exceptions' }).click()
+  await expect(marked).toHaveAttribute('aria-pressed', 'false')
+  await expect(page.getByTestId('evidence-count')).toHaveText('7 rounds')
+  await page.getByRole('button', { name: 'Clear evidence filters' }).click()
+  await marked.click()
+  await page.getByLabel('Mark round').first().uncheck()
+  await expect(page.getByTestId('evidence-count')).toHaveText('44 rounds')
+  await expect(marked).toBeDisabled()
+})
+
+test('a coach can edit marks inside the brief and keep the note and print copy in sync', async ({ page }) => {
+  await page.getByRole('button', { name: 'Pair examples', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Coach note').fill('Check the repeat')
+  await dialog.getByRole('button', { name: /Remove Nov 6.*round 12/ }).click()
+  await expect(dialog.getByTestId('marked-round')).toHaveCount(1)
+  await expect(page.getByTestId('print').getByTestId('marked-round')).toHaveCount(1)
+  await expect(page.getByTestId('print')).toContainText('Check the repeat')
+  await expect(dialog.getByRole('button', { name: /Remove Nov 16.*round 15/ })).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(dialog.getByLabel('Coach note')).toBeFocused()
+  await expect(page.getByTestId('print').locator('button')).toHaveCount(0)
+})
+
+test('comparison summary opens only located casts in the chosen group', async ({ page }) => {
+  await page.getByRole('button', { name: 'Compare', exact: true }).click()
+  const key = page.getByRole('group', { name: 'Area share by inventory' })
+  await key.getByRole('button', { name: /With Operator/ }).click()
+  await expect(page.getByLabel('Inventory', { exact: true })).toHaveValue('with')
+  await expect(page.getByLabel('Evidence type')).toHaveValue('Inside area')
+  await expect(page.getByTestId('evidence-count')).toHaveText(
+    (await page.locator('.group .sectionLine b').first().innerText()).split('/')[0] + ' rounds',
+  )
+})
+
+test('inventory mix distinguishes unknown inventory and links the selected side only', async ({ page }) => {
+  await page.getByRole('button', { name: 'Operator', exact: true }).click()
+  const mix = page.getByRole('group', { name: 'Inventory at buy end' })
+  await expect(mix).toContainText('Meridian · Defense')
+  await expect(mix).toContainText('44 rounds')
+  await mix.getByRole('button', { name: 'Unknown 2' }).press('Enter')
+  await expect(page.getByLabel('Inventory', { exact: true })).toHaveValue('unknown')
+  await expect(page.getByTestId('evidence-count')).toHaveText('2 rounds')
+  await page.getByLabel('Side', { exact: true }).selectOption('attacker')
+  await expect(mix).toContainText('Meridian · Attack')
+  await expect(page.getByLabel('Inventory', { exact: true })).toHaveValue('All')
+})
+
+test('compact controls keep reset and the clear icon visible with reduced motion', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.getByRole('button', { name: 'Latest game, 10 casts' }).click()
+  await expect.soft(page.getByRole('button', { name: 'Clear game period' }).locator('svg')).toBeVisible()
+  const tab = page.getByRole('button', { name: 'Operator', exact: true })
+  await tab.click()
+  expect.soft(await tab.evaluate((el) => getComputedStyle(el, '::after').transitionDuration)).toBe('0s')
+  const reset = page.getByRole('button', { name: 'Reset filters' })
+  const side = page.getByLabel('Side', { exact: true })
+  expect(Math.abs((await reset.boundingBox())!.y - (await side.boundingBox())!.y)).toBeLessThan(2)
+})
