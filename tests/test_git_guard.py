@@ -17,7 +17,7 @@ URL = "https://github.com/example/notes.git"
 MARKER = "do-not-log-this-test-value"
 
 
-def git(*args, data=None):
+def git(*args: str, data: bytes | None = None) -> str:
     return subprocess.run(
         ["git", *args], input=data, check=True, capture_output=True,
     ).stdout.decode().strip()
@@ -44,8 +44,8 @@ def write(path, content: str | bytes = b"original\n"):
     file.write_bytes(content.encode() if isinstance(content, str) else content)
 
 
-def run_guard(*args, ok=True):
-    result = subprocess.run(
+def run_guard(*args: str, ok: bool = True) -> str:
+    result: subprocess.CompletedProcess[str] = subprocess.run(
         [sys.executable, "-I", str(GUARD), *args], capture_output=True, text=True,
     )
     log = result.stdout + result.stderr
@@ -256,7 +256,7 @@ def test_nested_tags_to_an_otherwise_clean_commit_are_checked(monkeypatch):
     assert pre_push(monkeypatch, git("rev-parse", "outer")) == 1
 
 
-def pre_push(monkeypatch, oid, url=URL, response=..., authenticated=True):
+def pre_push(monkeypatch, oid, url=URL, response: object = ..., authenticated=True):
     """Only Git itself is real. No command in this test can contact GitHub."""
     from tools import git_guard
 
@@ -376,7 +376,7 @@ def test_project_tracks_executable_hooks():
             assert entry.startswith('100755 ')
 
 
-def test_jetbrains_rules_allow_only_project_source_and_fiction(repo):
+def test_jetbrains_rules_allow_only_project_source_and_fiction():
     # Exercise the documented pattern syntax in a disposable repository, without reading any inputs.
     write(".gitignore", (ROOT / ".aiignore").read_bytes())
     blocked = [
@@ -394,7 +394,7 @@ def test_jetbrains_rules_allow_only_project_source_and_fiction(repo):
     assert set(actual.splitlines()) == set(blocked)
 
 
-def test_reviewed_jetbrains_rules_are_guarded(repo):
+def test_reviewed_jetbrains_rules_are_guarded():
     rules = (ROOT / ".aiignore").read_bytes()
     write(".aiignore", rules)
     git("add", "--", ".aiignore")

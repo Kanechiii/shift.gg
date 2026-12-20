@@ -1,4 +1,5 @@
 """Synthetic sessions for exercising the local importer and its two indexes."""
+from collections.abc import Mapping
 import csv
 import json
 
@@ -14,7 +15,20 @@ def event(kind, actor="", target="", games=None, **extra):
     return row
 
 
-def game(g, finished, score=1):
+def snapshot_state(item: Mapping[str, object]) -> dict:
+    """Check the fixture shape before a test changes the original snapshot."""
+    state = item.get('seriesState')
+    assert isinstance(state, dict), 'Expected a series snapshot'
+    return state
+
+
+def snapshot_games(item: Mapping[str, object]) -> list[dict]:
+    games = snapshot_state(item).get('games')
+    assert isinstance(games, list) and all(isinstance(g, dict) for g in games), 'Expected a list of games'
+    return games
+
+
+def game(g: str, finished: bool, score: int = 1) -> dict:
     team = {"name": "Cloud9 GC", "id": "X", "score": score, "players": [
         {"id": str(i), "character": {"name": "Vesper"}, "inventory": {"items": [{"id": "other", "quantity": 1}]}}
         for i in range(5)]}
@@ -79,7 +93,7 @@ def save(root, events):
 
 def map_pair():
     events = feed('alpha') + feed('beta')
-    events[-1]['seriesState']['games'].insert(0, game('alpha', True))
+    snapshot_games(events[-1]).insert(0, game('alpha', True))
     return events
 
 
@@ -98,7 +112,7 @@ def test_two_maps(two_maps):
 
 def test_two_maps_invalid_and_rollback(tmp_path):
     events = feed("void") + [event("series-!started-game", "series", "void")] + feed("bad", 2) + feed("fine")
-    events[-1]["seriesState"]["games"].extend([game("void", True), game("bad", True, 2)])
+    snapshot_games(events[-1]).extend([game("void", True), game("bad", True, 2)])
     save(tmp_path, events)
     review = load(tmp_path, ['8'])
     assert [r['map'] for r in review.rounds] == ["fine"]
@@ -111,7 +125,7 @@ def test_two_maps_invalid_session(tmp_path):
     assert [r['map'] for r in load(tmp_path, ['8']).rounds] == ['fine']
 
 
-def player(i, op=False):
+def player(i: int, op: bool = False) -> dict:
     return {'id': str(i), 'inventory': {'items': [{'id': 'operator' if op else 'other', 'quantity': 1}]}}
 
 
@@ -131,8 +145,8 @@ def test_inventory():
 
 def test_inventory_scope(tmp_path):
     events = map_pair()
-    events[1]['seriesState']['games'][0]['teams'][0]['players'][1] = player(1, True)
-    events[5]['seriesState']['games'].insert(0, game('alpha', True))
+    snapshot_games(events[1])[0]['teams'][0]['players'][1] = player(1, True)
+    snapshot_games(events[5]).insert(0, game('alpha', True))
     save(tmp_path, events)
     assert [r['inventory'] for r in load(tmp_path, ['8']).rounds] == ['with', 'without']
 
@@ -140,7 +154,7 @@ def test_inventory_scope(tmp_path):
 def test_inventory_conflict(tmp_path):
     events = feed('alpha')
     other = feed('alpha')[1]
-    other['seriesState']['games'][0]['teams'][0]['players'][0] = player(0, True)
+    snapshot_games(other)[0]['teams'][0]['players'][0] = player(0, True)
     save(tmp_path, events[:2] + [other] + events[2:])
     assert load(tmp_path, ['8']).rounds[0]['inventory'] == 'unknown'
 
@@ -152,7 +166,7 @@ def test_inventory_conflict(tmp_path):
 ])
 def test_unusable_inventory_preserves_the_rest_of_the_round(tmp_path, bad):
     events = scored()
-    events[1]['seriesState']['games'][0]['teams'][0]['players'][0] = bad
+    snapshot_games(events[1])[0]['teams'][0]['players'][0] = bad
     save(tmp_path, events)
     row, = load(tmp_path, ['8']).rounds
     assert (row['inventory'], row['loadout'], row['won'], row['planted']) == ('unknown', 12345, True, True)
@@ -193,7 +207,7 @@ def test_casts_join(tmp_path):
 def test_reversed_freeze_and_game_end(tmp_path):
     es = feed('alpha')
     corrected = feed('alpha')[1]
-    corrected['seriesState']['games'][0]['teams'][0]['players'][0] = player(0, True)
+    snapshot_games(corrected)[0]['teams'][0]['players'][0] = player(0, True)
     reverse = event('round-!ended-freezetime', '1')
     save(tmp_path, es[:2] + [reverse, corrected] + es[2:])
     assert load(tmp_path, ['8']).rounds[0]['inventory'] == 'with'
@@ -208,8 +222,8 @@ def test_reversed_freeze_and_game_end(tmp_path):
 
 def test_distinct_session_game_and_chronology(tmp_path):
     first, second = feed('alpha'), feed('alpha')
-    first[-1]['seriesState']['games'][0]['startedAt'] = '2026-08-11T15:00:00Z'
-    second[-1]['seriesState']['games'][0]['startedAt'] = '2026-08-11T15:45:00Z'
+    snapshot_games(first[-1])[0]['startedAt'] = '2026-08-11T15:00:00Z'
+    snapshot_games(second[-1])[0]['startedAt'] = '2026-08-11T15:45:00Z'
     save(tmp_path, first + [event('grid-started-feed')] + second)
     a, b = load(tmp_path, ['8']).rounds
     assert a['session'] != b['session']
@@ -220,8 +234,8 @@ def test_freeze_requires_active_game(tmp_path):
     old, active = feed('alpha'), feed('beta')
     stale = game('alpha', False)
     stale['teams'][0]['players'][0]['inventory']['items'][0]['id'] = 'operator'
-    active[1]['seriesState']['games'].append(stale)
-    active[-1]['seriesState']['games'].append(game('alpha', True))
+    snapshot_games(active[1]).append(stale)
+    snapshot_games(active[-1]).append(game('alpha', True))
     save(tmp_path, old + active)
     assert [r['inventory'] for r in load(tmp_path, ['8']).rounds] == ['without', 'without']
 
@@ -237,9 +251,9 @@ def test_last_full_state_replaces_previous_finals(tmp_path, games):
 def test_last_state_must_confirm_session_validity(tmp_path, valid):
     last = event('grid-ended-feed', games=[game('alpha', True)])
     if valid is None:
-        del last['seriesState']['valid']
+        del snapshot_state(last)['valid']
     else:
-        last['seriesState']['valid'] = valid
+        snapshot_state(last)['valid'] = valid
     save(tmp_path, feed('alpha') + [last])
     with pytest.raises(ValueError):
         load(tmp_path, ['8'])
@@ -265,7 +279,7 @@ def test_only_indexed_sessions_and_valid_games(tmp_path):
 @pytest.mark.parametrize('field', ['patch', 'team', 'map'])
 def test_last_state_must_match_indexed_game(tmp_path, field):
     events = map_pair()
-    final_game = events[-1]['seriesState']['games'][0]
+    final_game = snapshot_games(events[-1])[0]
     if field == 'team':
         final_game['teams'][0]['id'] = 'Z'
     elif field == 'patch':
@@ -302,7 +316,7 @@ def test_full_flag_without_series_state_keeps_previous_snapshot(tmp_path, change
 @pytest.mark.parametrize('separate_session', [False, True])
 def test_unselected_freeze_data_cannot_invalidate_selected_game(tmp_path, separate_session):
     events = feed('beta' if separate_session else 'alpha')
-    del events[1]['seriesState']['games'][0]['teams']
+    del snapshot_games(events[1])[0]['teams']
     if separate_session:
         events.append(event('grid-started-feed'))
     events.extend(feed('beta'))
@@ -339,8 +353,8 @@ def test_repeated_game_id_needs_supplement_from_its_own_session(tmp_path):
 def test_session_restart_never_reuses_an_ambiguous_position(tmp_path, same_clock):
     from scout.importer import stream
 
-    def compress(rows):
-        return zstandard.ZstdCompressor().compress('\n'.join(map(json.dumps, rows)).encode())
+    def compress(records):
+        return zstandard.ZstdCompressor().compress('\n'.join(map(json.dumps, records)).encode())
 
     first = scored()
     first.insert(1, event('player-used-ability', '0', 'echo', id='reused'))
@@ -366,19 +380,19 @@ def test_session_restart_never_reuses_an_ambiguous_position(tmp_path, same_clock
 
 def scored():
     events = feed('beta')
-    final = events[-1]['seriesState']['games'][0]
+    final = snapshot_games(events[-1])[0]
     team = final['teams'][0]
     attack, defense = final['segments'][0]['teams']
     attack['won'], defense['won'] = True, False
     for row in (team, attack):
         row['objectives'] = [dict(type='plantBomb', completionCount=1)]
-    events[1]['seriesState']['games'][0]['teams'][0]['loadoutValue'] = 12345
+    snapshot_games(events[1])[0]['teams'][0]['loadoutValue'] = 12345
     return events
 
 
 def test_team_observations_come_from_the_correct_snapshots(tmp_path):
     events = scored()
-    events[-1]['seriesState']['games'][0]['teams'][0]['loadoutValue'] = 0
+    snapshot_games(events[-1])[0]['teams'][0]['loadoutValue'] = 0
     save(tmp_path, events)
     row, = load(tmp_path, ['8']).rounds
     assert (row['won'], row['planted'], row['loadout']) == (True, True, 12345)
@@ -391,7 +405,7 @@ def test_team_observations_come_from_the_correct_snapshots(tmp_path):
 @pytest.mark.parametrize('bad', [None, [None], 'unknown', [{}], [dict(type='plantBomb', completionCount=True)]])
 def test_damaged_objective_is_not_a_confirmed_zero(tmp_path, bad):
     events = scored()
-    final = events[-1]['seriesState']['games'][0]
+    final = snapshot_games(events[-1])[0]
     final['teams'][0]['objectives'][0]['completionCount'] = 0
     final['segments'][0]['teams'][0]['objectives'] = bad
     save(tmp_path, events)
@@ -405,7 +419,7 @@ def test_damaged_roster_only_excludes_utility(tmp_path, bad):
     from scout.serve import encode_review
 
     events = scored()
-    events[-1]['seriesState']['games'][0]['teams'][0]['players'][0] = bad
+    snapshot_games(events[-1])[0]['teams'][0]['players'][0] = bad
     save(tmp_path, events)
     row, = json.loads(encode_review(load(tmp_path, ['8'])))['rounds']
     assert row['issue'] == 'Uncertain roster' and row['casts'] == []
@@ -414,7 +428,7 @@ def test_damaged_roster_only_excludes_utility(tmp_path, bad):
 
 def test_conflicts_are_unknown_and_observed_zero_is_preserved(tmp_path):
     events = scored()
-    final = events[-1]['seriesState']['games'][0]
+    final = snapshot_games(events[-1])[0]
     attack, defense = final['segments'][0]['teams']
     attack['won'], defense['won'] = False, True
     attack['objectives'] = []
@@ -423,7 +437,7 @@ def test_conflicts_are_unknown_and_observed_zero_is_preserved(tmp_path):
     row, = load(tmp_path, ['8']).rounds
     assert (row['won'], row['planted'], row['loadout']) == (None, None, None)
     final['teams'][0]['objectives'][0]['completionCount'] = 0
-    events[2]['seriesState']['games'][0]['teams'][0]['loadoutValue'] = 0
+    snapshot_games(events[2])[0]['teams'][0]['loadoutValue'] = 0
     events.insert(2, event('round-!ended-freezetime', '1'))
     save(tmp_path, events)
     row, = load(tmp_path, ['8']).rounds
@@ -433,7 +447,7 @@ def test_conflicts_are_unknown_and_observed_zero_is_preserved(tmp_path):
 @pytest.mark.parametrize('value', [False, -1, '0', 1.2])
 def test_invalid_loadout_is_unknown(tmp_path, value):
     events = scored()
-    events[1]['seriesState']['games'][0]['teams'][0]['loadoutValue'] = value
+    snapshot_games(events[1])[0]['teams'][0]['loadoutValue'] = value
     save(tmp_path, events)
     assert load(tmp_path, ['8']).rounds[0]['loadout'] is None
 
@@ -469,7 +483,7 @@ def test_ambiguous_cast_join_is_unavailable(tmp_path):
 
 def test_duplicate_round_numbers_do_not_inflate_team_results(tmp_path):
     events = scored()
-    final = events[-1]['seriesState']['games'][0]
+    final = snapshot_games(events[-1])[0]
     final['teams'][0]['score'] = 2
     final['segments'].append(dict(final['segments'][0], id='again'))
     save(tmp_path, events)
@@ -520,7 +534,7 @@ def test_only_selected_team_casts_before_freeze_can_confirm_coverage(tmp_path, a
 @pytest.mark.parametrize('problem', ['duplicate', 'wrong_type'])
 def test_ambiguous_live_round_cannot_supply_buy_end_observations(tmp_path, problem):
     events = scored()
-    segments = events[1]['seriesState']['games'][0]['segments']
+    segments = snapshot_games(events[1])[0]['segments']
     if problem == 'duplicate':
         segments.append(segments[0].copy())
     else:
@@ -559,7 +573,7 @@ def test_unresolved_round_reversal_excludes_stale_final_only(tmp_path, kind):
 
 def test_inconsistent_sides_cannot_supply_a_round(tmp_path):
     events = scored()
-    events[-1]['seriesState']['games'][0]['segments'][0]['teams'][1]['side'] = 'attacker'
+    snapshot_games(events[-1])[0]['segments'][0]['teams'][1]['side'] = 'attacker'
     save(tmp_path, events)
     # Inspect the diagnostic before the public loader rejects an empty selection.
     from scout.catalog import Catalog
@@ -573,7 +587,7 @@ def test_inconsistent_sides_cannot_supply_a_round(tmp_path):
 
 def test_incomplete_game_selection_is_visible(tmp_path):
     events = map_pair()
-    events[-1]['seriesState']['games'].pop(0)
+    snapshot_games(events[-1]).pop(0)
     save(tmp_path, events)
     review = load(tmp_path, ['8'])
     assert len(review.rounds) == 1
@@ -583,7 +597,7 @@ def test_incomplete_game_selection_is_visible(tmp_path):
 def test_boundary_issue_is_not_masked_by_roster_issue(tmp_path):
     events = feed('alpha')
     del events[2]
-    events[-1]['seriesState']['games'][0]['teams'][0]['players'][0]['character'] = {}
+    snapshot_games(events[-1])[0]['teams'][0]['players'][0]['character'] = {}
     save(tmp_path, events)
     issue = load(tmp_path, ['8']).rounds[0]['issue']
     assert 'Missing round boundary' in issue and 'Uncertain roster' in issue
@@ -607,7 +621,7 @@ def test_partial_snapshot_cannot_confirm_inventory_or_timing(tmp_path):
 @pytest.mark.parametrize('problem', ['opponent', 'duplicate', 'round_flag', 'number', 'round_id'])
 def test_only_unambiguous_indexed_finals_contribute(tmp_path, problem):
     events = map_pair()
-    finals = events[-1]['seriesState']['games']
+    finals = snapshot_games(events[-1])
     segment = finals[0]['segments'][0]
     if problem == 'opponent':
         finals[0]['teams'][1]['id'] = segment['teams'][1]['id'] = 'unindexed'
@@ -630,9 +644,9 @@ def test_ambiguous_freeze_snapshot_cannot_confirm_team_observations(tmp_path, fi
     events = scored()
     freeze = events[1]
     if field == 'started':
-        freeze['seriesState']['games'][0][field] = 'false'
+        snapshot_games(freeze)[0][field] = 'false'
     elif field == 'valid':
-        freeze['seriesState'][field] = False
+        snapshot_state(freeze)[field] = False
     else:
         freeze[field] = 'false'
     save(tmp_path, events)
@@ -645,7 +659,7 @@ def test_ambiguous_freeze_snapshot_cannot_confirm_team_observations(tmp_path, fi
 @pytest.mark.parametrize('stamp', ['2026-08-11T10:00:00', 'unusable', 1])
 def test_bad_game_clock_cannot_invent_a_date(tmp_path, stamp):
     events = scored()
-    events[-1]['seriesState']['games'][0]['startedAt'] = stamp
+    snapshot_games(events[-1])[0]['startedAt'] = stamp
     save(tmp_path, events)
     row, = load(tmp_path, ['8']).rounds
     assert row['date'] == 'Undated' and row['startedAt'] is None
@@ -653,7 +667,7 @@ def test_bad_game_clock_cannot_invent_a_date(tmp_path, stamp):
 
 def test_missing_optional_roster_keeps_independent_team_observations(tmp_path):
     events = scored()
-    del events[-1]['seriesState']['games'][0]['teams'][0]['players']
+    del snapshot_games(events[-1])[0]['teams'][0]['players']
     save(tmp_path, events)
     row, = load(tmp_path, ['8']).rounds
     assert row['issue'] == 'Uncertain roster' and row['casts'] == []
@@ -673,16 +687,11 @@ def test_unreliable_origin_keeps_the_cast_and_explains_the_gap(tmp_path, fault):
     events = scored()
     events.insert(1, event('player-used-ability', '0', 'echo', id='first'))
     save(tmp_path, events)
+    position = dict(x=True if fault == 'coordinate' else 0, y=0)
     row = dict(grid_event_id='first', game_id='beta', player_id='0', in_grid=True, ability='echo',
-               occurred_at='2026-08-11T10:00:01Z', quality='ok', interpolated=dict(position=dict(x=0, y=0)))
-    if fault == 'time':
-        row['occurred_at'] = 'private-marker'
-    elif fault == 'position':
-        row['interpolated'] = 'private-marker'
-    elif fault == 'quality':
-        row['quality'] = 'private-marker'
-    else:
-        row['interpolated']['position']['x'] = True
+               occurred_at='private-marker' if fault == 'time' else '2026-08-11T10:00:01Z',
+               quality='private-marker' if fault == 'quality' else 'ok',
+               interpolated='private-marker' if fault == 'position' else dict(position=position))
     folder = tmp_path / 'val-ability-supplements'
     folder.mkdir()
     (folder / '8.jsonl.zst').write_bytes(zstandard.ZstdCompressor().compress(json.dumps(row).encode()))
@@ -696,10 +705,10 @@ def test_unreliable_origin_keeps_the_cast_and_explains_the_gap(tmp_path, fault):
 
 def test_quality_warnings_are_distinct_and_explain_unknowns(tmp_path):
     events = map_pair()
-    for final in events[-1]['seriesState']['games']:
+    for final in snapshot_games(events[-1]):
         final['startedAt'] = 'no timezone'
     for freeze in (events[1], events[5]):
-        freeze['seriesState']['games'][0]['teams'][0]['players'] = []
+        snapshot_games(freeze)[0]['teams'][0]['players'] = []
     save(tmp_path, events)
     warnings = load(tmp_path, ['8']).warnings
     assert len(set(warnings)) == len(warnings)
@@ -739,7 +748,7 @@ def test_stream_accepts_split_and_unterminated_utf8_lines(tmp_path):
 
 def test_ambiguous_freeze_game_keeps_independent_results(tmp_path):
     events = scored()
-    games = events[1]['seriesState']['games']
+    games = snapshot_games(events[1])
     games.append(game('beta', False))
     save(tmp_path, events)
     row, = load(tmp_path, ['8']).rounds
@@ -749,7 +758,7 @@ def test_ambiguous_freeze_game_keeps_independent_results(tmp_path):
 
 def test_unrepresentable_loadout_is_not_rounded_for_the_browser(tmp_path):
     events = scored()
-    events[1]['seriesState']['games'][0]['teams'][0]['loadoutValue'] = 2**53 + 1
+    snapshot_games(events[1])[0]['teams'][0]['loadoutValue'] = 2**53 + 1
     save(tmp_path, events)
     assert load(tmp_path, ['8']).rounds[0]['loadout'] is None
 
@@ -760,7 +769,7 @@ def test_damaged_final_keeps_other_games_and_selected_series(tmp_path, drop):
     from scout.importer import Diagnostic
 
     events = map_pair()
-    final = events[-1]['seriesState']['games'][0]
+    final = snapshot_games(events[-1])[0]
     segment = final['segments'][0]
     if drop == 'score':
         del final['teams'][0]['score']
@@ -792,7 +801,7 @@ def test_damaged_final_keeps_other_games_and_selected_series(tmp_path, drop):
 @pytest.mark.parametrize('drop', ['teams', 'team_id', 'round_id', 'segments', 'bad_teams', 'wrong_team'])
 def test_incomplete_freeze_preserves_only_independent_results(tmp_path, drop):
     events = scored()
-    freeze = events[1]['seriesState']['games'][0]
+    freeze = snapshot_games(events[1])[0]
     if drop == 'team_id':
         del freeze['teams'][0]['id']
     elif drop == 'round_id':
@@ -847,11 +856,11 @@ def test_supplement_retains_only_join_and_observation_fields(tmp_path, monkeypat
 
 
 def test_highly_compressed_line_is_stopped_before_full_expansion(tmp_path):
-    from scout.importer import _blocks, stream
+    from scout.importer import iter_blocks, stream
 
     path = tmp_path / 'repeated.zst'
     path.write_bytes(zstandard.ZstdCompressor().compress(b' ' * (4 * 1024 * 1024)))
-    assert len(next(_blocks(path))) <= 1024 * 1024
+    assert len(next(iter_blocks(path))) <= 1024 * 1024
     with pytest.raises(ValueError, match='line'):
         list(stream(path))
 

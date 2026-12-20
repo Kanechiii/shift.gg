@@ -13,7 +13,7 @@ import zstandard
 from jsonschema import Draft7Validator
 
 from scout.catalog import Catalog, data_path, require_period
-from scout.importer import _blocks, load
+from scout.importer import iter_blocks, load
 from scout.period import in_period
 from scout.serve import encode_review, review_schema
 from tests.test_importer import event, game, game_row, series_row, write_indexes
@@ -23,7 +23,39 @@ def _compressed(rows):
     return zstandard.ZstdCompressor().compress('\n'.join(map(json.dumps, rows)).encode())
 
 
-def _prepare(root):
+def _fictional_series(sid: str, start: datetime):
+    events, positions = [], []
+    final = game('north', True, 13)
+    final['teams'][0]['name'] = 'Comets'
+    final['teams'][1]['score'] = 11
+    final['segments'] = []
+
+    def add(item):
+        stamp = (start + timedelta(seconds=len(events))).isoformat()
+        events.append(dict(seriesId=sid, sequenceNumber=len(events) + 1, occurredAt=stamp, events=[item]))
+        return stamp
+
+    for number in range(1, 25):
+        rid = str(number)
+        live = game('north', False)
+        live['teams'][0].update(name='Comets', loadoutValue=100 * number)
+        segment = live['segments'][0]
+        segment.update(id=rid, sequenceNumber=number)
+        for index, team in enumerate(segment['teams']):
+            team['won'] = (number <= 13) == (index == 0)
+            team['side'] = 'attacker' if (number <= 12) == (index == 0) else 'defender'
+        final['segments'].append(dict(segment, finished=True))
+        add(event('game-started-round', 'north', rid))
+        at = add(event('player-used-ability', '0', 'echo', id=rid))
+        positions.append(dict(grid_event_id=rid, game_id='north', player_id='0', in_grid=True, ability='echo',
+                              occurred_at=at, quality='ok', interpolated=dict(position=dict(x=number, y=0))))
+        add(event('round-ended-freezetime', rid, games=[live]))
+        add(event('game-ended-round', 'north', rid))
+    add(event('series-ended-game', 'series', 'north', [final]))
+    return events, positions
+
+
+def prepare_fictional(root: Path) -> list[str]:
     ids = [str(i) for i in range(1, 9)]
     dates = {sid: datetime(2026, 1, int(sid), tzinfo=timezone.utc) for sid in ids}
     games = [game_row('north', sid, team1_name='Comets', started_at=dates[sid].isoformat()) for sid in ids]
@@ -32,38 +64,14 @@ def _prepare(root):
     folder = root / 'val-ability-supplements'
     folder.mkdir()
     for sid in ids:
-        events, positions = [], []
-        final = game('north', True, 13)
-        final['teams'][0]['name'] = 'Comets'
-        final['teams'][1]['score'] = 11
-        final['segments'] = []
-        start = dates[sid]
-
-        def add(item):
-            at = (start + timedelta(seconds=len(events))).isoformat()
-            events.append(dict(seriesId=sid, sequenceNumber=len(events) + 1, occurredAt=at, events=[item]))
-            return at
-
-        for number in range(1, 25):
-            rid = str(number)
-            live = game('north', False)
-            live['teams'][0].update(name='Comets', loadoutValue=100 * number)
-            segment = live['segments'][0]
-            segment.update(id=rid, sequenceNumber=number)
-            for index, team in enumerate(segment['teams']):
-                team['won'] = (number <= 13) == (index == 0)
-                team['side'] = 'attacker' if (number <= 12) == (index == 0) else 'defender'
-            final['segments'].append(dict(segment, finished=True))
-            add(event('game-started-round', 'north', rid))
-            at = add(event('player-used-ability', '0', 'echo', id=rid))
-            positions.append(dict(grid_event_id=rid, game_id='north', player_id='0', in_grid=True, ability='echo',
-                                  occurred_at=at, quality='ok', interpolated=dict(position=dict(x=number, y=0))))
-            add(event('round-ended-freezetime', rid, games=[live]))
-            add(event('game-ended-round', 'north', rid))
-        add(event('series-ended-game', 'series', 'north', [final]))
+        events, positions = _fictional_series(sid, dates[sid])
         (root / 'val' / f'events_{sid}_grid.jsonl.zst').write_bytes(_compressed(events))
         (folder / f'{sid}.jsonl.zst').write_bytes(_compressed(positions))
     return ids
+
+
+# The cross-language scouting test also imports this fixture by its original name.
+_prepare = prepare_fictional
 
 
 def main():
@@ -81,7 +89,7 @@ def main():
 def _benchmark():
     with TemporaryDirectory(prefix='roundnote-fiction-') as folder:
         root = Path(folder).resolve()
-        ids = _prepare(root)
+        ids = prepare_fictional(root)
         lines = [_batch(root, ids[:size]) for size in (1, 4, 8)]
     require_period()
     print('Fictional benchmark · median of 9 warm runs · schema Draft 7 -> prepared · traced Python memory')
@@ -149,7 +157,7 @@ def _decode_peak(root, ids):
 
     def decode():
         for path in paths:
-            for _ in _blocks(path):
+            for _ in iter_blocks(path):
                 pass
 
     return _peak(decode)

@@ -1,16 +1,19 @@
 """Exercise metadata-only selection against temporary, invented inputs."""
 from pathlib import Path
+from typing import Any
 
 import pytest
 
 from scout import period
 from scout.catalog import Catalog
 from scout.importer import load
-from tests.test_importer import event, feed, game, game_row, map_pair, save, series_row, write_feed, write_indexes
+from tests.test_importer import (
+    event, feed, game, game_row, map_pair, save, series_row, snapshot_games, write_feed, write_indexes,
+)
 
 
 def test_no_directory_discovery_and_both_indexes_required(tmp_path, monkeypatch):
-    def forbidden(*args, **kwargs):
+    def forbidden(*_args, **_kwargs):
         pytest.fail('Data directories must not be enumerated')
 
     for name in ('glob', 'rglob', 'iterdir'):
@@ -80,14 +83,21 @@ def test_no_files_can_escape_via_symlinks(tmp_path, relative):
         load(root, ['8'])
 
 
-def test_project_root_and_missing_external_root_rejected(tmp_path, monkeypatch):
+def test_project_root_and_nested_checkout_rejected(tmp_path, monkeypatch):
     project = tmp_path / 'project'
     monkeypatch.setattr('scout.catalog.PROJECT', project)
     save(project, feed('lotus'))
     save(project / 'nested', feed('lotus'))
-    for root in (project, project / 'nested', None):
+    for root in (project, project / 'nested'):
         with pytest.raises(ValueError):
             load(root, ['8'])
+
+
+@pytest.mark.parametrize('root', [None, ''])
+def test_missing_external_root_rejected(root: Any):
+    # Deliberately exercise invalid inputs without widening the public Path contract.
+    with pytest.raises(ValueError):
+        load(root, ['8'])
 
 
 def test_alias_of_project_root_rejected(tmp_path, monkeypatch):
@@ -105,7 +115,7 @@ def test_reference_opens_only_lotus_series_but_includes_their_other_maps(tmp_pat
     rows = [game_row('lotus', '85', patch='13.03'), game_row('beta', '86')]
     for series in selected:
         events = feed('lotus') + feed('beta')
-        events[-1]['seriesState']['games'].append(game('lotus', True))
+        snapshot_games(events[-1]).append(game('lotus', True))
         write_feed(tmp_path, events, series)
         rows.extend([game_row('lotus', series), game_row('beta', series)])
     write_indexes(tmp_path, rows)
@@ -152,7 +162,7 @@ def test_only_public_metadata_for_valid_indexed_choices(tmp_path):
 def test_picker_uses_id_for_identical_display_names(tmp_path):
     events = feed('lotus')
     for e in (events[1], events[-1]):
-        e['seriesState']['games'][0]['teams'][1]['name'] = 'Cloud9 GC'
+        snapshot_games(e)[0]['teams'][1]['name'] = 'Cloud9 GC'
     write_feed(tmp_path, events)
     write_indexes(tmp_path, [game_row('lotus', team2_name='Cloud9 GC')])
     catalog = Catalog(tmp_path)
@@ -167,7 +177,7 @@ def test_picker_uses_id_for_identical_display_names(tmp_path):
 
 def test_picker_selects_only_one_patch_and_only_opens_selected_series(tmp_path):
     events = map_pair()
-    events[-1]['seriesState']['games'][1]['titleVersion']['name'] = '13.03'
+    snapshot_games(events[-1])[1]['titleVersion']['name'] = '13.03'
     write_feed(tmp_path, events)
     write_indexes(tmp_path, [game_row('alpha'), game_row('beta', patch='13.03'), game_row('lotus', '9')])
     catalog = Catalog(tmp_path)
@@ -190,11 +200,11 @@ def test_groups_are_not_interchangeable(tmp_path, attribute):
         series_changes['event'] = 'Night Cup'
     elif attribute == 'patch':
         game_changes['patch'] = '13.03'
-        other[-1]['seriesState']['games'][0]['titleVersion']['name'] = '13.03'
+        snapshot_games(other[-1])[0]['titleVersion']['name'] = '13.03'
     else:
         game_changes['team1_id'] = 'Z'
         for e in (other[1], other[-1]):
-            final = e['seriesState']['games'][0]
+            final = snapshot_games(e)[0]
             final['teams'][0]['id'] = final['segments'][0]['teams'][0]['id'] = 'Z'
     write_feed(tmp_path, other, '9')
     write_indexes(tmp_path, [game_row('lotus'), game_row('lotus', '9', **game_changes)],
@@ -219,9 +229,20 @@ def test_unique_keys_from_this_catalog_and_eight_series_limit(tmp_path):
     assert catalog.reference_keys() == []
     assert len(catalog.select(keys[:8]).rounds) == 8
     foreign = Catalog(tmp_path).entries()[0]['key']
-    for invalid in ([], keys, [keys[0], keys[0]], [foreign], ['1'], [None], [[]], None, keys[0]):
+    for invalid in ([], keys, [keys[0], keys[0]], [foreign], ['1']):
         with pytest.raises(ValueError):
             catalog.select(invalid)
+
+
+@pytest.mark.parametrize('invalid', [[None], [[]], None, 'single-key'])
+def test_catalog_rejects_malformed_selection(tmp_path, invalid: Any):
+    # Exercise values outside the declared list[str] contract.
+    save(tmp_path, feed('lotus'))
+    catalog = Catalog(tmp_path)
+    if invalid == 'single-key':
+        invalid = catalog.entries()[0]['key']
+    with pytest.raises(ValueError):
+        catalog.select(invalid)
 
 
 def test_reference_keys_available_without_opening_feeds(tmp_path):
@@ -269,10 +290,11 @@ def test_multi_series_cli_rejects_silent_partial_results(tmp_path):
 
 @pytest.mark.parametrize('number', [1314, 5])
 def test_only_missing_windows_symlink_privilege_can_skip(tmp_path, monkeypatch, number):
-    def denied(*args, **kwargs):
-        error = OSError('Synthetic refusal')
-        error.winerror = number
-        raise error
+    class WindowsRefusal(OSError):
+        winerror = number
+
+    def denied(*_args, **_kwargs):
+        raise WindowsRefusal('Synthetic refusal')
 
     monkeypatch.setattr(Path, 'symlink_to', denied)
     with pytest.raises(pytest.skip.Exception if number == 1314 else OSError):

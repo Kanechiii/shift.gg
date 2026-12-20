@@ -40,11 +40,12 @@ class Review:
     warnings: list[str] = field(default_factory=list)
 
     def warn(self, diagnostic: Diagnostic):
-        if diagnostic not in self.warnings:
-            self.warnings.append(diagnostic.value)
+        message = str(diagnostic)
+        if message not in self.warnings:
+            self.warnings.append(message)
 
 
-def _blocks(path):
+def iter_blocks(path):
     """Check frame endings explicitly. A text reader can silently accept a truncated tail."""
     decoder = None
     with path.open('rb') as source:
@@ -61,7 +62,7 @@ def _blocks(path):
 
 def stream(path):
     pending = bytearray()
-    for block in _blocks(path):
+    for block in iter_blocks(path):
         start = 0
         while start < len(block):
             newline = block.find(b'\n', start)
@@ -79,7 +80,7 @@ def stream(path):
         yield json.loads(pending.decode('utf-8'))
 
 
-def timestamp(value):
+def timestamp(value: object) -> float:
     if not isinstance(value, str):
         raise ValueError('Invalid timestamp.')
     moment = datetime.fromisoformat(value.replace('Z', '+00:00'))
@@ -88,7 +89,7 @@ def timestamp(value):
     return moment.timestamp()
 
 
-def game_clock(game, starts):
+def game_clock(game, starts: list[float | None]) -> tuple[float | None, str]:
     try:
         at = (timestamp(game['startedAt']) if game.get('startedAt') is not None
               else min((v for v in starts if v is not None), default=None))
@@ -121,11 +122,13 @@ def status(snapshot: dict) -> str:
                 complete = False
                 continue
             quantity = item.get('quantity')
-            valid = type(quantity) is int and quantity >= 0
-            if not valid:
+            if type(quantity) is int and quantity >= 0:
+                held = quantity > 0
+            else:
+                held = None
                 complete = False
             if item['id'] == 'operator':
-                operator.add(quantity > 0 if valid else None)
+                operator.add(held)
         if operator == {True}:
             return 'with'
         if len(operator) > 1:
@@ -166,12 +169,14 @@ def _origin(row):
         return None
     estimate = row.get('interpolated')
     p = estimate.get('position') if isinstance(estimate, dict) else None
-    ok = (row.get('quality') == 'ok' and isinstance(p, dict)
-          and all(type(p.get(k)) in (int, float) and abs(p[k]) <= MAX_SAFE_INTEGER for k in ('x', 'y')))
-    return Origin(row['player_id'], row['ability'], at, [p['x'] / 100, p['y'] / 100] if ok else None)
+    point = None
+    if (row.get('quality') == 'ok' and isinstance(p, dict)
+            and all(type(p.get(k)) in (int, float) and abs(p[k]) <= MAX_SAFE_INTEGER for k in ('x', 'y'))):
+        point = [p['x'] / 100, p['y'] / 100]
+    return Origin(row['player_id'], row['ability'], at, point)
 
 
-def _joined(supplement, gid, cast):
+def _joined(supplement, gid, cast) -> Origin | None:
     event_id, actor, ability, at = cast
     origin = supplement.get((gid, event_id, at))
     if origin and (origin.player, origin.ability) == (actor, ability):
@@ -179,7 +184,7 @@ def _joined(supplement, gid, cast):
     return None
 
 
-def _plants(team, absent=None):
+def _plants(team, absent: int | None = None) -> int | None:
     objectives = team.get('objectives', [])
     if not isinstance(objectives, list) or any(not isinstance(obj, dict) or not isinstance(obj.get('type'), str)
                                                or not obj['type'] for obj in objectives):
@@ -255,7 +260,7 @@ def team_results(teams, rounds, selected):
     # A missing round objective can be zero only if all recorded plants account for the game total.
     counts = [_plants(t, 0) for t in observations]
     plants = (all(n in (0, 1) and (not n or t.get('side') == 'attacker')
-                  for t, n in zip(observations, counts)) and sum(counts) == _plants(selected))
+                  for t, n in zip(observations, counts)) and counts.count(1) == _plants(selected))
     return {r['id']: (t['won'] if wins else None,
                       bool(n) if plants and t.get('side') == 'attacker' else None)
             for r, t, n in zip(rounds, observations, counts)}
@@ -267,7 +272,8 @@ class Session:
         self.number = number
         self.games = {gid: name for (n, gid), name in entry.games.items() if n == number}
         self.supplement = supplement
-        self.active: tuple[str, str] | None = None
+        # An incomplete event can omit either ID. It must still end the previous active window.
+        self.active: tuple[str | None, str | None] | None = None
         self.valid = False
         self.finals = {}
         self.rolled = set()
@@ -429,7 +435,7 @@ class Session:
                                 continue
                             origin = _joined(self.supplement, gid, cast)
                             mapped |= origin is not None
-                            point = origin.point if origin else None
+                            point = origin.point if origin is not None else None
                             seen.append(dict(agent=roster[actor], ability=ability, second=at - times['start'],
                                              quality='ok' if point is not None else None, point=point))
                     casts = points(seen)

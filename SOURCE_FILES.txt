@@ -5,9 +5,14 @@
 .github/pull_request_template.md
 .github/workflows/guard.yml
 .gitignore
+.run/Roundnote DataGrip.run.xml
 .run/Roundnote Demo.run.xml
 .run/Roundnote Local.run.xml
+.run/Roundnote Qodana.run.xml
+.run/Roundnote Review Lab.run.xml
 .run/Roundnote Verify.run.xml
+.run/Roundnote Web Build.run.xml
+.run/Roundnote Web Tests.run.xml
 AGENTS.md
 AI_SHOWCASE.md
 LICENSE
@@ -30,14 +35,19 @@ tests/fictional_server.py
 tests/test_catalog.py
 tests/test_git_guard.py
 tests/test_importer.py
+tests/test_jetbrains.py
 tests/test_preflight.py
 tests/test_profile.py
 tests/test_prompts.py
+tests/test_qodana.py
 tests/test_server.py
 tests/test_setup.py
+tools/datagrip.py
 tools/git_guard.py
 tools/profile_backend.py
 tools/prompt_check.py
+tools/qodana.py
+tools/review_lab.py
 tools/roundnote.xml
 tools/verify.py
 web/index.html

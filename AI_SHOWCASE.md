@@ -1,56 +1,58 @@
-# How two rounds changed our review workflow
+# The same two rounds in one click
 
 **Roundnote · Category 1 · Best AI-Powered Workflow Story**
 
-A coach sees area use fall from 70% to 30% in our fictional example. Which two rounds should they watch? Our first version took seven actions to make a brief. An AI-assisted revision finds the same two examples in one click and explains the selection.
+Our fictional team placed a Tripwire in the same area on 70% of earlier casts and 30% of the latest ones. A coach preparing for review would want two things. Which rounds show the difference? And how much should anyone trust those percentages?
 
-## What the agents did
+The first question led to **Pair examples**. The second led us to take the latest positions away and see what the app would claim.
 
-We used OpenAI Codex agents for separate tasks. One reviewed the coaching question, one designed the evidence flow, and others implemented sample selection, round pairing and Git checks. Independent reviewers tried to break each change with invented inputs. We kept match interpretation and release decisions with people.
+## The shortcut had to show its work
 
-The key design choice was to make the shortcut reproducible. **Pair examples** takes the first in-area observation from the earlier game with the most hits, then the first outside observation in the latest game. If either is missing, the shortcut stays hidden. A coach can inspect every round and override the selection.
+Our manual path took seven actions. Inspect November 6, filter to **Inside area** and mark the first round. Do the same for November 16 with **Elsewhere**, then open **Review brief**.
 
-## Checking the explanation
+We used Codex to help design the shortcut and write the [browser comparison](web/tests/historical-review.spec.ts). The selection rule is deterministic. Take the first inside cast from the earlier game with the most hits, then the first outside cast from the latest game. If either example is missing, hide the shortcut. Coaches can replace either mark.
 
-Codex added a fictional test in which a cast is reversed. The importer removed the point but still counted the game as having position coverage. It now checks surviving events before counting coverage. Another test with tied start times showed that sorting game IDs could create a false trend. Roundnote withholds the comparison when the order is uncertain.
+| Fictional Meridian defense | Actions | Earlier example | Latest example |
+| --- | ---: | --- | --- |
+| Manual selection | 7 | November 6, round 12 | November 16, round 15 |
+| Pair examples | 1 | November 6, round 12 | November 16, round 15 |
 
-In **Review questions**, choose **What changed?** and **Review exceptions**. The seven fictional exceptions open directly. The [browser test](web/tests/scouting.spec.ts) repeats this across four questions and checks that the page makes no requests.
+In five fresh offline Chromium sessions, both paths produced identical marked rounds in the same order. The page made no HTTP requests. That measures interface actions. We have yet to measure how much time a coach saves or whether the brief improves a decision.
 
-A pooled average can hide variation. Choose **Outside the earlier range?** The latest fictional share of 30% falls below all three earlier games (60–80%). Choose **Inspect 7 exceptions** to check the evidence. [Tests](web/tests/periods.spec.ts) keep the scale fixed and withhold the automatic recommendation after a coach moves the area.
+## Junie questioned a perfect score
 
-## Testing a coaching suggestion
+In a read-only review, Junie flagged a case where the headline could say **100%** even though the latest game had no usable positions. We reproduced it with three fictional earlier casts inside the area and two latest casts missing their coordinates.
 
-Could a single cast change the conclusion? In the fictional case, moving one latest cast across the boundary gives 20% or 40%. Both stay below 60–80%. **Open practice pair** then finds two casts at 14.6 seconds without changing the coach’s marks. [Browser tests](web/tests/coaching.spec.ts) check the supporting rounds and printed brief.
+The three earlier casts could tell us where to draw the circle. They could tell us nothing about whether the team used it again. Now the latest share shows a dash, the printed brief says **0/2 reliable**, and the suggested action disappears. A [Chromium regression](web/tests/plots.spec.ts) checks all three outcomes.
 
-A [test Codex wrote](web/src/coaching.test.ts) exposed a tie between two equal timing gaps. Decimal subtraction picked the later round. Comparing integer microseconds restored the earliest pair. The coach decides whether the difference was intentional.
+Junie also spotted a tie in the timing review. Two time bands had 12 casts each. The link opened only the first 12. [The regression](web/tests/coaching.spec.ts) checks that both bands open in round order and clearing the filter restores all 33 rounds.
 
-## What Junie caught
+## Could the radius explain the difference?
 
-In a read-only review, Junie predicted a misleading 100% headline. We reproduced it with three fictional earlier casts and two latest casts without reliable positions. All three earlier casts helped define the area. None could verify whether it repeated. The [browser regression](web/tests/plots.spec.ts) now requires a dash for the latest share and **0/2 reliable** in the brief. A separate [test](web/tests/periods.spec.ts) checks that moving the area removes directional findings and keeps its exploratory label in print.
+We used Codex to build a [reproducible check](tools/review_lab.py) for PyCharm. Python picks the five-metre centre using the earlier games alone. A [read-only SQLite query](tools/datagrip.py) independently selects the centre and counts the placements. We held the Python centre still and moved the boundary.
 
-Junie also flagged a timing tie. On fictional Forge attack, two time bands each contained 12 casts. **Review timing** opened only the first 12. We reproduced the gap in Chromium and changed the link to open all 24 in round order. The [test](web/tests/coaching.spec.ts) also checks that clearing the filter restores all 33 rounds.
+| Radius | Earlier placements inside | Latest placements inside |
+| --- | ---: | ---: |
+| 3 m | 17 of 30 (57%) | 1 of 10 (10%) |
+| 4 m | 21 of 30 (70%) | 3 of 10 (30%) |
+| 5 m, dashboard setting | 21 of 30 (70%) | 3 of 10 (30%) |
+| 6 m | 21 of 30 (70%) | 3 of 10 (30%) |
 
-## What PyCharm caught
+At three metres, four earlier casts and two latest casts fell outside the smaller circle. The latest share remained lower at every radius we tried. That gives a coach a reason to review the placements. It leaves the team's intent open.
 
-We ran the PyCharm Community formatter on 15 Python files and its inspection profile on an isolated copy of the importer and local server. PyCharm warned that the current round could be absent when handling a reversed event. An annotation alone left the warning in place. An explicit presence check and named game and round IDs cleared it on the next inspection. The reversal tests passed again.
+Then we repeated Junie's question on this larger example. We withheld all ten latest positions in memory. SQLite returned no percentage. The dashboard showed a dash and hid **Pair examples**. The brief read **0/11 reliable**. Why eleven? Ten rounds had a cast with a missing position and one had no recorded cast. The brief measures coverage across eligible rounds. The inventory check still counted four Operator rounds out of eleven.
 
-An independent agent also reproduced a canceled game carrying its old inventory into a restart. We added a failing fictional regression, cleared only the canceled game’s state, then rechecked session boundaries. Separately, the private reference check caught a feed marker that had a full-state flag but no snapshot. We now preserve the previous actual snapshot and still reject explicitly invalid sessions.
+## PyCharm caught a problem in our checking tool
 
-PyCharm also flagged a possibly unassigned variable in the [verifier](tools/verify.py). The error path already exited. While testing it, Codex found a separate problem. Python accepted `--ref` as a shortcut for the private check. A [test with a temporary folder](tests/test_setup.py) reproduced it. We required the full `--reference` flag, made the control flow explicit and reran inspections. The warning cleared. **Roundnote Verify** in PyCharm runs the fictional checks by default.
+PyCharm's command-line inspection warned that the notebook writer might use the counts before assigning them. We used Codex to turn that warning into a [failing test](tests/test_jetbrains.py). Simulating an input error made the lab say a notebook already existed, then crash when it tried to display the missing counts.
 
-## Reproduce the result
+We narrowed the file-exists handler to notebook creation. The old notebook stays untouched. An input failure stops the check before results appear. The regression passed and the warning cleared on reinspection.
 
-Open the offline example from [Setup](SETUP.md). For November 6, inspect the date, select **Inside area** and mark the first round. Repeat for November 16 with **Elsewhere**, then open **Review brief**. Reload and select **Pair examples**.
+## Try it in the fictional project
 
-| Scripted path | Actions | Result in five fresh runs |
-| --- | ---: | --- |
-| Manual | 7 | Round 12 on November 6 and round 15 on November 16 |
-| Pair examples | 1 | The same two rounds in the same order |
+1. Follow [PyCharm setup](SETUP.md#reproduce-the-coaching-check-in-pycharm). Run **Roundnote Review Lab**. Compare the four rows above with the console or change the radius in the generated local notebook.
+2. Run **Roundnote DataGrip** for the checked SQL. Use a blank in-memory SQLite console to inspect the two rows.
+3. Run **Roundnote Demo** and choose **Pair examples**. Compare the marked rounds. In **Review questions**, choose **Outside the earlier range?** to inspect the seven latest exceptions.
+4. Run **Roundnote Verify** to repeat the fictional regressions. See [verification and limitations](VERIFICATION.md) for platforms and untested steps.
 
-These counts measure interface actions in a scripted fictional case. Coach speed and decision quality still need a teammate walkthrough. The [browser regression](web/tests/historical-review.spec.ts) compares both briefs directly.
-
-## Boundaries and evidence
-
-- See [Verification](VERIFICATION.md) for checks and limitations.
-- AI assisted development. The dashboard calculates results locally and makes no AI requests.
-- We used PyCharm Community’s command-line formatter and inspections, Codex for implementation and tests, and OpenAI image generation for the fictional cover. We checked Junie’s static findings with fictional regressions.
+AI helped us design the shortcut and find counterexamples. The dashboard calculates locally and makes no AI requests. We used Junie for read-only review, Codex for implementation and tests, PyCharm Community's command-line tools for formatting and inspection, and OpenAI image generation for the fictional cover. We checked the notebook with an in-process Jupyter kernel and the SQL with SQLite and JDBC. Coach interpretation and release decisions stay with people.
