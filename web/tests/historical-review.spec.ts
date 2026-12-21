@@ -185,3 +185,17 @@ for (const failure of ['rejected', 'incomplete']) {
     await expect(page.getByTestId('print').getByTestId('marked-round')).toHaveCount(1)
   })
 }
+
+test('the keyboard shortcut cannot open a hidden review over the picker', async ({ page }) => {
+  const seen = await mock(page)
+  await page.getByRole('button', { name: 'Load 1 match', exact: true }).click()
+  await page.getByRole('button', { name: /^Jump to/ }).click()
+  await page.getByRole('option', { name: 'Review questions' }).click()
+  await expect(page.locator('#reviewDetails')).toBeFocused()
+  await page.getByRole('button', { name: 'Change sample' }).click()
+  await page.getByRole('button', { name: 'Cancel' }).focus()
+  await page.keyboard.press('Control+k')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Choose matches' })).toBeVisible()
+  expect(seen).toEqual([['one']])
+})

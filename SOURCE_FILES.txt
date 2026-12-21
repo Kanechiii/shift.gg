@@ -56,6 +56,7 @@ web/package.json
 web/playwright.config.ts
 web/src/Coaching.tsx
 web/src/Insights.tsx
+web/src/JumpMenu.tsx
 web/src/Overview.tsx
 web/src/Panels.tsx
 web/src/Plot.tsx
@@ -74,6 +75,7 @@ web/src/fictional.ts
 web/src/local.ts
 web/src/main.tsx
 web/src/model.ts
+web/src/navigation.css
 web/src/periods.css
 web/src/periods.test.ts
 web/src/periods.ts
@@ -92,6 +94,7 @@ web/tests/historical-review.spec.ts
 web/tests/integration.spec.ts
 web/tests/layout.spec.ts
 web/tests/local.spec.ts
+web/tests/navigation.spec.ts
 web/tests/periods.spec.ts
 web/tests/plots.spec.ts
 web/tests/reference.ts

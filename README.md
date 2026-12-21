@@ -15,6 +15,8 @@ From a source checkout, run `npm --prefix web ci` and `npm --prefix web run buil
 5. In **Operator**, select **Below median** to review all 21 rounds in that loadout group. Use **Compare** to view both inventory groups at the same scale.
 6. Return to **Utility**. **Pair examples** marks a repeat and an exception. Add a note and print **Review brief**. Each selection keeps its draft in memory until you reload or load another sample.
 
+Open **Jump to** with the search icon, Ctrl+K or ⌘K. Type part of a destination, move with Up or Down and press Enter. Escape closes the menu. Choosing **Round evidence** keeps your period and marks. Search stays on this device and matches navigation labels only.
+
 In the view selector, use Left and Right to move focus or Home and End to jump to either end. Enter or Space opens the focused view. The interface follows your system’s reduced motion preference.
 
 Tab enters the map once. Arrow keys cycle through visible casts. Home and End jump to the first and last. Enter or Space moves the area when selection is available. The map shows how many casts in the selected period are visible. Fit map restores all points.

@@ -1,0 +1,174 @@
+.jumpTrigger {
+  grid-area: jump;
+  height: 36px;
+  padding-inline: 10px 6px;
+  border: 1px solid var(--sg-border-strong);
+  border-radius: var(--sg-radius-control);
+  font-weight: 550;
+  font-size: var(--sg-type-evidence);
+  background: var(--sg-surface-inset);
+  color: var(--sg-text-secondary);
+  white-space: nowrap;
+}
+.jumpTrigger:hover,
+.jumpTrigger:focus-visible {
+  border-color: var(--sg-border-control);
+  color: var(--sg-text);
+  background: var(--sg-surface-3);
+}
+.jumpTrigger kbd,
+.jumpHint kbd {
+  font: 600 var(--sg-type-meta)/20px Inter, sans-serif;
+  font-variant-numeric: tabular-nums slashed-zero;
+  color: var(--sg-text-secondary);
+  background: var(--sg-surface-2);
+  border: 1px solid var(--sg-border-strong);
+  border-radius: var(--sg-radius-compact);
+  padding-inline: 5px;
+}
+@media (max-width: 1200px) {
+  .jumpTrigger kbd { display: none; }
+  .jumpTrigger span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .jumpTrigger { width: 36px; padding: 0; }
+}
+@media (min-width: 761px) and (max-width: 1060px) {
+  .top { column-gap: 6px; }
+  header .source { padding-left: 6px; }
+}
+@media (min-width: 761px) and (max-width: 810px) {
+  nav button { font-size: var(--sg-type-meta); }
+}
+.briefShort { display: none; }
+@media (max-width: 380px) {
+  .top { column-gap: 5px; }
+  .brief > svg { display: none; }
+  .briefShort { display: inline; }
+  .briefName {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
+.destinations {
+  width: min(480px, calc(100% - 28px));
+  margin: min(13svh, 120px) auto auto;
+  max-height: min(80svh, 560px);
+  border-color: var(--sg-border-strong);
+  background: var(--sg-surface-1);
+}
+.jumpField {
+  display: flex;
+  align-items: center;
+  gap: var(--sg-space-3);
+  padding: 10px 12px 10px 20px;
+  color: var(--sg-interactive);
+  background: var(--sg-surface-inset);
+  border-bottom: 1px solid var(--sg-border-structure);
+}
+.jumpField input {
+  min-width: 0;
+  flex: 1;
+  padding-block: 6px;
+  border: 0;
+  background: none;
+  color: var(--sg-text);
+  font-size: var(--sg-type-heading);
+  font-weight: 530;
+  border-radius: var(--sg-radius-compact);
+}
+.jumpField input::placeholder { color: var(--sg-text-secondary); }
+.jumpField .close { color: var(--sg-text-secondary); }
+.jumpResults {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--sg-space-2);
+  scroll-padding-block: var(--sg-space-2);
+}
+.jumpResults:empty { padding: 0; }
+.jumpResults [role=option] {
+  display: flex;
+  align-items: center;
+  gap: var(--sg-space-3);
+  cursor: pointer;
+  border-radius: var(--sg-radius-control);
+  padding: var(--sg-space-3);
+  font-weight: 550;
+  color: var(--sg-text);
+  min-height: 46px;
+}
+.jumpResults svg { color: var(--sg-text-secondary); }
+.jumpResults svg:last-child { margin-left: auto; }
+.jumpResults [aria-selected=true] {
+  background: var(--sg-selected-strong);
+  box-shadow: inset 3px 0 var(--sg-interactive);
+}
+.jumpResults [aria-selected=true] svg { color: var(--sg-interactive); }
+.jumpResults [aria-selected=false]:hover { background: var(--sg-surface-3); }
+.destinations p[role=status] { margin: var(--sg-space-5); }
+.jumpHint {
+  display: flex;
+  align-items: center;
+  gap: var(--sg-space-1);
+  padding: 10px 18px;
+  border-top: 1px solid var(--sg-border-structure);
+  color: var(--sg-text-secondary);
+  font-size: var(--sg-type-meta);
+  font-weight: 550;
+}
+.jumpHint kbd:nth-child(n+3) { margin-left: var(--sg-space-3); }
+@media (max-height: 480px), (max-width: 380px), (pointer: coarse) {
+  .jumpHint { display: none; }
+  .jumpField { padding: 8px 8px 8px 14px; gap: 8px; }
+  .destinations { margin-top: 14px; max-height: calc(94svh - 14px); }
+}
+@media (forced-colors: active) {
+  .jumpResults [aria-selected=true] { outline: 2px solid Highlight; outline-offset: -2px; }
+}
+
+/* The edge follows reading position without a scroll handler. It occupies no layout space. */
+@supports (animation-timeline: scroll(root)) {
+  @media screen and (prefers-reduced-motion: no-preference) and (min-height: 481px) {
+    header::after {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto;
+      height: 2px;
+      pointer-events: none;
+      transform-origin: left;
+      background: linear-gradient(90deg, var(--sg-interactive-strong), var(--sg-interactive) 82%, var(--sg-trace-light));
+      animation: sg-reading linear both;
+      animation-timeline: scroll(root);
+    }
+  }
+}
+@keyframes sg-reading {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@media screen and (prefers-reduced-motion: no-preference) {
+  .jumpResults {
+    animation: sg-settle var(--sg-duration-dialog) var(--sg-ease-glide);
+  }
+  .jumpResults svg:last-child, .jumpTrigger svg, nav button svg {
+    transition: transform var(--sg-duration-base) var(--sg-ease-glide);
+  }
+  .jumpResults [role=option]:is(:hover, [aria-selected=true]) svg:last-child {
+    transform: translate(2px, -2px);
+  }
+  .jumpTrigger:is(:hover, :focus-visible) svg {
+    transform: scale(1.12);
+  }
+  nav button:is(:focus-visible, :hover) svg { transform: translateY(-2px); }
+  .row.marked .roundCode {
+    animation: sg-count var(--sg-duration-glide) var(--sg-ease-glide);
+  }
+}

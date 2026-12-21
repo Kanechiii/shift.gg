@@ -21,6 +21,7 @@
   --sg-space-2: 8px;
   --sg-space-3: 12px;
   --sg-space-4: 16px;
+  --sg-panel-inset: 20px;
   --sg-space-5: 24px;
   --sg-space-6: 32px;
   --sg-radius-compact: 4px;
@@ -60,7 +61,12 @@
   --sg-ease: cubic-bezier(0.2, 0, 0, 1);
   --sg-ease-glide: cubic-bezier(0.16, 0.8, 0.2, 1);
   --sg-duration-glide: 320ms;
-  --sg-duration-trace: 720ms;
+  --sg-duration-trace: 760ms;
+  --sg-duration-pass: 1150ms;
+  --sg-trace-haze: #1c9dce40;
+  --sg-trace-light: #aeefff;
+  --sg-rim-light: #65d6fb47;
+  --sg-ease-pass: cubic-bezier(0.33, 0, 0.18, 1);
   --sg-shadow-cyan: 0 4px 16px #18769c29;
   --sg-duration-fast: 140ms;
   --sg-duration-base: 200ms;

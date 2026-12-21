@@ -2,7 +2,9 @@
 
 ## Review workspace
 
-The fictional suite checks the shift.gg package name, all eight JetBrains presets and the profile manifest. It rejects an incompatible page before serving a local review. In Chromium it checks keyboard navigation, reduced motion, text opacity at the start of a transition and map visibility at 390 × 844. Rebuild the page and reinstall the Git hooks when switching to this branch. See [Setup](SETUP.md#check-the-project).
+The fictional suite checks the shift.gg package name, all eight JetBrains presets and the profile manifest. It rejects an incompatible page before serving a local review. In Chromium it checks keyboard navigation, reduced motion, text opacity at the start of a transition and map visibility at 390 × 844. It also checks that Jump to preserves marked rounds and filters when moving to evidence, stays closed over the sample picker and works on a short touch screen.
+
+Rebuild the page and reinstall the Git hooks when switching to this branch. See [Setup](SETUP.md#check-the-project).
 
 ## Previous baseline
 

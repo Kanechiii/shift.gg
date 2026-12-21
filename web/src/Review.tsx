@@ -36,6 +36,9 @@ import { Loadouts, LoadoutBrief, PracticeTopic, PracticeBrief, ReviewFocus } fro
 import { consistencyText, questions, reviewFocus, topics, type Topic } from './questions'
 import { CastTiming, Possession, ReviewQuestions } from './Insights'
 import { TeamOverview } from './Overview'
+import { JumpMenu } from './JumpMenu'
+
+const viewIcons = { Team: ChartNoAxesCombined, Utility: Layers3, Operator: Crosshair, Compare: GitCompareArrows }
 const modes = ['Team', 'Utility', 'Operator', 'Compare'] as const
 type Mode = (typeof modes)[number]
 // Moving focus previews the available choices. Only activation changes the evidence.
@@ -52,15 +55,31 @@ function navigateViews(event: KeyboardEvent<HTMLButtonElement>, index: number) {
   event.currentTarget.closest('nav')?.querySelectorAll('button')[next]?.focus()
 }
 
-// A single decorative contour field, independent of the locations and counts on the plot.
-const contours = Array.from({ length: 21 }, (_, i) => (
-  <path
-    key={i}
-    d={`M-10 ${100 + i * 2} C180 ${115 - i * 5} 190 ${-35 + i * 9} 350 ${44 + i * 3}
-        S535 ${35 - i * 4} 680 ${20 + i * 2}`}
-    strokeWidth={i % 5 ? 0.65 : 1.35}
-  />
-))
+// Four decorative line studies, independent of team data. Combine each family of curves
+// into one path so changing views never schedules work for individual strands.
+function strands(curve: (lane: number) => string) {
+  return Array.from({ length: 23 }, (_, i) => curve(i - 11)).join(' ')
+}
+const traces = {
+  Team: strands((i) => `M-8 ${72 + i * 5} Q165 ${-12 + i * 4} 315 ${49 - i} T668 ${58 - i * 6}`),
+  Utility: strands((i) => `M-8 ${90 + i * 3} C180 ${105 - i * 6} 213 ${-49 + i * 4} 355 ${52 + i * 3}
+    S536 ${116 - i * 6} 668 ${42 - i * 2}`),
+  Operator: strands((i) => `M-8 ${103 - i * 3} L206 ${103 - i * 3} Q${255 + i * 5} ${103 - i * 3} 330 65
+    T${468 + i * 3} ${33 + i * 2} H668`),
+  Compare: strands((i) => `M-8 ${65 - i * 2} C143 ${-40 + i * 4} 223 ${-8 + i * 3} 334 65
+    S524 ${167 + i * 6} 668 ${56 - i * 2} M-8 ${53 + i * 2} Q135 ${181 + i * 4} 334 65 T668 ${45 - i * 2}`),
+}
+
+function Trace({ mode }: { mode: Mode }) {
+  return (
+    <div className="contours" aria-hidden="true">
+      <svg viewBox="0 0 660 130" preserveAspectRatio="none" fill="none" stroke="currentColor">
+        <path d={traces[mode]} strokeWidth="0.9" />
+      </svg>
+      <span className="lightPass" />
+    </div>
+  )
+}
 
 const headings = {
   Team: 'Team overview',
@@ -193,6 +212,7 @@ export function ReviewPage({
   const [limit, setLimit] = useState(10)
   const [markedOnly, setMarkedOnly] = useState(false)
   const workspace = useRef<HTMLElement>(null)
+  const views = useRef<HTMLElement>(null)
   function jump(selector: string) {
     requestAnimationFrame(() => {
       const target = workspace.current?.querySelector<HTMLElement>(selector)
@@ -246,6 +266,11 @@ export function ReviewPage({
     setGame(m ? gameKey(m) : '')
     setLimit(10)
     if (scroll) jump('#roundEvidence')
+  }
+  function selectView(name: Mode) {
+    setMode(name)
+    inspect(undefined, 'All', 'All', false)
+    window.scrollTo(0, 0)
   }
   function inspectPeriod(next: Period, state = 'All', scroll = false) {
     inspect(undefined, state, 'All', scroll)
@@ -757,21 +782,18 @@ export function ReviewPage({
             {source}
           </span>
           <nav
+            ref={views}
             aria-label="Review views"
             style={{ '--view': modes.indexOf(mode), '--views': modes.length } as CSSProperties}
           >
             {modes.map((name, i) => {
-              const Icon = [ChartNoAxesCombined, Layers3, Crosshair, GitCompareArrows][i]
+              const Icon = viewIcons[name]
               return (
                 <button
                   key={name}
                   aria-pressed={name === mode}
                   onKeyDown={(event) => navigateViews(event, i)}
-                  onClick={() => {
-                    setMode(name)
-                    inspect(undefined, 'All', 'All', false)
-                    window.scrollTo(0, 0)
-                  }}
+                  onClick={() => selectView(name)}
                 >
                   <Icon />
                   {name}
@@ -787,10 +809,34 @@ export function ReviewPage({
           >
             <HelpCircle />
           </button>
+          <JumpMenu
+            items={[
+              ...(mode === 'Team' ? [] : [
+                { label: 'Round evidence', icon: FileText, go: () => jump('#roundEvidence') },
+                {
+                  label: mode === 'Operator' ? 'Possession results' : 'Review questions',
+                  icon: mode === 'Operator' ? Crosshair : MessagesSquare,
+                  go: () => jump('#reviewDetails'),
+                },
+              ]),
+              ...modes.map((name, i) => ({
+                label: headings[name],
+                icon: viewIcons[name],
+                go: () => {
+                  if (mode !== name) selectView(name)
+                  else window.scrollTo(0, 0)
+                  views.current?.querySelectorAll('button')[i]?.focus({ preventScroll: true })
+                },
+              })),
+              { label: 'Select matches', icon: CalendarDays, go: () => setDialog('matches') },
+              { label: 'Review brief', icon: ClipboardList, go: () => setDialog('brief') },
+            ]}
+          />
           {/* The count slot keeps a fixed width so marking rounds never moves the header controls. */}
           <button className="brief" onClick={() => setDialog('brief')}>
             <ClipboardList size={16} />
-            Review brief
+            <span className="briefName">Review brief</span>
+            <span className="briefShort" aria-hidden="true">Brief</span>
             <b key={selectedKeys.length} className={selectedKeys.length ? undefined : 'empty'}>
               {selectedKeys.length}
             </b>
@@ -800,11 +846,7 @@ export function ReviewPage({
       </header>
       <main className="frame" ref={workspace}>
         <div className="titleRow cover reviewCover">
-          <div className="contours" aria-hidden="true">
-            <svg key={mode} viewBox="0 0 660 130" preserveAspectRatio="none" fill="none" stroke="currentColor">
-              {contours}
-            </svg>
-          </div>
+          <Trace key={'trace-' + mode} mode={mode} />
           <div className="eyebrow">
             <span className="line" />{' '}
             {event || (local ? 'Completed matches' : 'Aster Invitational · Fictional event')}

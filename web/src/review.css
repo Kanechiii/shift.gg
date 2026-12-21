@@ -389,7 +389,7 @@
 .reviewCover {
   min-height: 0;
   margin: var(--sg-space-4) 0;
-  padding: 14px var(--sg-space-5);
+  padding: 14px var(--sg-panel-inset);
   gap: var(--sg-space-1);
   background: linear-gradient(110deg, #111d29, #132738 56%, var(--sg-surface-inset));
 }
@@ -418,18 +418,35 @@
 }
 .contours {
   position: absolute;
-  inset: 0 21% 0 auto;
-  width: 47%;
+  inset: 0 20% 0 auto;
+  width: 49%;
+  overflow: hidden;
   z-index: -1;
   pointer-events: none;
   color: var(--sg-interactive);
-  opacity: 0.44;
+  opacity: 0.62;
   mask-image: linear-gradient(90deg, transparent, #0004 25%, black 64%, transparent);
 }
 .contours svg {
   width: 100%;
   height: 100%;
-  background: radial-gradient(ellipse at 54% 60%, #19c1ff51, #2ba8e720 31%, transparent 69%);
+  background:
+    radial-gradient(ellipse at 55% 52%, var(--sg-trace-haze), #1c9dce20 26%, #1c9dce0c 43%, transparent 70%),
+    radial-gradient(circle, var(--sg-rim-light) 0.7px, transparent 1px) 50% 50% / 12px 12px;
+}
+.lightPass {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 36%;
+  opacity: 0;
+  background: radial-gradient(ellipse closest-side, var(--sg-trace-light), var(--sg-rim-light) 40%, transparent);
+}
+@media (max-width: 720px) {
+  .contours {
+    opacity: 0.42;
+    inset-inline-end: 18%;
+    width: 45%;
+  }
 }
 @media (max-width: 960px) {
   .reviewCover {
@@ -764,6 +781,9 @@ dialog .markedRound {
 
 /* Finite transitions, no idle rendering loop. Keep data marks and focus targets in place. */
 @media screen and (prefers-reduced-motion: no-preference) {
+  .lightPass {
+    animation: sg-light var(--sg-duration-pass) var(--sg-ease-pass);
+  }
   .contours svg {
     animation: sg-drift var(--sg-duration-trace) var(--sg-ease-glide);
   }
@@ -829,4 +849,11 @@ dialog .markedRound {
 }
 @keyframes sg-measure {
   from { transform: scaleX(0); }
+}
+
+@keyframes sg-light {
+  0% { transform: translateX(-80%) skewX(-22deg); opacity: 0; }
+  25% { opacity: 0.8; }
+  57% { opacity: 0.45; }
+  100% { transform: translateX(290%) skewX(-22deg); opacity: 0; }
 }

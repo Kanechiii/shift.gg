@@ -10,6 +10,7 @@ import './review.css'
 import './scouting.css'
 import './periods.css'
 import './coaching.css'
+import './navigation.css'
 
 const root = createRoot(document.getElementById('root')!)
 async function fetchLocal(path: string): Promise<unknown> {
