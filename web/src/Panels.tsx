@@ -1,6 +1,9 @@
+import { useId, useState } from 'react'
+import { profileFor } from './Lineups'
 import {
   BarChart3,
   ArrowUpRight,
+  ChevronDown,
   CircleHelp,
   Crosshair,
   Flag,
@@ -210,6 +213,9 @@ export function Utility({
   choose: (p: XY | null) => void
   help: () => void
 }) {
+  const [showProfile, setShowProfile] = useState(false)
+  const profileId = useId()
+  const profile = local ? undefined : profileFor(f)
   const count = (key: Period) => (key === 'all' ? s.points.length : (periods?.[key].points.length ?? 0))
   const casts = (n: number) => n + (n === 1 ? ' cast' : ' casts')
   const latest = !!s.center && !s.manual && period !== 'earlier'
@@ -227,12 +233,43 @@ export function Utility({
             {title(f.map)}
           </h2>
           <span className="muted">
-            Estimated cast origin
+            {profile ? (
+              <button
+                className="profileTrigger"
+                aria-label={profile.player + ' · ' + profile.agent + ' profile'}
+                aria-expanded={showProfile}
+                aria-controls={showProfile ? profileId : undefined}
+                onClick={() => setShowProfile((visible) => !visible)}
+              >
+                <i className="agentPhoto" style={{ backgroundPosition: profile.backgroundPosition }} />
+                <span>{profile.player} · </span>{profile.agent}
+                <ChevronDown size={14} />
+              </button>
+            ) : 'Estimated cast origin'}
             <button className="ghost" aria-label="How locations work" onClick={help}>
               <CircleHelp size={15} />
             </button>
           </span>
         </div>
+        {profile && showProfile && (
+          <section className="duoProfile" key={profile.agent} id={profileId} aria-label="Player and agent">
+            <div>
+              <i className="playerPhoto" style={{ backgroundPosition: profile.backgroundPosition }} />
+              <strong>{profile.player}</strong>
+              {profile.team}
+            </div>
+            <div>
+              <b>{periodLabels[period]}</b>
+              <strong>{scope.points.length}/{scope.eligible}</strong>
+              Rounds located
+            </div>
+            <div>
+              <i className="agentPhoto" style={{ backgroundPosition: profile.backgroundPosition }} />
+              <strong>{profile.agent}</strong>
+              {profile.ability}
+            </div>
+          </section>
+        )}
         {periods && (
           <div className="periodRail">
             <div className="periodOptions" data-period={period} role="group" aria-label="Game period">
@@ -262,6 +299,7 @@ export function Utility({
           points={scope.points}
           all={s.points}
           map={f.map}
+          agent={f.agent}
           local={local}
           center={s.center}
           choose={choose}
@@ -279,7 +317,7 @@ export function Utility({
             {s.center ? 'Elsewhere' : 'Observed'} <b>{scope.points.length - scope.hits}</b>
           </button>
           <span className="keyHint">
-            {s.center ? 'Select a point to move the area' : 'Select more games to compare'}
+            {s.center ? 'Select a cast to move the area' : 'Select more games to compare'}
           </span>
         </div>
       </section>
@@ -336,24 +374,27 @@ export function Utility({
                 <span>Earlier range</span>
                 <b>{rangeLabel(periods.range)}</b>
               </div>
-              <div>
-                <span>Median cast time</span>
-                <b>
-                  {periods.earlier.median.toFixed(1)} s → {periods.latest.median.toFixed(1)} s
-                </b>
-              </div>
-              <div>
-                <span>Timing spread</span>
-                <b>
-                  {spreadLabel(periods.earlier.timeSpread)} → {spreadLabel(periods.latest.timeSpread)}
-                </b>
-              </div>
-              {!s.manual && (
+              <details className="trendDetails">
+                <summary>Timing{!s.manual && ' and distance'}</summary>
                 <div>
-                  <span>Median distance</span>
-                  <b>{distanceLabel(periods)}</b>
+                  <span>Median cast time</span>
+                  <b>
+                    {periods.earlier.median.toFixed(1)} s → {periods.latest.median.toFixed(1)} s
+                  </b>
                 </div>
-              )}
+                <div>
+                  <span>Timing spread</span>
+                  <b>
+                    {spreadLabel(periods.earlier.timeSpread)} → {spreadLabel(periods.latest.timeSpread)}
+                  </b>
+                </div>
+                {!s.manual && (
+                  <div>
+                    <span>Median distance</span>
+                    <b>{distanceLabel(periods)}</b>
+                  </div>
+                )}
+              </details>
               {f.manual && <small>Manual area · Exploratory comparison</small>}
               {periods.small && (
                 <small>Small sample · Fewer than ten reliable casts in at least one game</small>
@@ -558,6 +599,7 @@ export function Compare({ s, f, local, inspect }: Props) {
                 points={s.points.filter((p) => p.round.inventory === inv)}
                 all={s.points}
                 map={f.map}
+                agent={f.agent}
                 local={local}
                 center={s.center}
                 manual={!!f.manual}

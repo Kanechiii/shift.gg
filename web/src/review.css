@@ -89,18 +89,6 @@
   border-color: #547082;
   background: #1d3344;
 }
-.artCredit {
-  position: absolute;
-  bottom: 9px;
-  right: 15px;
-  background: #10171dcc;
-  padding: 3px 7px;
-  font-size: var(--sg-type-meta);
-  font-weight: 500;
-  letter-spacing: 0.02em;
-  border-radius: 5px;
-  color: #c8d0d9;
-}
 .reviewActions {
   display: flex;
   gap: 9px;
@@ -320,9 +308,6 @@
   .cover h1 {
     font-size: 26px;
   }
-  .artCredit {
-    display: none;
-  }
   .picker {
     padding-inline: 14px;
   }
@@ -465,9 +450,6 @@
 @media (max-width: 960px) {
   .reviewCover {
     padding: var(--sg-space-3) var(--sg-space-4);
-  }
-  .reviewCover .artCredit {
-    inset-block: 10px auto;
   }
   .reviewCover .scope {
     max-width: 100%;

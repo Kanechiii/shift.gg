@@ -21,9 +21,14 @@ export function ReviewFocus({
       </div>
       <div className="focusText">
         <strong>{headline}</strong>
-        <p>
-          {coverage} · {reason}
-        </p>
+        {link ? (
+          <details>
+            <summary>{coverage}</summary>
+            <p>{reason}</p>
+          </details>
+        ) : (
+          <p>{coverage} · {reason}</p>
+        )}
       </div>
       {link && (
         <button type="button" onClick={() => open(link.state)}>
@@ -127,7 +132,7 @@ export function PracticeTopic({ plan, open }: { plan: Practice; open: (group: Ev
             </span>
           </div>
         ))}
-        <small>Closest cast times within 2 seconds. These examples illustrate the comparison.</small>
+        <small>Closest casts within 2 seconds.</small>
       </div>
       <button className="matches" type="button" onClick={() => open(plan)}>
         Open practice pair <ArrowUpRight size={15} />

@@ -45,6 +45,7 @@ test('the direct review reserves a responsive map and summary until data arrives
     await expect(layout.locator('.workspace .card')).toHaveCount(2)
     await expect(page.locator('button, input, select, .arena, .eRow')).toHaveCount(0)
     await expect(page.locator('body')).not.toContainText('Fictional data')
+    await expect(page.locator('.lineups, .portrait, .areaName')).toHaveCount(0)
     await expect(page.locator('footer')).toContainText("isn't endorsed by Riot Games")
     await page.evaluate(() => document.fonts.ready)
     for (const width of widths) {

@@ -78,6 +78,7 @@ test('failed selection stays in the picker, with no demo fallback', async ({ pag
   await expect(page.getByRole('alert')).toContainText('Could not load')
   await expect(page.getByTestId('print')).toHaveCount(0)
   await expect(page.locator('body')).not.toContainText('Fictional data')
+  await expect(page.locator('.lineups, .portrait, .areaName')).toHaveCount(0)
 })
 test('long labels fit on a phone and the eight-series cap is enforced', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 780 })

@@ -62,6 +62,11 @@ val-ability-supplements/
 !/web/src/*.css
 !/web/src/demo.json
 !/web/src/cover.webp
+!/web/src/duel.json
+!/web/src/players.webp
+!/web/src/portraits.webp
+!/web/src/splash.webp
+!/web/src/zero.woff
 !/web/tests/
 !/web/tests/*.ts
 !/web/tests/*.tsx

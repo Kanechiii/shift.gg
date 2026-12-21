@@ -6,7 +6,9 @@
 
 ## Try the fictional case
 
-From a source checkout, run `npm --prefix web ci` and `npm --prefix web run build`. Open `web/dist/index.html` and check for **Fictional data**. The page runs offline.
+From a source checkout, run `npm --prefix web ci` and `npm --prefix web run build`. Open `web/dist/index.html` and check for **Demo**. The page runs offline.
+
+Open **Lineups** in Utility. Aster GC and Cinder Club each have five players. Each row pairs a player on the left with their agent on the right. Choose a row to review that agent’s casts. Open the agent beside the map name for larger portraits and coverage in the active period. Choosing the opposing team flips the side for the same rounds. Map, patch and match selections stay in place. Reset returns to the first team. These profiles and illustrations appear only in the independent demo.
 
 1. In **Team**, review results across the selected matches. Select **Meridian defense** to open its utility.
 2. In **Review focus**, choose **Open 7 exceptions**. The same area contains 21 of 30 earlier casts and 3 of 10 latest casts. **Could one cast change it?** checks whether the latest share could reach the earlier range.
@@ -18,6 +20,8 @@ From a source checkout, run `npm --prefix web ci` and `npm --prefix web run buil
 Open **Jump to** with the search icon, Ctrl+K or ⌘K. Type part of a destination, move with Up or Down and press Enter. Escape closes the menu. Choosing **Round evidence** keeps your period and marks. Search stays on this device and matches navigation labels only.
 
 In the view selector, use Left and Right to move focus or Home and End to jump to either end. Enter or Space opens the focused view. Selecting the current view returns to the top and keeps the evidence filters. The interface follows your system’s reduced motion preference.
+
+Hover or focus a portrait to identify the player and agent. The tooltip also shows when and where the cast happened. A badge counts nearby casts. The ring shows the share inside the area in coral and the rest in blue. Switch off **Agent portraits** beside Fit map to see exact locations. A group is anchored to one recorded cast. Selecting it places the area on that cast. Zoom in and drag the background to pan.
 
 Tab enters the map once. Arrow keys cycle through visible casts. Home and End jump to the first and last. Enter or Space moves the area when selection is available. The strip below the map shows cast details, the visible count and zoom controls. Press Escape on a focused cast to dismiss its details. Fit map restores all points.
 
@@ -63,7 +67,7 @@ If a selection fails, check the two indexes and the selected files privately. A 
 
 ## Tools and rights
 
-PyCharm Community formatted and inspected Python code. OpenAI Codex assisted with planning, code, testing and review. The app performs deterministic calculations and sends no requests to AI services. OpenAI image generation produced the original fictional character and energy prop. The demo map is an original diagram. No official models, player photos, map artwork, logos or footage are bundled.
+PyCharm Community formatted and inspected Python code. OpenAI Codex assisted with planning, code, testing and review. The app performs deterministic calculations and sends no requests to AI services. OpenAI image generation produced the original player and agent portraits, match artwork, character and energy prop. The slashed zero is a custom single-digit typeface. The demo map is an original diagram. No official models, player photos, map artwork, logos or footage are bundled.
 
 The [MIT license](LICENSE) covers original code and fictional fixtures. [Dependency notices](THIRD_PARTY_NOTICES.txt) apply separately. [Starter instructions](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/AGENTS.md), [data license](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md), [event rules](https://cloud9.devpost.com/rules) and [Riot policies](https://developer.riotgames.com/docs/valorant) govern their respective uses. This is a private development build. Release and rights checks remain open.
 

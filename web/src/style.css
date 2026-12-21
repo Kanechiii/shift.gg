@@ -1,3 +1,11 @@
+/* The bundled Inter subset has no OpenType zero alternate. Use an original one-glyph face. */
+@font-face {
+  font-family: 'Shift Zero';
+  src: url('./zero.woff') format('woff');
+  font-weight: 400 800;
+  unicode-range: U+0030;
+  font-display: swap;
+}
 @font-face {
   font-family: Inter;
   src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
@@ -17,13 +25,14 @@
   --accent: var(--sg-data-focus);
   --aqua: var(--sg-data-other);
   font:
-    14px/1.5 Inter,
+    14px/1.5 'Shift Zero', Inter,
     Arial,
     sans-serif;
   font-weight: 450;
   color: var(--text);
   background: var(--bg);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums slashed-zero;
+  font-feature-settings: "zero" 1;
   /* Reserve the scrollbar so switching between short and long views never shifts the layout. */
   scrollbar-gutter: stable;
 }
@@ -416,7 +425,7 @@ nav button:active:not(:disabled) {
 }
 .select .selectName {
   flex: none;
-  color: var(--sg-text-muted);
+  color: var(--sg-text-secondary);
   font-weight: 500;
 }
 .select svg {
@@ -612,7 +621,7 @@ select option {
 .mapGuide .tooltip { color: var(--sg-text); }
 .mapGuide [role='status'] {
   color: var(--aqua);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums slashed-zero;
 }
 @container (max-width: 610px) {
   .mapBar { padding-inline: var(--sg-space-3); }
@@ -1009,7 +1018,7 @@ footer {
 .group .cardHead strong {
   color: var(--accent);
   font-size: 22px;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums slashed-zero;
 }
 .opIntro p {
   color: var(--muted);

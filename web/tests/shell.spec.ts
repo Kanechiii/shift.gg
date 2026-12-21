@@ -39,7 +39,7 @@ for (const width of [320, 390, 900, 901]) {
   test('review guide is discoverable from every view at ' + width + ' px', async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
     await page.goto('/')
-    await expect(header(page).getByText('Fictional data', { exact: true })).toBeVisible()
+    await expect(header(page).getByText('Demo', { exact: true })).toBeVisible()
     for (const view of names) {
       const where = view + ' at ' + width + ' px'
       await show(page, view)
@@ -198,7 +198,7 @@ test('the first phone screen includes the finding and most of the map', async ({
   await page.evaluate(() => document.fonts.ready)
   await expect(page.getByRole('region', { name: 'Review focus' })).toBeInViewport({ ratio: 1 })
   await expect(page.locator('svg.arena')).toBeInViewport({ ratio: 0.8 })
-  for (const selector of ['.cover h1', '.cover .eyebrow', '.scope', '.focusText p']) {
+  for (const selector of ['.cover h1', '.cover .eyebrow', '.scope', '.focusText summary']) {
     const style = await page.locator(selector).evaluate((el) => {
       const css = getComputedStyle(el)
       return [parseFloat(css.fontSize), Number(css.fontWeight)]

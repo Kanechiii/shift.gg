@@ -6,13 +6,19 @@ The fictional suite checks the shift.gg package name, all eight JetBrains preset
 
 Rebuild the page and reinstall the Git hooks when switching to this branch. See [Setup](SETUP.md#check-the-project).
 
+### Offline lineups
+
+The demo pairs 220 synthetic rounds across ten games. Each team sees 220 rounds. In Utility, switch from Lumi to Roan. The view changes from Aster GC on defense to Cinder Club on attack. Both selections cover the same 44 Meridian rounds. Choose a different map, return to Meridian, then select Lumi again. The original 3/10 latest result should return. Check that the local review uses its own metric grid with no demo lineup.
+
+The Python fixture test checks both rosters and regenerates the supplement in memory. The browser suite switches through ten assignments, checks period counts and exercises hover, keyboard focus, zoom, panning, exact coordinates and responsive reflow. The local launcher rejects a stale demo stamp.
+
 ### Motion and layout checks
 
 With a fresh fictional build, run the Playwright checks from the project root.
 
 ```powershell
 npm.cmd --prefix web run build
-npm.cmd --prefix web run e2e -- tests/rendering.spec.ts
+npm.cmd --prefix web run e2e -- tests/rendering.spec.ts tests/tactical.spec.ts
 npm.cmd --prefix web run e2e -- tests/rendering.spec.ts -g "frame cadence" --repeat-each=3
 ```
 

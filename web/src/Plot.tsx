@@ -1,5 +1,8 @@
-import { memo, useState, useId } from 'react'
-import { Minus, Plus, Scan, LocateFixed, RotateCcw } from 'lucide-react'
+import { memo, useState, useId, useLayoutEffect, useRef } from 'react'
+import { Minus, Plus, Scan, LocateFixed, RotateCcw, ScanFace } from 'lucide-react'
+import { teams } from './fictional'
+import portraits from './portraits.webp?inline'
+import type { PointerEvent } from 'react'
 import type { Point } from './analyze'
 import type { XY } from './model'
 
@@ -70,11 +73,31 @@ const steps = [
   [86, 31, 0],
   [28, 48, 90],
 ]
-const sites: [[number, number, string], [number, number, string], [number, number, string]] = [
-  [20, 23, 'A'],
-  [49, 39, 'B'],
-  [76, 20, 'C'],
-]
+// Coordinates belong only to the original diagrams. Never annotate a local grid with these names.
+// Label anchors stay fixed when changing game periods or zoom. Site B sits between two
+// lanes, so choose a free edge using the full selection, including space for the count badge.
+function areas(name: string, all: Point[]): [number, number, string][] {
+  const forge = name === 'Forge'
+  const basin = name === 'Basin'
+  const edges: XY[] = [[48.5, 45.5], [48, 28], [52, 45], [44, 44], [56, 42]]
+  const free = edges.find(([x, y]) => {
+    const a = basin ? 100 - x : x
+    const b = forge ? 64 - y : y
+    const gap = (px: number, py: number) =>
+      Math.hypot(Math.max(0, Math.abs(a - px) - 5), Math.max(0, Math.abs(b - py) - 2))
+    return all.every(({ xy: [px, py] }) => gap(px, py) > 4.6 && gap(px + 3, py - 3) > 3.1)
+  })
+  return [
+    forge ? [15, 28.5, 'Site A'] : [14, 23, 'Site A'],
+    [...(free ?? edges[0]), 'Site B'],
+    forge ? [80, 13, 'Site C'] : basin ? [85, 20.5, 'Site C'] : [83.5, 24, 'Site C'],
+    forge ? [48, 19.5, 'Mid'] : basin ? [47.5, 21, 'Mid'] : [49.5, 23, 'Mid'],
+    [51, forge ? 10 : 7, 'Bridge'],
+    [forge ? 18 : 21, basin ? 32.5 : 35, 'West'],
+    [81, 32, 'East'],
+    [50, 58, 'Spawn'],
+  ]
+}
 
 // Batch only the fictional backdrop. Each cast keeps its own position, label and focus target.
 const walls = blockers.map((vertices) => 'M' + vertices + 'Z').join(' ')
@@ -87,11 +110,11 @@ const stairs = steps.flatMap(([x, y, angle]) =>
   ),
 ).join(' ')
 
-const Arena = memo(function Arena({ name }: { name: string }) {
+const Arena = memo(function Arena({ name, all }: { name: string; all: Point[] }) {
   const transform =
     name === 'Basin' ? 'translate(100 0) scale(-1 1)' : name === 'Forge' ? 'translate(0 64) scale(1 -1)' : ''
   return (
-    <g>
+    <g className="floorPlan" aria-hidden="true">
       <g transform={transform}>
         {['#131b24', '#667382', '#333f4d'].map((color, i) => (
           <g key={color} fill="none" stroke={color} strokeWidth={[8.1, 6.6, 6.1][i]}>
@@ -129,14 +152,16 @@ const Arena = memo(function Arena({ name }: { name: string }) {
         <path d={boxes} fill="#232e3c" stroke="#8191a4" strokeWidth=".14" />
         <path d={stairs} fill="none" stroke="#aebdcb" opacity=".5" strokeWidth=".18" />
       </g>
-      {sites.map(([x, y, t]) => (
+      {areas(name, all).map(([x, y, t], i) => (
         <text
           key={t}
           x={name === 'Basin' ? 100 - x : x}
           y={name === 'Forge' ? 64 - y : y}
-          fill="#e2e9f2"
-          fontSize="3"
-          fontWeight="800"
+          className="areaName"
+          dominantBaseline="central"
+          data-site={i < 3 || undefined}
+          fontSize={i < 3 ? 2.65 : 2.15}
+          fontWeight={i < 3 ? 730 : 620}
           textAnchor="middle"
         >
           {t}
@@ -152,6 +177,7 @@ type Props = {
   all: Point[]
   local: boolean
   map: string
+  agent: string
   manual: boolean
   choose?: (xy: XY | null) => void
 }
@@ -160,8 +186,64 @@ function pointLabel(p: Point, area: boolean) {
   return `${p.round.date}${p.suffix} · round ${p.round.number} · ${state} · +${p.second.toFixed(1)} s`
 }
 
-export function Plot({ points, center, all, local, map, manual, choose }: Props) {
-  const [zoom, setZoom] = useState(1)
+// A group represents nearby casts. Its centre is always an observed point, never a synthetic average.
+// Use bounded grid neighbourhoods so large samples do not need all-pairs comparisons.
+function groupPins(points: Point[], distance: number) {
+  const cells = new Map<string, Point[]>()
+  const counts = new Map<Point, { total: number; inside: number }>()
+  for (const p of points) {
+    const [x, y] = p.xy
+    const i = Math.floor(x / distance)
+    const j = Math.floor(y / distance)
+    let anchor: Point | undefined
+    for (let a = i - 1; a <= i + 1 && !anchor; a++) {
+      for (let b = j - 1; b <= j + 1 && !anchor; b++) {
+        anchor = cells.get(a + ',' + b)?.find((q) => Math.hypot(x - q.xy[0], y - q.xy[1]) < distance)
+      }
+    }
+    if (!anchor) {
+      const key = i + ',' + j
+      cells.set(key, [...(cells.get(key) ?? []), p])
+    }
+    const pin = anchor ?? p
+    const current = counts.get(pin) ?? { total: 0, inside: 0 }
+    current.total++
+    if (p.inside) current.inside++
+    counts.set(pin, current)
+  }
+  return counts
+}
+
+// The camera changes only the presentation. The view box, selection and keyboard targets
+// already describe the destination throughout the transition.
+function useCamera(left: number, top: number, width: number) {
+  const layer = useRef<SVGGElement>(null)
+  const previous = useRef({ left, top, width })
+  useLayoutEffect(() => {
+    const start = previous.current
+    previous.current = { left, top, width }
+    const k = width / start.width
+    if (k === 1 || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const dx = (left - start.left) * k
+    const dy = (top - start.top) * k
+    const motion = layer.current?.animate(
+      [{ transform: `matrix(${k},0,0,${k},${dx},${dy})` }, { transform: 'none' }],
+      { duration: 300, easing: 'cubic-bezier(.2,.75,.18,1)' },
+    )
+    return () => motion?.cancel()
+  }, [left, top, width])
+  return layer
+}
+
+export function Plot({ points, center, all, local, map, agent, manual, choose }: Props) {
+  const [precise, setPrecise] = useState(false)
+  const [zoom, changeZoom] = useState(1)
+  const [pan, setPan] = useState<XY>([0, 0])
+  const drag = useRef<{ x: number; y: number; scale: number; id: number } | null>(null)
+  function setZoom(next: number) {
+    if (next === 1) setPan([0, 0])
+    changeZoom(next)
+  }
   const [pointer, setPointer] = useState<Point | null>(null)
   const [showFocus, setShowFocus] = useState(false)
   const [focusedKey, setFocusedKey] = useState<string | null>(null)
@@ -182,24 +264,80 @@ export function Plot({ points, center, all, local, map, manual, choose }: Props)
   const vb = [aim[0] - width / zoom / 2, aim[1] - h / zoom / 2, width / zoom, h / zoom]
   const view = (p: XY): XY => (local ? [p[0], 2 * mid[1] - p[1]] : p)
   if (local && zoom !== 1) vb[1] = view(aim)[1] - h / zoom / 2
+  // Clamp against the full map, also permitting a selected origin right at its edge.
+  function bounded(x: number, y: number): XY {
+    const limit = (v: number, axis: number, extent: number) => {
+      const min = mid[axis] - extent / 2 - vb[axis]
+      const max = min + extent - vb[axis + 2]
+      return Math.max(Math.min(min, 0), Math.min(Math.max(0, max), v))
+    }
+    return [limit(x, 0, width), limit(y, 1, h)]
+  }
+  const offset = bounded(...pan)
+  const layer = useCamera(vb[0] + offset[0], vb[1] + offset[1], vb[2])
+  // Move the composited image while dragging. Commit the new view and rebuild targets once on release.
+  function beginDrag(e: PointerEvent<SVGSVGElement>) {
+    if (zoom === 1 || e.button !== 0 || !e.isPrimary || (e.target as Element).closest('.castTarget')) return
+    const svg = e.currentTarget
+    const scale = svg.getScreenCTM()?.a
+    if (!scale) return
+    svg.setPointerCapture(e.pointerId)
+    drag.current = { x: e.clientX, y: e.clientY, id: e.pointerId, scale }
+  }
+  function move(e: PointerEvent<SVGSVGElement>) {
+    const start = drag.current
+    if (!start || start.id !== e.pointerId) return
+    const svg = e.currentTarget
+    const [x, y] = bounded(
+      offset[0] + (start.x - e.clientX) / start.scale,
+      offset[1] + (start.y - e.clientY) / start.scale,
+    )
+    if (e.type === 'pointermove') {
+      svg.style.transform = `translate(${(offset[0] - x) * start.scale}px,${(offset[1] - y) * start.scale}px)`
+      return
+    }
+    drag.current = null
+    svg.style.removeProperty('transform')
+    if (e.type === 'pointerup') setPan([x, y])
+  }
+  const left = vb[0] + offset[0]
+  const top = vb[1] + offset[1]
   const active = center ? view(center) : null
   const visible = points.filter(({ xy }) => {
     const [x, y] = view(xy)
-    return x >= vb[0] && x <= vb[0] + vb[2] && y >= vb[1] && y <= vb[1] + vb[3]
+    return x >= left && x <= left + vb[2] && y >= top && y <= top + vb[3]
   })
   const entry = visible.find((p) => p.round.key === focusedKey) ?? visible[0]
   const focus = showFocus && entry?.round.key === focusedKey ? entry : null
   const hover = pointer && visible.includes(pointer) ? pointer : focus
+  // Local samples stay anonymous. Only the demo has illustrated characters.
+  const member = local ? undefined : teams.flatMap((team) => team.players).find((p) => p.agent === agent)
+  const face = member?.portrait ?? -1
+  const size = (3.25 * u) / zoom
+  const pins = !precise && face >= 0 ? groupPins(visible, size * 2.55) : null
+  const group = hover && pins?.get(hover)
   const plot = (
     <div className={local ? 'plot metricGrid' : 'plot'}>
       <svg
         className="arena"
-        viewBox={vb.join(' ')}
+        onMouseLeave={() => setPointer(null)}
+        data-pannable={zoom > 1 || undefined}
+        onPointerDown={beginDrag}
+        onPointerMove={move}
+        onPointerUp={move}
+        onPointerCancel={move}
+        onLostPointerCapture={move}
+        viewBox={[left, top, vb[2], vb[3]].join(' ')}
         aria-label={map + ' estimated cast origins'}
         role="group"
         aria-describedby={id + 'hint'}
       >
         <defs>
+          {pins && (
+            <pattern id={id + 'face'} patternUnits="userSpaceOnUse" x="-1" y="-1" width="2" height="2">
+              <image href={portraits} x={-2 * (face % 5)} y={-2 * Math.floor(face / 5)} width="10" height="4" />
+            </pattern>
+          )}
           {['#ff6847', '#46c9ff'].map((color, i) => (
             <radialGradient key={color} id={id + i}>
               <stop stopColor={color} stopOpacity=".85" />
@@ -220,92 +358,140 @@ export function Plot({ points, center, all, local, map, manual, choose }: Props)
             </pattern>
           )}
         </defs>
-        {local ? (
-          <rect x={vb[0]} y={vb[1]} width={vb[2]} height={vb[3]} fill={'url(#' + id + 'grid)'} />
-        ) : (
-          <Arena name={map} />
-        )}
-        {/* Keep the gradients static. Only the data points below handle input. */}
-        <g pointerEvents="none" aria-hidden="true">
-          {visible.map((p) => {
+        <g ref={layer} className="camera">
+          {local ? (
+            <rect x={left} y={top} width={vb[2]} height={vb[3]} fill={'url(#' + id + 'grid)'} />
+          ) : (
+            <Arena name={map} all={all} />
+          )}
+          {/* Keep the gradients static. Only the data points below handle input. */}
+          <g pointerEvents="none" aria-hidden="true">
+            {visible.map((p) => {
+              const [x, y] = view(p.xy)
+              return (
+                <circle
+                  key={p.round.key}
+                  cx={x}
+                  cy={y}
+                  r={(p.inside ? 5.7 : 4.1) * u}
+                  opacity={pins ? 0.19 : p.inside ? 0.56 : 0.48}
+                  fill={'url(#' + id + (p.inside ? '0' : '1') + ')'}
+                />
+              )
+            })}
+          </g>
+          {active && (
+            <g
+              transform={'translate(' + active.join(' ') + ')'}
+              fill="none"
+              stroke="#ff9772"
+              strokeWidth={0.22 * u}
+            >
+              <circle r="5" strokeDasharray={0.7 * u + ' ' + 0.48 * u} />
+              <path d="M-6 0H-4.5M6 0H4.5M0 -6V-4.5M0 6V4.5" />
+            </g>
+          )}
+          {visible.map((p, index) => {
             const [x, y] = view(p.xy)
+            const cluster = pins?.get(p)
+            const count = cluster?.total ?? 0
+            const inside = cluster?.inside ?? 0
+            const interactive = !!(choose && center)
+            const select = () => {
+              if (!interactive) return
+              setPan([0, 0])
+              choose?.(p.xy)
+            }
+            const label = (interactive ? 'Centre on ' : 'Cast on ') + pointLabel(p, !!center)
+              + (member ? ' · ' + member.player + ' · ' + member.agent : '')
+              + (count > 1 ? ' · ' + count + ' casts' + (center ? ', ' + inside + ' inside' : '') : '')
             return (
-              <circle
+              <g
                 key={p.round.key}
-                cx={x}
-                cy={y}
-                r={(p.inside ? 5.7 : 4.1) * u}
-                opacity={p.inside ? 0.56 : 0.48}
-                fill={'url(#' + id + (p.inside ? '0' : '1') + ')'}
-              />
+                transform={'translate(' + x + ' ' + y + ')'}
+                className="castTarget"
+                role={interactive ? 'button' : 'img'}
+                tabIndex={p === entry ? 0 : -1}
+                aria-label={label}
+                onFocus={() => {
+                  setFocusedKey(p.round.key)
+                  setPointer(null)
+                  setShowFocus(true)
+                }}
+                onBlur={() => setShowFocus(false)}
+                onMouseEnter={() => setPointer(p)}
+                onMouseLeave={() => setPointer(null)}
+                onKeyDown={(e) => {
+                  if (e.altKey || e.ctrlKey || e.metaKey) return
+                  if (e.key === 'Escape') {
+                    setPointer(null)
+                    setShowFocus(false)
+                    return
+                  }
+                  if (interactive && ['Enter', ' '].includes(e.key)) {
+                    e.preventDefault()
+                    select()
+                    return
+                  }
+                  const count = visible.length
+                  let next: number
+                  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (index + 1) % count
+                  else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (index + count - 1) % count
+                  else if (e.key === 'Home') next = 0
+                  else if (e.key === 'End') next = count - 1
+                  else return
+                  e.preventDefault()
+                  e.currentTarget.ownerSVGElement?.querySelectorAll<SVGGElement>('g[tabindex]')[next]?.focus()
+                }}
+                onClick={select}
+              >
+                {count ? (
+                  <g
+                    className="portrait"
+                    data-count={count}
+                    data-inside={inside}
+                    data-agent={agent}
+                    aria-hidden="true"
+                    transform={'scale(' + size + ')'}
+                  >
+                    <g className="portraitFace">
+                      <circle r="1.12" fill="#0b1017" stroke="#65d6fb" strokeWidth=".11" />
+                      {inside > 0 && (
+                        <circle r="1.12" fill="none" stroke="#ff795e" strokeWidth=".13" pathLength={count}
+                          strokeDasharray={inside + ' ' + (count - inside)} transform="rotate(-90)" />
+                      )}
+                      <circle r="1" fill={'url(#' + id + 'face)'} />
+                      {count > 1 && (
+                        <g className="pinTotal">
+                          <circle cx=".88" cy="-.86" r=".55" stroke="#0c1118" strokeWidth=".08" />
+                          <text x=".88" y="-.86" dy=".34em" textAnchor="middle" fontSize=".68" fontWeight="750">
+                            {count}
+                          </text>
+                        </g>
+                      )}
+                    </g>
+                  </g>
+                ) : !pins ? (
+                  <>
+                    <circle r={u} fill="transparent" />
+                    <circle
+                      r={(hover === p ? 0.93 : 0.46) * u}
+                      fill={p.inside ? '#fff5da' : '#92e6ff'}
+                      stroke={p.inside ? '#ff7e55' : '#129ec4'}
+                      strokeWidth={0.14 * u}
+                    />
+                  </>
+                ) : <circle r={size} fill="none" pointerEvents="none" />}
+              </g>
             )
           })}
-        </g>
-        {active && (
-          <g
-            transform={'translate(' + active.join(' ') + ')'}
-            fill="none"
-            stroke="#ff9772"
-            strokeWidth={0.22 * u}
-          >
-            <circle r="5" strokeDasharray={0.7 * u + ' ' + 0.48 * u} />
-            <path d="M-6 0H-4.5M6 0H4.5M0 -6V-4.5M0 6V4.5" />
-          </g>
-        )}
-        {visible.map((p, index) => {
-          const [x, y] = view(p.xy)
-          const interactive = !!(choose && center)
-          const select = () => interactive && choose?.(p.xy)
-          const label = (interactive ? 'Centre on ' : 'Cast on ') + pointLabel(p, !!center)
-          return (
-            <g
-              key={p.round.key}
-              transform={'translate(' + x + ' ' + y + ')'}
-              role={interactive ? 'button' : 'img'}
-              tabIndex={p === entry ? 0 : -1}
-              aria-label={label}
-              onFocus={() => {
-                setFocusedKey(p.round.key)
-                setPointer(null)
-                setShowFocus(true)
-              }}
-              onBlur={() => setShowFocus(false)}
-              onMouseEnter={() => setPointer(p)}
-              onMouseLeave={() => setPointer(null)}
-              onKeyDown={(e) => {
-                if (e.altKey || e.ctrlKey || e.metaKey) return
-                if (e.key === 'Escape') {
-                  setPointer(null)
-                  setShowFocus(false)
-                  return
-                }
-                if (interactive && ['Enter', ' '].includes(e.key)) {
-                  e.preventDefault()
-                  select()
-                  return
-                }
-                const count = visible.length
-                let next: number
-                if (e.key === 'ArrowRight' || e.key === 'ArrowDown') next = (index + 1) % count
-                else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') next = (index + count - 1) % count
-                else if (e.key === 'Home') next = 0
-                else if (e.key === 'End') next = count - 1
-                else return
-                e.preventDefault()
-                e.currentTarget.ownerSVGElement?.querySelectorAll<SVGGElement>('g[tabindex]')[next]?.focus()
-              }}
-              onClick={select}
-            >
-              <circle r={1 * u} fill="transparent" />
-              <circle
-                r={(hover === p ? 0.93 : 0.46) * u}
-                fill={p.inside ? '#fff5da' : '#92e6ff'}
-                stroke={p.inside ? '#ff7e55' : '#129ec4'}
-                strokeWidth={0.14 * u}
-              />
+          {hover && pins && (
+            <g className="reticle" transform={'translate(' + view(hover.xy).join(' ') + ') scale(' + size + ')'}>
+              <path d="M1.31 0A1.31 1.31 0 1 1 0 -1.31" fill="none" stroke="currentColor" strokeWidth=".085" />
+              <path d="M-1.54 0h.4 M1.54 0h-.4 M0 -1.54v.4 M0 1.54v-.4" stroke="currentColor" strokeWidth=".11" />
             </g>
-          )
-        })}
+          )}
+        </g>
       </svg>
       {!visible.length && (
         <span className="emptyMap" id={id + 'hint'}>
@@ -323,7 +509,7 @@ export function Plot({ points, center, all, local, map, manual, choose }: Props)
             <LocateFixed size={15} />
             <span>{manual ? 'Manual area' : center ? '5 m radius' : 'Distribution'}</span>
             {manual && choose && (
-              <button aria-label="Restore automatic area" onClick={() => choose(null)}>
+              <button aria-label="Restore automatic area" onClick={() => { setPan([0, 0]); choose(null) }}>
                 <RotateCcw size={14} />
               </button>
             )}
@@ -333,9 +519,19 @@ export function Plot({ points, center, all, local, map, manual, choose }: Props)
         {points.length > 0 && (
           <div className="mapGuide">
             {visible.length > 0 && (
-              <span id={id + 'hint'} className={hover ? 'srOnly' : undefined}>Use arrow keys to browse casts.</span>
+              <span id={id + 'hint'} className={hover ? 'srOnly' : undefined}>
+                {zoom > 1 ? 'Drag the map or browse casts with arrow keys.' : 'Use arrow keys to browse casts.'}
+              </span>
             )}
-            {hover && <span className="tooltip">{pointLabel(hover, !!center)}</span>}
+            {hover && (
+              <span className="tooltip">
+                <b>{member && member.player + ' · '}{agent}</b>
+                {group && group.total > 1 && (center
+                  ? ' · ' + group.inside + '/' + group.total + ' inside'
+                  : ' · ' + group.total + ' casts')}
+                <br />{' '}{pointLabel(hover, !!center)}
+              </span>
+            )}
             {choose && (
               <span role="status" aria-label="Map visibility" aria-live="polite" aria-atomic="true">
                 {visible.length} of {points.length} {points.length === 1 ? 'cast' : 'casts'} in view
@@ -348,16 +544,26 @@ export function Plot({ points, center, all, local, map, manual, choose }: Props)
             <button
               aria-label="Zoom in"
               disabled={!points.length || zoom >= 2.5}
-              onClick={() => setZoom((z) => z + 0.5)}
+              onClick={() => setZoom(zoom + 0.5)}
             >
               <Plus />
             </button>
-            <button aria-label="Zoom out" disabled={zoom === 1} onClick={() => setZoom((z) => z - 0.5)}>
+            <button aria-label="Zoom out" disabled={zoom === 1} onClick={() => setZoom(zoom - 0.5)}>
               <Minus />
             </button>
             <button aria-label="Fit map" disabled={!points.length} onClick={() => setZoom(1)}>
               <Scan />
             </button>
+            {face >= 0 && (
+              <button
+                aria-label="Agent portraits"
+                aria-pressed={!precise}
+                title={precise ? 'Show agent portraits' : 'Show exact cast positions'}
+                onClick={() => setPrecise(!precise)}
+              >
+                <ScanFace />
+              </button>
+            )}
           </div>
         )}
       </div>

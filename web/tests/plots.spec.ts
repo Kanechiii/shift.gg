@@ -9,7 +9,7 @@ test('all fictional maps render, respond to keyboard and reset zoom on map chang
   for (const map of ['Meridian', 'Basin', 'Forge']) {
     await page.getByLabel('Map', { exact: true }).selectOption(map)
     await expect(plot).toHaveAttribute('aria-label', map + ' estimated cast origins')
-    await expect(plot.locator('text')).toHaveText(['A', 'B', 'C'])
+    await expect(plot.locator('.areaName[data-site]')).toHaveText(['Site A', 'Site B', 'Site C'])
     await expect(zoomOut).toBeDisabled()
     const original = await plot.getAttribute('viewBox')
     const marker = plot.getByRole('button').first()
@@ -245,12 +245,28 @@ test('zoomed map arrows visit only visible casts and wrap in both directions', a
   const zoom = page.getByRole('button', { name: 'Zoom in' })
   for (let i = 0; i < 3; i++) await zoom.click()
   const [left, top, width, height] = (await plot.getAttribute('viewBox'))!.split(' ').map(Number)
-  const visible = casts
-    .filter(({ x, y }) => x >= left && y >= top && x <= left + width && y <= top + height)
-    .map((cast) => cast.name)
-  expect(visible.length).toBeGreaterThan(1)
-  expect(visible.length).toBeLessThan(casts.length)
-  await expect(pins).toHaveCount(visible.length)
+  const expected = casts.filter(({ x, y }) => x >= left && y >= top && x <= left + width && y <= top + height)
+  expect(expected.length).toBeGreaterThan(1)
+  expect(expected.length).toBeLessThan(casts.length)
+  await expect(pins).toHaveCount(expected.length)
+  // Zoom may split a portrait group. The individual cast identity and order must stay fixed,
+  // and the newly announced group sizes must account for every visible cast exactly once.
+  const groups = await pins.evaluateAll((nodes) => nodes.map((node) => {
+    const badge = node.querySelector('.portrait')
+    return {
+      count: Number(badge?.getAttribute('data-count') ?? 0),
+      inside: Number(badge?.getAttribute('data-inside') ?? 0),
+      name: node.getAttribute('aria-label'),
+    }
+  }))
+  expect(groups.reduce((n, g) => n + g.count, 0)).toBe(expected.length)
+  expect(groups.reduce((n, g) => n + g.inside, 0)).toBe(expected.filter((e) => e.name.includes('Inside area')).length)
+  const visible = expected.map((cast, i) => {
+    const { count, inside } = groups[i]
+    const name = cast.name.replace(/ · \d+ casts, \d+ inside$/, '')
+    return count > 1 ? name + ' · ' + count + ' casts, ' + inside + ' inside' : name
+  })
+  expect(groups.map((g) => g.name)).toEqual(visible)
   const stops = plot.locator('g[tabindex="0"]')
   expect(await stops.count()).toBe(1)
   await stops.focus()

@@ -377,6 +377,11 @@ def main():
     if not 0 <= args.port <= 65535:
         parser.error('Use a port between 0 and 65535.')
     if args.demo:
+        from .demo import verify
+        try:
+            verify(PAGE)
+        except INPUT_ERRORS:
+            parser.error('Demo data and build disagree. Check the fictional fixtures and rebuild the web app.')
         if args.no_browser:
             print('Fictional preview ready in web/dist/index.html')
         else:

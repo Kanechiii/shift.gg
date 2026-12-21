@@ -23,17 +23,14 @@ test('the backdrop holds the review in place for all four dialogs', async ({ pag
   }
 })
 
-test('the artwork credit clears the match selector at tablet widths', async ({ page }) => {
+test('the splash is decorative and match selection stays unobstructed at tablet widths', async ({ page }) => {
   await page.goto('/')
   await page.evaluate(() => document.fonts.ready)
   for (const width of [721, 740, 760, 768, 960, 961, 1101]) {
     await page.setViewportSize({ width, height: 800 })
-    const creditLabel = page.locator('.reviewCover .artCredit')
-    await expect(creditLabel).toBeVisible()
-    const credit = await creditLabel.boundingBox()
-    const scope = await page.locator('.reviewCover .scope').boundingBox()
-    expect(credit).not.toBeNull()
-    expect(credit!.x >= scope!.x + scope!.width || credit!.y + credit!.height <= scope!.y, String(width)).toBe(true)
+    await expect(page.locator('.reviewCover .coverArt')).toHaveAttribute('aria-hidden', 'true')
+    await expect(page.locator('.reviewCover .artCredit')).toHaveCount(0)
+    await page.locator('.reviewCover .matches').click({ trial: true })
   }
 })
 
@@ -84,9 +81,9 @@ test('fictional maps share a bounded amount of decoration without dropping evide
     await page.getByRole('button', { name: view, exact: true }).click()
     await expect(page.locator('.arena g[tabindex]')).toHaveCount(count)
     for (const map of await page.locator('svg.arena').all()) {
-      await expect(map.locator('text')).toHaveText(['A', 'B', 'C'])
+      await expect(map.locator('.areaName[data-site]')).toHaveText(['Site A', 'Site B', 'Site C'])
       // Budget only fixed artwork. Additional rounds may add any number of marks.
-      expect(await map.locator('path, rect, polygon').count()).toBeLessThanOrEqual(32)
+      expect(await map.locator('.floorPlan :is(path, rect, polygon)').count()).toBeLessThanOrEqual(32)
     }
   }
 })
@@ -151,7 +148,7 @@ for (const [width, height] of [[390, 844], [1440, 940]]) {
     await page.setViewportSize({ width, height })
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await page.goto('/')
-    await expect(page.locator('header .source')).toHaveText('Fictional data')
+    await expect(page.locator('header .source')).toHaveText('Demo')
     const sample = await page.evaluate(async () => {
       const frame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve))
       // Scroll progress has no end time and does no work when stationary.

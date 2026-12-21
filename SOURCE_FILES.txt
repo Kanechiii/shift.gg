@@ -26,6 +26,7 @@ requirements.txt
 schema/review.json
 scout/__init__.py
 scout/catalog.py
+scout/demo.py
 scout/importer.py
 scout/period.py
 scout/preflight.py
@@ -33,6 +34,7 @@ scout/serve.py
 tests/conftest.py
 tests/fictional_server.py
 tests/test_catalog.py
+tests/test_demo.py
 tests/test_git_guard.py
 tests/test_importer.py
 tests/test_jetbrains.py
@@ -58,6 +60,7 @@ web/src/Coaching.tsx
 web/src/CoverArt.tsx
 web/src/Insights.tsx
 web/src/JumpMenu.tsx
+web/src/Lineups.tsx
 web/src/Loading.tsx
 web/src/Overview.tsx
 web/src/Panels.tsx
@@ -72,6 +75,8 @@ web/src/contrast.test.ts
 web/src/contrast.ts
 web/src/cover.webp
 web/src/demo.json
+web/src/duel.json
+web/src/duel.test.ts
 web/src/evidence.ts
 web/src/fictional.ts
 web/src/loading.css
@@ -82,15 +87,21 @@ web/src/navigation.css
 web/src/periods.css
 web/src/periods.test.ts
 web/src/periods.ts
+web/src/players.webp
+web/src/portraits.webp
 web/src/questions.ts
 web/src/reference.test.ts
+web/src/reflow.ts
 web/src/review.css
 web/src/schema.test.ts
 web/src/scouting.css
 web/src/scouting.test.ts
 web/src/scouting.ts
+web/src/splash.webp
 web/src/style.css
+web/src/tactical.css
 web/src/tokens.css
+web/src/zero.woff
 web/tests/access.spec.ts
 web/tests/coaching.spec.ts
 web/tests/historical-review.spec.ts
@@ -106,6 +117,7 @@ web/tests/rendering.spec.ts
 web/tests/review.spec.ts
 web/tests/scouting.spec.ts
 web/tests/shell.spec.ts
+web/tests/tactical.spec.ts
 web/tests/tokens.spec.ts
 web/tests/type.spec.ts
 web/tsconfig.json

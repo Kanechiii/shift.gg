@@ -393,7 +393,8 @@ def test_ci_allows_offline_demo_and_rejects_local_launcher(tmp_path, monkeypatch
     from scout import serve
     import sys
     page = tmp_path / 'index.html'
-    page.write_text(BUILD_HEAD, encoding='utf-8')
+    from scout.demo import marker
+    page.write_text(BUILD_HEAD.replace('</head>', marker() + '</head>'), encoding='utf-8')
     monkeypatch.setattr(serve, 'PAGE', page)
     for name in ('CI', 'GITHUB_ACTIONS'):
         monkeypatch.delenv(name, raising=False)

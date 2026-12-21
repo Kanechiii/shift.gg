@@ -1,3 +1,5 @@
+import { useReflow } from './reflow'
+import { Lineups } from './Lineups'
 import { CoverArt } from './CoverArt'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
@@ -195,7 +197,7 @@ export function ReviewPage({
   browse?: (trigger: HTMLButtonElement) => void
 }) {
   const local = review.source === 'local',
-    source = local ? 'Local data' : 'Fictional data'
+    source = local ? 'Local data' : 'Demo'
   const [mode, setMode] = useState<Mode>('Utility')
   const [f, setF] = useState(() => defaults(review))
   const [dialog, setDialog] = useState<'' | 'help' | 'brief' | 'matches'>('')
@@ -213,6 +215,7 @@ export function ReviewPage({
   const [limit, setLimit] = useState(10)
   const [markedOnly, setMarkedOnly] = useState(false)
   const workspace = useRef<HTMLElement>(null)
+  useReflow(workspace, mode)
   const views = useRef<HTMLElement>(null)
   function jump(selector: string) {
     requestAnimationFrame(() => {
@@ -333,7 +336,7 @@ export function ReviewPage({
   const briefSummary = useMemo(() => (
     <>
       <div className="sourceLine">
-        {local ? 'Local data · Keep private' : source} · {event && event + ' · '}
+        {local ? 'Local data · Keep private' : 'Fictional data'} · {event && event + ' · '}
         {team} · Patch {f.patch} · {f.matches.length} {f.matches.length === 1 ? 'match' : 'matches'}
       </div>
       <h3>Team summary</h3>
@@ -483,104 +486,111 @@ export function ReviewPage({
       return out
     }, {}),
   )
+  const sectionLinks = (
+    <div className="jumpLinks" role="group" aria-label="Jump to section">
+      <button onClick={() => jump('#reviewDetails')}>
+        {mode === 'Operator' ? <Crosshair size={15} /> : <MessagesSquare size={15} />}
+        {mode === 'Operator' ? 'Results' : 'Questions'}
+      </button>
+      <button onClick={() => jump('#roundEvidence')}>
+        <FileText size={15} /> Evidence <b>{filtered.length}</b>
+      </button>
+    </div>
+  )
   const detail = mode !== 'Team' && (
     <>
-      <div
-        className={mode === 'Operator' ? 'toolbar operatorToolbar' : 'toolbar'}
-        role="group"
-        aria-label="Review filters"
-      >
-        <Select
-          name="Map"
-          showName
-          icon={<MapIcon />}
-          value={f.map}
-          onChange={(map) => change({ map })}
-          options={mapOptions.map((x) => [x, title(x)])}
-        />
-        <Select
-          name="Side"
-          showName
-          icon={f.side === 'defender' ? <Shield /> : <Swords />}
-          value={f.side}
-          onChange={(side) => change({ side: side as Side })}
-          options={[
-            ['defender', 'Defense'],
-            ['attacker', 'Attack'],
-          ]}
-        />
-        {mode !== 'Operator' && (
+      <div className={mode === 'Utility' ? 'reviewStage tacticalStage' : 'reviewStage'}>
+        <div
+          className={mode === 'Operator' ? 'toolbar operatorToolbar' : 'toolbar'}
+          role="group"
+          aria-label="Review filters"
+        >
           <Select
-            name="Ability"
+            name="Map"
             showName
-            icon={<Activity />}
-            value={f.agent ? abilityKey(f) : ''}
-            onChange={(v) => {
-              if (v) {
-                const [agent, ability] = JSON.parse(v)
-                change({ agent, ability })
-              }
-            }}
+            icon={<MapIcon />}
+            value={f.map}
+            onChange={(map) => change({ map })}
+            options={mapOptions.map((x) => [x, title(x)])}
+          />
+          <Select
+            name="Side"
+            showName
+            icon={f.side === 'defender' ? <Shield /> : <Swords />}
+            value={f.side}
+            onChange={(side) => change({ side: side as Side })}
             options={[
-              ...(!f.agent
-                ? [['', options.length ? 'Select ability' : 'No abilities'] as [string, string]]
-                : []),
-              ...options.map(
-                (c) => [abilityKey(c), title(c.agent) + ' · ' + title(c.ability)] as [string, string],
-              ),
+              ['defender', 'Defense'],
+              ['attacker', 'Attack'],
             ]}
           />
+          {mode !== 'Operator' && (
+            <Select
+              name="Ability"
+              showName
+              icon={<Activity />}
+              value={f.agent ? abilityKey(f) : ''}
+              onChange={(v) => {
+                if (v) {
+                  const [agent, ability] = JSON.parse(v)
+                  change({ agent, ability })
+                }
+              }}
+              options={[
+                ...(!f.agent
+                  ? [['', options.length ? 'Select ability' : 'No abilities'] as [string, string]]
+                  : []),
+                ...options.map(
+                  (c) => [abilityKey(c), title(c.agent) + ' · ' + title(c.ability)] as [string, string],
+                ),
+              ]}
+            />
+          )}
+          <button className="reset" onClick={() => change(defaults(review))} aria-label="Reset filters">
+            <RotateCcw size={15} />
+            <span>Reset</span>
+          </button>
+          {!local && mode === 'Utility' && <Lineups filters={f} change={change} />}
+          {mode !== 'Utility' && sectionLinks}
+        </div>
+        {mode !== 'Operator' && !f.agent && (
+          <div className="message" role="status">
+            <TriangleAlert size={16} aria-hidden="true" />
+            <span>
+              Previous ability unavailable.{' '}
+              {options.length ? 'Select another ability.' : 'Choose a different map or side.'}
+            </span>
+          </div>
         )}
-        <button className="reset" onClick={() => change(defaults(review))} aria-label="Reset filters">
-          <RotateCcw size={15} />
-          <span>Reset</span>
-        </button>
-        <div className="jumpLinks" role="group" aria-label="Jump to section">
-          <button onClick={() => jump('#reviewDetails')}>
-            {mode === 'Operator' ? <Crosshair size={15} /> : <MessagesSquare size={15} />}
-            {mode === 'Operator' ? 'Results' : 'Questions'}
-          </button>
-          <button onClick={() => jump('#roundEvidence')}>
-            <FileText size={15} /> Evidence <b>{filtered.length}</b>
-          </button>
-        </div>
+        {mode === 'Utility' && (
+          <ReviewFocus focus={focus} open={(state) => inspectPeriod('latest', state, true)} />
+        )}
+        {mode === 'Utility' ? (
+          <Utility
+            {...props}
+            period={period}
+            scope={scope}
+            periods={periods}
+            inspectPeriod={inspectPeriod}
+            pair={pair ? addPair : undefined}
+            choose={(manual) => change({ manual })}
+            help={() => setDialog('help')}
+          />
+        ) : mode === 'Operator' ? (
+          <Operator
+            {...props}
+            jump={(map, side) => {
+              if (f.map !== map || f.side !== side) change({ map, side })
+              else inspect(undefined, 'All', 'All', false)
+              setMode('Compare')
+              jump('.toolbar select')
+            }}
+          />
+        ) : (
+          <Compare {...props} />
+        )}
+        {mode === 'Utility' && sectionLinks}
       </div>
-      {mode !== 'Operator' && !f.agent && (
-        <div className="message" role="status">
-          <TriangleAlert size={16} aria-hidden="true" />
-          <span>
-            Previous ability unavailable.{' '}
-            {options.length ? 'Select another ability.' : 'Choose a different map or side.'}
-          </span>
-        </div>
-      )}
-      {mode === 'Utility' && (
-        <ReviewFocus focus={focus} open={(state) => inspectPeriod('latest', state, true)} />
-      )}
-      {mode === 'Utility' ? (
-        <Utility
-          {...props}
-          period={period}
-          scope={scope}
-          periods={periods}
-          inspectPeriod={inspectPeriod}
-          pair={pair ? addPair : undefined}
-          choose={(manual) => change({ manual })}
-          help={() => setDialog('help')}
-        />
-      ) : mode === 'Operator' ? (
-        <Operator
-          {...props}
-          jump={(map, side) => {
-            if (f.map !== map || f.side !== side) change({ map, side })
-            else inspect(undefined, 'All', 'All', false)
-            setMode('Compare')
-            jump('.toolbar select')
-          }}
-        />
-      ) : (
-        <Compare {...props} />
-      )}
       {mode === 'Operator' && (
         <>
           <Possession f={f} stats={stats} inspect={inspect} />
@@ -855,13 +865,13 @@ export function ReviewPage({
           </button>
         </div>
       </header>
-      <main className="frame" ref={workspace}>
+      <main className="frame" data-view={mode} ref={workspace}>
         <div className="titleRow cover reviewCover">
-          <CoverArt credit />
+          <CoverArt duel={!local} />
           <Trace key={'trace-' + mode} mode={mode} />
           <div className="eyebrow">
             <span className="line" />{' '}
-            {event || (local ? 'Completed matches' : 'Aster Invitational · Fictional event')}
+            {event || (local ? 'Completed matches' : 'Aster Invitational')}
           </div>
           <h1 key={mode}>{headings[mode]}</h1>
           <div className="scope">
@@ -1054,7 +1064,7 @@ export function ReviewPage({
                 clears all drafts.{' '}
                 {local
                   ? 'Keep authorized records local. The character and energy prop are fictional and unrelated to match data.'
-                  : 'All teams, maps and events in this demo are fictional. The character and energy prop are original artwork.'}
+                  : 'All teams, maps and events in this demo are fictional. Player and agent portraits are original illustrations.'}
               </p>
             </>
           ) : (

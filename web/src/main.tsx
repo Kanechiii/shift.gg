@@ -4,7 +4,7 @@ import { Disclaimer, ReviewPage } from './Review'
 import { ReviewLoading } from './Loading'
 import { CatalogLoading, SampleApp } from './Samples'
 import { isCatalog, isLocalReview } from './local'
-import { fictional } from './fictional'
+import { matchReview } from './fictional'
 import './tokens.css'
 import './style.css'
 import './review.css'
@@ -13,6 +13,7 @@ import './periods.css'
 import './coaching.css'
 import './navigation.css'
 import './loading.css'
+import './tactical.css'
 
 const root = createRoot(document.getElementById('root')!)
 async function fetchLocal(path: string): Promise<unknown> {
@@ -33,7 +34,7 @@ async function start() {
     root.render(<SampleApp catalog={catalog} />)
     return
   }
-  let review = fictional
+  let review = matchReview
   if (local) {
     root.render(<ReviewLoading />)
     const response = await fetchLocal('/review.json')

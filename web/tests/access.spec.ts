@@ -28,7 +28,7 @@ test('standalone file runs offline with a fictional label on screen and paper', 
   await expect(page.getByRole('heading', { name: 'Utility review' })).toBeVisible()
   const publicReview = await page.evaluate(() => ({ source: document.documentElement.dataset.source }))
   expect(publicReview.source).toBe('synthetic')
-  await expect(page.locator('header')).toContainText('Fictional data')
+  await expect(page.locator('header .source')).toHaveText('Demo')
   const disclaimer = readText('../README.md').split('\n').find((s) => s.startsWith("shift.gg isn't endorsed"))
   expect(disclaimer).toBeTruthy()
   await expect(page.locator('main footer')).toBeVisible()
@@ -97,6 +97,7 @@ for (const failure of ['unavailable', 'incomplete']) {
     await page.goto('/')
     await expect(page.getByRole('heading', { name: 'Review unavailable' })).toBeVisible()
     await expect(page.locator('body')).not.toContainText('Fictional data')
+    await expect(page.locator('.lineups, .portrait, .areaName')).toHaveCount(0)
   })
 }
 test('same-day sessions stay distinct in charts, evidence and print', async ({ page }) => {
@@ -164,4 +165,5 @@ test('an incompatible source switch fails closed without showing the fictional d
   await page.goto('/')
   await expect(page.getByRole('heading', { name: 'Review unavailable' })).toBeVisible()
   await expect(page.locator('body')).not.toContainText('Fictional data')
+  await expect(page.locator('.lineups, .portrait, .areaName')).toHaveCount(0)
 })

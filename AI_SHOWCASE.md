@@ -56,3 +56,7 @@ We narrowed the file-exists handler to notebook creation. The old notebook stays
 4. Run **shift.gg Verify** to repeat the fictional regressions. See [verification and limitations](VERIFICATION.md) for platforms and untested steps.
 
 AI helped us design the shortcut and find counterexamples. The dashboard calculates locally and makes no AI requests. We used Junie for read-only review, Codex for implementation and tests, PyCharm Community's command-line tools for formatting and inspection, and OpenAI image generation for the fictional cover. We checked the notebook with an in-process Jupyter kernel and the SQL with SQLite and JDBC. Coach interpretation and release decisions stay with people.
+
+## Offline lineup review
+
+Codex helped implement the synthetic second team, responsive map and checks for disagreement between the fixture and build. OpenAI image generation produced two original portrait sheets and a matchup illustration. These depict invented characters. They have no connection to match participants. Only the standalone demo associates the illustrations with player handles. A human reviewer still needs to approve artwork and any release.

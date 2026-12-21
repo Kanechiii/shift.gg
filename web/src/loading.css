@@ -62,7 +62,7 @@
 .reviewSkeleton .cover .short { width: 17%; }
 .reviewSkeleton .cover .heading { width: 30%; }
 .reviewSkeleton .toolbar {
-  grid-template-columns: 1fr 1fr 1.5fr 0.6fr 1.6fr;
+  grid-template-columns: 1fr 1fr 1.5fr 0.6fr;
 }
 .reviewSkeleton .toolbar i { height: 40px; background: var(--sg-surface-2); }
 .loadingFocus,
@@ -87,7 +87,6 @@
 }
 @media (max-width: 1000px) {
   .reviewSkeleton .toolbar { grid-template-columns: 1fr 1fr 1.5fr 0.6fr; }
-  .reviewSkeleton .toolbar i:last-child { grid-column: 1 / -1; }
 }
 @media (max-width: 880px) {
   .loadingFocus { min-height: 126px; margin-bottom: var(--sg-space-2); }

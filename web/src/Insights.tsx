@@ -24,7 +24,7 @@ export function CastTiming({
           <Timer />
           Cast timing
         </h2>
-        <p>First reliable cast after round start, before buying ends.</p>
+        <p>First reliable cast during the buy phase.</p>
       </div>
       <div className="flowButtons">
         {bands.map(({ label, rows }, i) => (
@@ -144,7 +144,6 @@ export function ReviewQuestions({
           <MessagesSquare />
           Review questions
         </h2>
-        <span>Local calculations · Coach review</span>
       </div>
       <div className="topics">
         {(Object.keys(topics) as Topic[]).map((key) => (

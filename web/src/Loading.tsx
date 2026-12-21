@@ -19,18 +19,20 @@ export function ReviewLoading() {
             <CoverArt />
             <i className="stub short" /><i className="stub heading" /><i className="stub" />
           </div>
-          <div className="toolbar shimmer"><i /><i /><i /><i /><i /></div>
-          <div className="card loadingFocus shimmer">
-            <i className="stub short" /><i className="stub" /><i className="stub" />
-          </div>
-          <div className="workspace">
-            <div className="card loadingMap shimmer">
-              <i className="stub short" />
-              <div className="mapPlaceholder" />
+          <div className="reviewStage tacticalStage">
+            <div className="toolbar shimmer"><i /><i /><i /><i /></div>
+            <div className="card loadingFocus shimmer">
+              <i className="stub short" /><i className="stub" /><i className="stub" />
             </div>
-            <div className="card loadingCopy shimmer">
-              <i className="stub short" /><i className="stub heading" />
-              <i className="stub" /><i className="stub short" />
+            <div className="workspace">
+              <div className="card loadingMap shimmer">
+                <i className="stub short" />
+                <div className="mapPlaceholder" />
+              </div>
+              <div className="card loadingCopy shimmer">
+                <i className="stub short" /><i className="stub heading" />
+                <i className="stub" /><i className="stub short" />
+              </div>
             </div>
           </div>
         </div>

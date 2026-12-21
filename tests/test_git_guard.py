@@ -461,3 +461,20 @@ def test_retired_profile_only_accepts_reviewed_history(monkeypatch):
         git_guard.check_file(name, b'<profile />', history_only=True)
     with pytest.raises(git_guard.Blocked):
         git_guard.check_file('SOURCE_FILES.txt', name.encode())
+
+
+@pytest.mark.parametrize("path", [
+    "web/src/duel.json", "web/src/players.webp", "web/src/portraits.webp", "web/src/splash.webp", "web/src/zero.woff",
+])
+def test_dashboard_asset_requires_the_exact_source_and_path(path):
+    image = (ROOT / path).read_bytes()
+    write(path, image)
+    git("add", path)
+    run_guard("staged")
+    write(path, image + b"edit")
+    git("add", path)
+    run_guard("staged", ok=False)
+    write(path, image)
+    write("web/src/copy.webp", image)
+    git("add", "-f", path, "web/src/copy.webp")
+    run_guard("staged", ok=False)

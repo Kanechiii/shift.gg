@@ -18,7 +18,7 @@
 }
 .jumpTrigger kbd,
 .jumpHint kbd {
-  font: 600 var(--sg-type-meta)/20px Inter, sans-serif;
+  font: 600 var(--sg-type-meta)/20px 'Shift Zero', Inter, sans-serif;
   font-variant-numeric: tabular-nums slashed-zero;
   color: var(--sg-text-secondary);
   background: var(--sg-surface-2);

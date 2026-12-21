@@ -98,9 +98,10 @@
   margin-top: 17px;
   font-size: 13px;
   color: var(--muted);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums slashed-zero;
 }
-.trend > div {
+.trend > div,
+.trendDetails > div {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
@@ -133,7 +134,7 @@
   margin: 14px 0;
   font-size: 13px;
   text-align: right;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums slashed-zero;
   color: #dbe1eb;
   break-inside: avoid;
 }
