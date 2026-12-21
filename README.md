@@ -17,9 +17,9 @@ From a source checkout, run `npm --prefix web ci` and `npm --prefix web run buil
 
 Open **Jump to** with the search icon, Ctrl+K or ⌘K. Type part of a destination, move with Up or Down and press Enter. Escape closes the menu. Choosing **Round evidence** keeps your period and marks. Search stays on this device and matches navigation labels only.
 
-In the view selector, use Left and Right to move focus or Home and End to jump to either end. Enter or Space opens the focused view. The interface follows your system’s reduced motion preference.
+In the view selector, use Left and Right to move focus or Home and End to jump to either end. Enter or Space opens the focused view. Selecting the current view returns to the top and keeps the evidence filters. The interface follows your system’s reduced motion preference.
 
-Tab enters the map once. Arrow keys cycle through visible casts. Home and End jump to the first and last. Enter or Space moves the area when selection is available. The map shows how many casts in the selected period are visible. Fit map restores all points.
+Tab enters the map once. Arrow keys cycle through visible casts. Home and End jump to the first and last. Enter or Space moves the area when selection is available. The strip below the map shows cast details, the visible count and zoom controls. Press Escape on a focused cast to dismiss its details. Fit map restores all points.
 
 ## Use the authorized local data
 

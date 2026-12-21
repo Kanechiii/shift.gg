@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
 import {
   Activity,
@@ -155,7 +155,7 @@ function Modal({
   footer: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const d = ref.current!
     d.showModal()
     return () => d.close()
@@ -239,23 +239,25 @@ export function ReviewPage({
     mark((prev) => uniq([...prev, ...pair.map((e) => e.round.key)]))
     setDialog('brief')
   }
-  const matches = review.rounds.filter((r) => r.patch === f.patch && r.teamId === f.team)
-  const matchIds = uniq(matches.map((r) => r.match))
+  const matches = useMemo(
+    () => review.rounds.filter((r) => r.patch === f.patch && r.teamId === f.team),
+    [review, f.patch, f.team],
+  )
+  const matchIds = useMemo(() => uniq(matches.map((r) => r.match)), [matches])
   const mapOptions = useMemo(() => uniq(rounds.map((r) => r.map)), [rounds])
   const options = useMemo(() => abilities(selected(review, f)), [review, f])
   const abilityKey = (c: { agent: string; ability: string }) => JSON.stringify([c.agent, c.ability])
   const team = matches[0]?.team ?? 'Team'
-  const days = uniq(matches.filter((r) => f.matches.includes(r.match)).map((r) => r.date))
-    .filter((d) => d !== 'Undated')
-    .sort()
-  const first = days[0],
-    last = days.at(-1)
-  const range =
-    !first || !last
-      ? ''
-      : first === last
-        ? date(first, true)
-        : date(first, first.slice(0, 4) !== last.slice(0, 4)) + ' – ' + date(last, true)
+  const range = useMemo(() => {
+    const days = uniq(matches.filter((r) => f.matches.includes(r.match)).map((r) => r.date))
+      .filter((d) => d !== 'Undated')
+      .sort()
+    const first = days[0]
+    const last = days.at(-1)
+    if (!first || !last) return ''
+    if (first === last) return date(first, true)
+    return date(first, first.slice(0, 4) !== last.slice(0, 4)) + ' – ' + date(last, true)
+  }, [matches, f.matches])
   const inspect = (m?: Match, type = 'All', stock = 'All', scroll = true) => {
     setMarkedOnly(false)
     setPeriod('all')
@@ -268,8 +270,10 @@ export function ReviewPage({
     if (scroll) jump('#roundEvidence')
   }
   function selectView(name: Mode) {
-    setMode(name)
-    inspect(undefined, 'All', 'All', false)
+    if (name !== mode) {
+      setMode(name)
+      inspect(undefined, 'All', 'All', false)
+    }
     window.scrollTo(0, 0)
   }
   function inspectPeriod(next: Period, state = 'All', scroll = false) {
@@ -317,13 +321,15 @@ export function ReviewPage({
       (inv === 'All' || r.inventory === inv),
   )
   const activeGame = s.matches.find((m) => gameKey(m) === game)
-  const marked = s.rows.filter((e) => selectedKeys.includes(e.round.key))
+  const marked = useMemo(() => s.rows.filter((e) => selectedKeys.includes(e.round.key)), [s, selectedKeys])
   function toggle(key: string) {
     const removing = selectedKeys.includes(key)
     if (removing && selectedKeys.length === 1) setMarkedOnly(false)
     mark(removing ? selectedKeys.filter((k) => k !== key) : [...selectedKeys, key])
   }
-  const brief = (editable: boolean) => (
+  // Print and the editor share this analysis. Switching a visible layer, marking a row or
+  // typing a note should not rebuild the tables for the full selection.
+  const briefSummary = useMemo(() => (
     <>
       <div className="sourceLine">
         {local ? 'Local data · Keep private' : source} · {event && event + ' · '}
@@ -429,6 +435,11 @@ export function ReviewPage({
             : ''}
         Estimated cast origins only. Unknown inventory is separate. These counts cannot establish cause.
       </p>
+    </>
+  ), [local, source, event, team, f, totals, review.warnings, focus, s, topic, findings, periods, bands, plan, stats])
+  const brief = (editable: boolean) => (
+    <>
+      {briefSummary}
       <h3>Marked rounds ({marked.length})</h3>
       {pair && pair.every((e) => selectedKeys.includes(e.round.key)) && (
         <p>
@@ -823,8 +834,7 @@ export function ReviewPage({
                 label: headings[name],
                 icon: viewIcons[name],
                 go: () => {
-                  if (mode !== name) selectView(name)
-                  else window.scrollTo(0, 0)
+                  selectView(name)
                   views.current?.querySelectorAll('button')[i]?.focus({ preventScroll: true })
                 },
               })),

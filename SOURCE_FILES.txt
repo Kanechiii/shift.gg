@@ -98,6 +98,7 @@ web/tests/navigation.spec.ts
 web/tests/periods.spec.ts
 web/tests/plots.spec.ts
 web/tests/reference.ts
+web/tests/rendering.spec.ts
 web/tests/review.spec.ts
 web/tests/scouting.spec.ts
 web/tests/shell.spec.ts

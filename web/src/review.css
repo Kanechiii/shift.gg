@@ -452,6 +452,9 @@
   .reviewCover {
     padding: var(--sg-space-3) var(--sg-space-4);
   }
+  .reviewCover .artCredit {
+    inset-block: 10px auto;
+  }
   .reviewCover .scope {
     max-width: 100%;
     background: #0c141ee6;
@@ -781,6 +784,11 @@ dialog .markedRound {
 
 /* Finite transitions, no idle rendering loop. Keep data marks and focus targets in place. */
 @media screen and (prefers-reduced-motion: no-preference) {
+  /* Isolate the moving artwork from the map and surrounding text. */
+  .reviewCover {
+    contain: layout paint;
+    transform: translateZ(0);
+  }
   .lightPass {
     animation: sg-light var(--sg-duration-pass) var(--sg-ease-pass);
   }
@@ -788,29 +796,11 @@ dialog .markedRound {
     animation: sg-drift var(--sg-duration-trace) var(--sg-ease-glide);
   }
   .reviewCover h1,
-  .metric,
-  .findingCopy,
-  .teamTotals strong {
+  .findingCopy {
     animation: sg-settle var(--sg-duration-glide) var(--sg-ease-glide);
   }
   .brief b:not(.empty) {
     animation: sg-count var(--sg-duration-glide) var(--sg-ease-glide);
-  }
-  .bar i {
-    transform-origin: left;
-    animation: sg-measure var(--sg-duration-glide) var(--sg-ease-glide);
-  }
-  .bars button:nth-child(2) i {
-    animation-delay: 30ms;
-    animation-fill-mode: backwards;
-  }
-  .bars button:nth-child(3) i {
-    animation-delay: 60ms;
-    animation-fill-mode: backwards;
-  }
-  .bars button:nth-child(4) i {
-    animation-delay: 90ms;
-    animation-fill-mode: backwards;
   }
   .coachFocus button svg,
   .jumpLinks svg,
@@ -847,10 +837,6 @@ dialog .markedRound {
 @keyframes sg-count {
   40% { transform: scale(1.16); }
 }
-@keyframes sg-measure {
-  from { transform: scaleX(0); }
-}
-
 @keyframes sg-light {
   0% { transform: translateX(-80%) skewX(-22deg); opacity: 0; }
   25% { opacity: 0.8; }

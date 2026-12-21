@@ -246,6 +246,11 @@ nav::before {
   box-shadow: inset 0 0 0 1px #65d6fb29;
   pointer-events: none;
 }
+/* Slide the selection plate. Change the text color once, without repainting every frame. */
+nav button,
+.periodOptions button {
+  transition: none;
+}
 nav button {
   position: relative;
   height: 100%;
@@ -539,97 +544,93 @@ select option {
   stroke: white;
   stroke-width: 0.28;
 }
-.plotTag,
-.zoom,
-.tooltip {
-  position: absolute;
-  z-index: 2;
-  background: #121820eb;
-  border: 1px solid #384351;
-  color: #dce4ed;
-  font-weight: 530;
-  font-size: 12px;
-  box-shadow: 0 2px 8px #0002;
-  border-radius: var(--sg-radius-control);
-}
-.plotTag {
-  left: 16px;
-  top: 16px;
-  gap: 7px;
-  padding: 6px 10px;
-}
-.plotTag > svg {
-  color: var(--accent);
-}
-.plotTag button {
-  min-width: 28px;
-  min-height: 24px;
-  margin: -4px -6px -4px 0;
-  padding: 0 6px 0 7px;
-  border-left: 1px solid #536071;
-  border-radius: 0 var(--sg-radius-control) var(--sg-radius-control) 0;
-}
-.plotTag button:hover {
-  background: #2b3643;
-}
-.zoom {
-  right: 16px;
-  bottom: 16px;
-  display: grid;
-  overflow: hidden;
-}
-.zoom button:focus-visible {
-  outline-offset: -3px;
-}
-.zoom button {
-  width: 34px;
-  height: 34px;
-}
-.zoom button + button {
-  border-top: 1px solid #384351;
-}
-.zoom button:hover {
-  background: #2b3643;
-}
-.zoom svg {
-  width: 16px;
-}
-.tooltip,
-.emptyMap {
-  bottom: 9px;
-  left: 50%;
-  transform: translateX(-50%);
-  padding: 6px 10px;
-  white-space: nowrap;
-  pointer-events: none;
-}
-.tooltip {
-  width: max-content;
-  max-width: calc(100% - 96px);
-  white-space: normal;
-  text-align: center;
-}
-.emptyMap {
-  position: absolute;
-  bottom: 40%;
-  background: #10151de8;
-  border-radius: var(--sg-radius-control);
-}
-.mapGuide {
+/* Reserve a separate strip so controls and the pointer readout never obscure a cast. */
+.mapFrame {
+  container-type: inline-size;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+.mapBar {
+  display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 5px 12px;
+  flex-wrap: wrap;
+  gap: var(--sg-space-2);
+  padding: 9px var(--sg-panel-inset);
   border-top: 1px solid var(--edge);
-  padding: 9px clamp(12px, 2vw, 20px);
+  background: var(--sg-surface-inset);
   color: var(--muted);
-  font-size: 12px;
+  font-size: var(--sg-type-meta);
   line-height: 1.4;
+  font-weight: 500;
 }
+.plotTag {
+  gap: 7px;
+  color: var(--sg-text);
+  white-space: nowrap;
+}
+.plotTag > svg { color: var(--accent); }
+.plotTag button,
+.zoom button {
+  height: 34px;
+  width: 36px;
+  color: var(--sg-text);
+}
+.plotTag button {
+  border: 1px solid var(--sg-border-strong);
+  border-radius: var(--sg-radius-control);
+}
+.zoom {
+  display: flex;
+  background: var(--sg-surface-1);
+  border: 1px solid var(--sg-border-strong);
+  border-radius: var(--sg-radius-control);
+  overflow: hidden;
+}
+.zoom button:focus-visible { outline-offset: -3px; }
+.zoom button + button { border-left: 1px solid var(--sg-border-strong); }
+.zoom button:enabled:hover,
+.plotTag button:hover { background: var(--sg-surface-3); }
+.zoom svg { width: 16px; }
+.emptyMap {
+  position: absolute;
+  background: #10151de8;
+  border-radius: var(--sg-radius-control);
+  padding: 6px 10px;
+  text-align: center;
+  pointer-events: none;
+}
+.mapGuide {
+  flex: 1;
+  min-width: 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.mapGuide > span { display: block; }
+.mapGuide .tooltip { color: var(--sg-text); }
 .mapGuide [role='status'] {
   color: var(--aqua);
   font-variant-numeric: tabular-nums;
+}
+@container (max-width: 610px) {
+  .mapBar { padding-inline: var(--sg-space-3); }
+  .mapGuide {
+    flex-basis: 100%;
+    order: 1;
+  }
+  .group .mapGuide {
+    order: initial;
+    flex-basis: 100%;
+  }
+}
+@container (max-width: 375px) {
+  .mapGuide span[id]:not(.srOnly), .mapGuide .tooltip {
+    min-height: 2lh;
+    align-content: center;
+  }
+  .mapBar { padding-inline: var(--sg-space-2); }
 }
 .legend {
   flex-wrap: wrap;
@@ -1096,6 +1097,17 @@ footer {
 }
 .sectionLine {
   margin: 0 -10px 12px;
+  flex-wrap: wrap;
+  gap: var(--sg-space-1);
+}
+.sectionLine button {
+  white-space: nowrap;
+}
+@media (max-width: 390px) {
+  .sectionLine button {
+    gap: var(--sg-space-1);
+    padding-inline: 6px;
+  }
 }
 .flag {
   margin-top: 12px;
@@ -1105,6 +1117,12 @@ footer {
   color: #efc591;
 }
 
+/* Keep the background at its reading position. The root already reserves the scrollbar gutter. */
+@media screen {
+  html:has(dialog[open]) {
+    overflow: hidden;
+  }
+}
 /* Dialogs: fixed title bar and action footer, scrolling body. */
 dialog {
   background: var(--card);
@@ -1441,26 +1459,6 @@ article {
     min-height: 38px;
     padding: 0 10px;
   }
-  .plotTag {
-    font-size: var(--sg-type-meta);
-    left: 8px;
-    top: 8px;
-    padding: 4px 7px;
-  }
-  .plotTag svg {
-    width: 12px;
-  }
-  .zoom {
-    right: 8px;
-    bottom: 8px;
-  }
-  .zoom button {
-    width: 28px;
-    height: 28px;
-  }
-  .zoom svg {
-    width: 14px;
-  }
   .mapCard .cardHead {
     padding: 7px 12px;
   }
@@ -1568,10 +1566,6 @@ article {
   }
   .evTitle {
     padding: 14px;
-  }
-  .tooltip {
-    font-size: var(--sg-type-meta);
-    padding: 4px 5px;
   }
 }
 @media (max-width: 560px) {

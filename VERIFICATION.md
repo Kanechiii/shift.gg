@@ -6,6 +6,20 @@ The fictional suite checks the shift.gg package name, all eight JetBrains preset
 
 Rebuild the page and reinstall the Git hooks when switching to this branch. See [Setup](SETUP.md#check-the-project).
 
+### Motion and layout checks
+
+With a fresh fictional build, run the Playwright checks from the project root.
+
+```powershell
+npm.cmd --prefix web run build
+npm.cmd --prefix web run e2e -- tests/rendering.spec.ts
+npm.cmd --prefix web run e2e -- tests/rendering.spec.ts -g "frame cadence" --repeat-each=3
+```
+
+Each timing run samples the first 500 ms after each of 14 view and period changes at 390 × 844 and 1440 × 940. The report includes the average rate, 95th percentile frame interval and count over 25 ms. Compare runs on the same idle machine. Browser frame callbacks approximate cadence. They cannot confirm that every frame reached a physical display.
+
+The suite checks that timed animations settle, selection stays consistent, dialogs hold the reading position and map controls never cover a visible point at the tested zoom levels. Frame timing is diagnostic because runner load and refresh rates vary. For a device check, try switching views and periods repeatedly, then use the keyboard to inspect a zoomed point, open the brief and return to the same place.
+
 ## Previous baseline
 
 **655 fictional checks passed on Linux at `b721e0b`.** The same revision passed 457 Python checks on Windows. The two optional private checks were skipped.
