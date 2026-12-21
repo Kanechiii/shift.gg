@@ -1,4 +1,10 @@
-# Roundnote verification
+# shift.gg verification
+
+## Review workspace
+
+The fictional suite checks the shift.gg package name, all eight JetBrains presets and the profile manifest. It rejects an incompatible page before serving a local review. In Chromium it checks keyboard navigation, reduced motion, text opacity at the start of a transition and map visibility at 390 × 844. Rebuild the page and reinstall the Git hooks when switching to this branch. See [Setup](SETUP.md#check-the-project).
+
+## Previous baseline
 
 **655 fictional checks passed on Linux at `b721e0b`.** The same revision passed 457 Python checks on Windows. The two optional private checks were skipped.
 
@@ -31,7 +37,7 @@ In additional local checks, the time ranking agreed with an exhaustive search ac
 
 ## Backend checks
 
-Run `python -m pytest -q tests/test_server.py` to repeat 83 fictional server checks. They cover conflicting observations, 100 rejected requests followed by a valid selection, late and incomplete bodies, idle connections, interrupted responses, concurrent selections and three starts on the same loopback port. Two checks pause the server after an import error reaches the client. An immediate retry succeeds for both invalid inputs and unexpected failures. The picker accepts up to 4096 bytes per selection. For early rejections it sends the status first, then discards at most 64 KiB of incoming socket data for up to half a second.
+Run `python -m pytest -q tests/test_server.py` to repeat the fictional server checks. They cover conflicting observations, 100 rejected requests followed by a valid selection, late and incomplete bodies, idle connections, interrupted responses, concurrent selections and three starts on the same loopback port. Two checks pause the server after an import error reaches the client. An immediate retry succeeds for both invalid inputs and unexpected failures. The picker accepts up to 4096 bytes per selection. For early rejections it sends the status first, then discards at most 64 KiB of incoming socket data for up to half a second.
 
 The full verifier supplies its Python interpreter to the TypeScript suite. One test generates eight fictional 13–11 games in a temporary directory, imports them and validates the encoded review against the shared schema. The dashboard calculations recover 104 wins in 192 rounds, 96 attacking casts and 12 latest-game hits. Moving one cast would change the comparison, so the automatic review shortcut stays unavailable. Standalone web tests skip this check without `SCOUT_PYTHON`.
 
@@ -100,7 +106,7 @@ The Linux run used Python 3.12, Node.js 24 and Chromium 158. An earlier PyCharm 
 
 ```sh
 "$PYCHARM_HOME/bin/format.sh" -allowDefaults -r -m '*.py' "$PWD/scout" "$PWD/tests" "$PWD/tools"
-"$PYCHARM_HOME/bin/inspect.sh" "$PWD" "$PWD/tools/roundnote.xml" "$PWD/../inspection-results" -d "$PWD/scout" -v2
+"$PYCHARM_HOME/bin/inspect.sh" "$PWD" "$PWD/tools/shift.gg.xml" "$PWD/../inspection-results" -d "$PWD/scout" -v2
 ```
 
 The advisory checker covers fictional reviews and flags requests for private inputs. We tested the exclusion patterns with Git and the verification preset through its Python module. We reproduced Junie’s follow-up findings with fictional tests before fixing them. They covered per-game warnings, distance labels, incomplete evidence links and draft recovery after multiple filter changes. Subscription activation and IDE plugin enforcement remain unverified.

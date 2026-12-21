@@ -17,7 +17,7 @@ def test_profile_ignores_local_configuration_and_reports_only_totals(tmp_path, m
     traced = []
 
     def check(root):
-        assert root != marker and root.name.startswith('roundnote-fiction-')
+        assert root != marker and root.name.startswith('shift-gg-fiction-')
         entries = list(original(root))
         assert len({entry.date for entry in entries}) == 8
         return entries
@@ -33,7 +33,7 @@ def test_profile_ignores_local_configuration_and_reports_only_totals(tmp_path, m
     profile_backend.main()
     output = capsys.readouterr()
     assert not output.err
-    assert not any(word in output.out for word in ('private-marker', 'Comets', 'roundnote-fiction-', '{'))
+    assert not any(word in output.out for word in ('private-marker', 'Comets', 'shift-gg-fiction-', '{'))
     lines = output.out.splitlines()
     assert len(lines) == 4
     for n, line in zip((1, 4, 8), lines[1:], strict=True):

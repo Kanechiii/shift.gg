@@ -20,7 +20,7 @@ async function mock(page: Page, fail = false) {
     const response = await route.fetch()
     const body = (await response.text()).replace(
       '<head>',
-      '<head><meta name="roundnote-source" content="local"><meta name="roundnote-picker" content="enabled">',
+      '<head><meta name="shift-gg-source" content="local"><meta name="shift-gg-picker" content="enabled">',
     )
     await route.fulfill({ response, body })
   })

@@ -18,14 +18,37 @@ from xml.etree import ElementTree
 HOOKS = (".githooks/pre-commit", ".githooks/pre-push")
 PINS = {
     # Permit only these complete run profiles, never general npm or environment fields.
-    ".run/Roundnote DataGrip.run.xml": "778fc133389f12e86081483084363936957381c8f20db1ff3c85871b9d4f52f7",
-    ".run/Roundnote Qodana.run.xml": "6051a84e429f46b0227e46d37bf47b7a75054e0e166644088a981655ff87aa40",
-    ".run/Roundnote Review Lab.run.xml": "b882c05665cfb4ad6f958d583623557ab73868dbc967ecd2f1cd68d43167de82",
-    ".run/Roundnote Web Build.run.xml": "cd81744c3db87709f707a3113a202f000296f84d95332c9ec9d2f847acd5c2ec",
-    ".run/Roundnote Web Tests.run.xml": "5167ec0bd0d70b8b1773a7cab675c5efad29cf35d54a0e3a89940b8c9375cd10",
+    ".run/shift.gg DataGrip.run.xml": "c74b52eb90e75ad8359d64a0df23149702d48fd65a31e5fe7717100acd1bca29",
+    ".run/shift.gg Qodana.run.xml": "2eab8571c0f2304deee6080d3c2091701e7c6ba9c5398999397ebe69647c8c96",
+    ".run/shift.gg Review Lab.run.xml": "e75ba496f9b54758baefe460e430cb5b33f23d0ec8e51500ebd9e2f67759d7c0",
+    ".run/shift.gg Web Build.run.xml": "132a8f63e538493329cd5a720eff1419d6ec25037f5df841847675dd8a00b3b6",
+    ".run/shift.gg Web Tests.run.xml": "0a3fe1531e80835d92e5957f2014e408440449fe88282e9604e06e5854e06195",
     ".aiignore": "71b4e2f573b1cb4512e6195b30fba594a94fdd7844f6327271dbb3a08cc0e673",
     "web/src/demo.json": "c2804cbf43903f1a6fce25ffa19163219bc7935b84e8feab1d734642bf5d767b",
     "web/src/cover.webp": "c6dc105d9d7ad4ec746d560a7ec97d18cb7dae8998bc9b34a5dafdea73aa5381",
+}
+# During history checks only, retain exact path and content SHA-256 pairs for
+# the pre-migration IDE profiles. Neither the old paths nor edited copies may
+# enter the index. The manifest in each older tree uses those same paths.
+RETIRED_PROFILES = {
+    # shift.gg DataGrip.run.xml
+    "4db041ee127048c2a106eef93457d3afce21b57dd7cf33bd06350b9e4d8e6062":
+        "778fc133389f12e86081483084363936957381c8f20db1ff3c85871b9d4f52f7",
+    # shift.gg Qodana.run.xml
+    "23ef7fb8ed356bba97cb358a87b9eccbbf00166d8def8e0052249d62eb511a6d":
+        "6051a84e429f46b0227e46d37bf47b7a75054e0e166644088a981655ff87aa40",
+    # shift.gg Review Lab.run.xml
+    "5d34858809cbaf9b66bf19cbf9ad2b2edbb1fce58a7ac9cb3159074ef69b6e22":
+        "b882c05665cfb4ad6f958d583623557ab73868dbc967ecd2f1cd68d43167de82",
+    # shift.gg Web Build.run.xml
+    "c1d495c23f528dd6d7f4a35eb8f37c50352685703d9114f89500dee9288a5f1e":
+        "cd81744c3db87709f707a3113a202f000296f84d95332c9ec9d2f847acd5c2ec",
+    # shift.gg Web Tests.run.xml
+    "c04328eda28e7cef4c538ce3a14bf684c5345c64b707e314184158c718e43d3f":
+        "5167ec0bd0d70b8b1773a7cab675c5efad29cf35d54a0e3a89940b8c9375cd10",
+    # shift.gg.xml
+    "d30d163c1f7e8eddef4005e6b79ace8594defcf31fbb6a7fec3244dace3c4961":
+        "d7207e3d41cfd6711eac16acde14ac3b8fad352babec5d9c3bc508757a7fde2d",
 }
 # Required and optional top-level fields in the few editable JSON files.
 CONFIG = {
@@ -38,7 +61,7 @@ FILES = {
     ".gitignore", ".gitattributes", "README.md", "AGENTS.md", "AI_SHOWCASE.md",
     "SETUP.md", "SOURCE_FILES.txt", "LICENSE", "VERIFICATION.md", "THIRD_PARTY_NOTICES.txt",
     "requirements.txt", "requirements-dev.txt", ".github/pull_request_template.md",
-    ".github/workflows/guard.yml", "tools/roundnote.xml", "web/index.html",
+    ".github/workflows/guard.yml", "tools/shift.gg.xml", "web/index.html",
     "web/playwright.config.ts", "web/vite.config.ts", *HOOKS, *CONFIG, *PINS,
 }
 SOURCE = re.compile(
@@ -96,7 +119,17 @@ def git(*args: str, data: bytes = b"") -> bytes:
     ).stdout
 
 
-def check_path(path):
+def retired_pin(path: str) -> str | None:
+    if path.endswith(".xml"):
+        return RETIRED_PROFILES.get(hashlib.sha256(path.encode()).hexdigest())
+    return None
+
+
+def check_path(path, *, history_only=False):
+    if retired_pin(path):
+        if history_only:
+            return
+        raise Blocked("Use the current IDE profile names.")
     if path not in FILES and (not SOURCE.fullmatch(path) or UNSAFE_NAME.search(path)):
         raise Blocked("Path outside the source allowlist.")
 
@@ -117,12 +150,13 @@ def check_text(text: str) -> None:
                 raise Blocked("Possible table of extracted data.")
 
 
-def check_file(path: str, data: bytes) -> None:
-    if path in PINS:
+def check_file(path: str, data: bytes, *, history_only=False) -> None:
+    pin = PINS.get(path) or (retired_pin(path) if history_only else None)
+    if pin:
         # Git can check out the same shared profile with Windows line endings.
         if path.startswith(".run/"):
             data = data.replace(b"\r\n", b"\n")
-        if hashlib.sha256(data).hexdigest() != PINS[path]:
+        if hashlib.sha256(data).hexdigest() != pin:
             raise Blocked("A reviewed file has changed. Check the pinned source.")
         return
     text = data.decode("utf-8-sig")
@@ -146,7 +180,7 @@ def check_file(path: str, data: bytes) -> None:
             raise Blocked("Unexpected configuration format.")
     if path == "SOURCE_FILES.txt":
         for name in text.splitlines():
-            check_path(name)
+            check_path(name, history_only=history_only)
 
 
 def size_limit(path):
@@ -163,7 +197,7 @@ def entries(raw: bytes, *, index: bool = False):
         if mode not in (b"100644", b"100755") or (third != b"0" if index else second != b"blob"):
             raise Blocked("Symlink, submodule, unresolved merge or non-file.")
         path = name.decode("ascii")
-        check_path(path)
+        check_path(path, history_only=not index)
         yield path, second if index else third
 
 
@@ -191,7 +225,7 @@ def check_blobs(files, *, history_only=False):
             else:
                 if not history_only and path.startswith("prompts/"):
                     raise Blocked("Keep review prompts out of the index.")
-                check_file(path, data)
+                check_file(path, data, history_only=history_only)
             if stream.read(1) != b"\n":
                 raise Blocked("Incomplete object.")
 
@@ -207,7 +241,7 @@ def hooks():
     hook_modes()
     if git("config", "--get", "core.hooksPath").strip() != b".githooks":
         raise Blocked("Unexpected hook directory. Run the install command.")
-    runner = Path(os.fsdecode(git("config", "--local", "--get", "roundnote.python").strip()))
+    runner = Path(os.fsdecode(git("config", "--local", "--get", "shiftgg.python").strip()))
     if runner != Path(sys.executable) or not runner.is_file():
         raise Blocked("Reinstall the hooks with the active project interpreter.")
     for hook in HOOKS:
@@ -281,7 +315,7 @@ def install():
         path = Path(hook)
         path.chmod(path.stat().st_mode | 0o111)
     # Git Bash can invoke this exact interpreter even when python is a Store alias.
-    git("config", "--local", "roundnote.python", Path(sys.executable).as_posix())
+    git("config", "--local", "shiftgg.python", Path(sys.executable).as_posix())
     git("config", "--local", "core.hooksPath", ".githooks")
     print("Installed local pre-commit and pre-push checks.")
 

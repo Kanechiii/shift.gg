@@ -1,4 +1,4 @@
-# Roundnote working agreement
+# shift.gg working agreement
 
 This project analyzes completed matches for the hackathon. Read the organizer's [agent instructions](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/AGENTS.md), [license](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md) and [event rules](https://cloud9.devpost.com/rules) before changing data handling. This file contains our own controls. Recheck upstream changes.
 

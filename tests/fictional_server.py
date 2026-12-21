@@ -16,7 +16,7 @@ def main():
     if not in_period():
         print('closed', flush=True)
         return
-    with TemporaryDirectory(prefix='roundnote-fiction-') as folder:
+    with TemporaryDirectory(prefix='shift-gg-fiction-') as folder:
         root = Path(folder).resolve()
         ids = prepare_fictional(root)
         catalog = Catalog(root)

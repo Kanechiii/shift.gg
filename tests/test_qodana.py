@@ -21,8 +21,8 @@ def test_isolated_scan_uses_only_checked_python_and_the_profile(monkeypatch, cap
         source, results = [Path(value.split('src=')[1].split(',')[0]) for value in mounts]
         seen.extend((source, results))
         paths = {item.relative_to(source).as_posix() for item in source.rglob('*') if item.is_file()}
-        assert {'scout/importer.py', 'tools/review_lab.py', 'tools/roundnote.xml'} <= paths
-        assert all(p == 'tools/roundnote.xml' or
+        assert {'scout/importer.py', 'tools/review_lab.py', 'tools/shift.gg.xml'} <= paths
+        assert all(p == 'tools/shift.gg.xml' or
                    (p.startswith(('scout/', 'tools/')) and p.endswith('.py')) for p in paths)
         assert not any(x.is_symlink() for x in source.rglob('*'))
         assert Path.cwd() not in source.parents

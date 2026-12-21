@@ -1,5 +1,5 @@
 <profile version="1.0">
-  <option name="myName" value="Roundnote" />
+  <option name="myName" value="shift.gg" />
   <inspection_tool class="PyUnusedLocal" enabled="true" level="WARNING" enabled_by_default="true" />
   <inspection_tool class="PyUnreachableCode" enabled="true" level="WARNING" enabled_by_default="true" />
   <inspection_tool class="PyShadowingNames" enabled="true" level="WEAK WARNING" enabled_by_default="true" />

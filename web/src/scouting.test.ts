@@ -31,7 +31,7 @@ from scout.importer import load
 from scout.serve import encode_review
 from tools.profile_backend import _prepare
 
-with TemporaryDirectory(prefix='roundnote-fiction-') as folder:
+with TemporaryDirectory(prefix='shift-gg-fiction-') as folder:
     root = Path(folder)
     series = _prepare(root)
     sys.stdout.buffer.write(encode_review(load(root, series, 'Comets')))

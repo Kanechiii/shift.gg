@@ -29,7 +29,7 @@
 .teamTotals strong {
   display: block;
   margin: 6px 0 4px;
-  color: var(--rn-text);
+  color: var(--sg-text);
   font-size: clamp(25px, 2.4vw, 34px);
   font-weight: 640;
   line-height: 1.1;
@@ -37,8 +37,8 @@
 }
 .teamTotals small {
   display: block;
-  font-size: var(--rn-type-meta);
-  color: var(--rn-text-muted);
+  font-size: var(--sg-type-meta);
+  color: var(--sg-text-muted);
 }
 .teamGrid {
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
@@ -54,7 +54,7 @@
 .teamGrid .gridrow button:last-child i,
 .strip .win,
 .keyRow span:first-child:before {
-  background: var(--rn-data-other);
+  background: var(--sg-data-other);
 }
 .history {
   padding: 22px 24px;
@@ -81,13 +81,13 @@
   display: inline-block;
   width: 8px;
   height: 8px;
-  background: var(--rn-data-unknown);
+  background: var(--sg-data-unknown);
   border-radius: 2px;
   margin-right: 6px;
 }
 .strip .loss,
 .keyRow span:nth-child(2):before {
-  background: var(--rn-data-focus);
+  background: var(--sg-data-focus);
 }
 .historyGame {
   padding: 12px 0;
@@ -108,7 +108,7 @@
 .strip i {
   flex: 1;
   height: 10px;
-  background: var(--rn-data-unknown);
+  background: var(--sg-data-unknown);
   border-radius: 2px;
 }
 @media (max-width: 1000px) {
@@ -148,7 +148,7 @@
   position: absolute;
   bottom: 12px;
   left: 14px;
-  font-size: var(--rn-type-meta);
+  font-size: var(--sg-type-meta);
   color: #c5d2e3;
   pointer-events: none;
 }
@@ -181,11 +181,11 @@
   background: #1a2029;
   padding: 13px 16px;
   border: 1px solid #303743;
-  border-radius: var(--rn-radius-surface);
+  border-radius: var(--sg-radius-surface);
 }
 .flowButtons button:hover:not(:disabled),
 .flowButtons [aria-pressed='true'] {
-  border-color: var(--rn-interactive);
+  border-color: var(--sg-interactive);
   background: #192834;
 }
 .flowButtons span:first-child {
@@ -301,13 +301,13 @@
 }
 .topics button[aria-pressed='true'] {
   background: #65d6fb14;
-  border-color: var(--rn-interactive);
-  color: var(--rn-text);
+  border-color: var(--sg-interactive);
+  color: var(--sg-text);
 }
 .finding {
   background: #19222e;
   border-left: 3px solid var(--aqua);
-  border-radius: 0 var(--rn-radius-surface) var(--rn-radius-surface) 0;
+  border-radius: 0 var(--sg-radius-surface) var(--sg-radius-surface) 0;
   padding: 16px 18px;
 }
 .finding > div {

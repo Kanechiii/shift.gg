@@ -18,7 +18,10 @@ async function fetchLocal(path: string): Promise<unknown> {
   return res.json()
 }
 async function start() {
-  const local = document.querySelector('meta[name="roundnote-source"]')?.getAttribute('content') === 'local'
+  // An older server may inject an incompatible switch. Never substitute a fictional review.
+  const source = document.querySelector('meta[name$="-source"]')
+  const local = source?.matches('[name="shift-gg-source"][content="local"]')
+  if (source && !local) throw Error()
   if (local) {
     root.render(
       <main className="picker unavailable">
@@ -30,7 +33,7 @@ async function start() {
       </main>,
     )
   }
-  if (local && document.querySelector('meta[name="roundnote-picker"]')) {
+  if (local && document.querySelector('meta[name="shift-gg-picker"]')) {
     const catalog = await fetchLocal('/catalog.json')
     if (!isCatalog(catalog)) throw Error()
     document.documentElement.dataset.source = 'local'

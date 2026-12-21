@@ -342,7 +342,7 @@ def test_hooks_check_catches_inactive_or_changed_hooks():
     git('config', '--local', 'core.hooksPath', 'other')
     run_guard('hooks', ok=False)
     run_guard('install')
-    git('config', '--local', 'roundnote.python', 'missing-python')
+    git('config', '--local', 'shiftgg.python', 'missing-python')
     run_guard('hooks', ok=False)
     run_guard('install')
     write('.githooks/pre-push', '#!/bin/sh\nexit 0\n')
@@ -384,7 +384,7 @@ def test_jetbrains_rules_allow_only_project_source_and_fiction():
         "data/sample.json", "local/README.md", "web/dist/index.html", "tools/report.json",
         "config.env", ".idea/workspace.xml", "web/src/review.json", "web/src/private.jsonl.zst",
         "web/src/logs/raw.ts", "web/test-results/trace.zip", "web/playwright-report/index.html",
-        "web/src/note.log.ts", ".venv/site.py", "web/src/cover.webp", ".run/Roundnote Local.run.xml",
+        "web/src/note.log.ts", ".venv/site.py", "web/src/cover.webp", ".run/shift.gg Local.run.xml",
         "scout/cache.db.py", "scout/session.duckdb.py", "tests/report.pdf.py", "web/src/token.pem.ts", "prompts/review.md",
     ]
     allowed = ["AGENTS.md", "scout/importer.py", "tests/test_importer.py", "web/src/demo.json",
@@ -442,3 +442,22 @@ def test_manifest_must_cover_exactly_the_index_even_when_working_copy_is_clean()
     run_guard('staged', '--check-manifest', ok=False)
     git('rm', '-f', '--cached', '--', manifest)
     run_guard('staged', '--check-manifest', ok=False)
+
+
+def test_retired_profile_only_accepts_reviewed_history(monkeypatch):
+    from hashlib import sha256
+    from tools import git_guard
+
+    name = 'tools/retired.xml'
+    original = b'<profile version="1.0" />'
+    monkeypatch.setitem(git_guard.RETIRED_PROFILES, sha256(name.encode()).hexdigest(),
+                        sha256(original).hexdigest())
+    git_guard.check_path(name, history_only=True)
+    git_guard.check_file(name, original, history_only=True)
+    git_guard.check_file('SOURCE_FILES.txt', name.encode(), history_only=True)
+    with pytest.raises(git_guard.Blocked):
+        git_guard.check_path(name)
+    with pytest.raises(git_guard.Blocked):
+        git_guard.check_file(name, b'<profile />', history_only=True)
+    with pytest.raises(git_guard.Blocked):
+        git_guard.check_file('SOURCE_FILES.txt', name.encode())

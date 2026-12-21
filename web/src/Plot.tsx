@@ -1,4 +1,4 @@
-import { useState, useId } from 'react'
+import { memo, useState, useId } from 'react'
 import { Minus, Plus, Scan, LocateFixed, RotateCcw } from 'lucide-react'
 import type { Point } from './analyze'
 import type { XY } from './model'
@@ -76,7 +76,7 @@ const sites: [[number, number, string], [number, number, string], [number, numbe
   [76, 20, 'C'],
 ]
 
-function Arena({ name }: { name: string }) {
+const Arena = memo(function Arena({ name }: { name: string }) {
   const transform =
     name === 'Basin' ? 'translate(100 0) scale(-1 1)' : name === 'Forge' ? 'translate(0 64) scale(1 -1)' : ''
   return (
@@ -156,7 +156,8 @@ function Arena({ name }: { name: string }) {
       ))}
     </g>
   )
-}
+})
+
 type Props = {
   points: Point[]
   center: XY | null
@@ -233,19 +234,22 @@ export function Plot({ points, center, all, local, map, manual, choose }: Props)
         ) : (
           <Arena name={map} />
         )}
-        {visible.map((p) => {
-          const [x, y] = view(p.xy)
-          return (
-            <circle
-              key={p.round.key}
-              cx={x}
-              cy={y}
-              r={(p.inside ? 5.7 : 4.1) * u}
-              opacity={p.inside ? 0.56 : 0.48}
-              fill={'url(#' + id + (p.inside ? '0' : '1') + ')'}
-            />
-          )
-        })}
+        {/* Keep the gradients static. Only the data points below handle input. */}
+        <g pointerEvents="none" aria-hidden="true">
+          {visible.map((p) => {
+            const [x, y] = view(p.xy)
+            return (
+              <circle
+                key={p.round.key}
+                cx={x}
+                cy={y}
+                r={(p.inside ? 5.7 : 4.1) * u}
+                opacity={p.inside ? 0.56 : 0.48}
+                fill={'url(#' + id + (p.inside ? '0' : '1') + ')'}
+              />
+            )
+          })}
+        </g>
         {active && (
           <g
             transform={'translate(' + active.join(' ') + ')'}

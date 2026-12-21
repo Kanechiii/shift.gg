@@ -9,7 +9,7 @@ test('generated matches survive a failed change and reach a printable brief', as
   test.skip(!process.env.SCOUT_PYTHON, 'Run the fictional verifier to supply Python')
   const env = { ...process.env }
   delete env.STL_DATA_DIR
-  delete env.ROUNDNOTE_REFERENCE
+  delete env.SHIFT_GG_REFERENCE
   const server = spawn(process.env.SCOUT_PYTHON!, ['-m', 'tests.fictional_server'], {
     cwd: '..',
     env,

@@ -29,7 +29,7 @@ def test_fictional_browser_server_stays_closed_after_cutoff(monkeypatch, capsys)
 @pytest.mark.parametrize('kind, args', [('Demo', '--demo'), ('Local', '')])
 def test_pycharm_launch_configuration(kind, args):
     from tools.git_guard import check_file
-    name = f'.run/Roundnote {kind}.run.xml'
+    name = f'.run/shift.gg {kind}.run.xml'
     body = (ROOT / name).read_bytes()
     check_file(name, body)
     config = ElementTree.fromstring(body).find('configuration')
@@ -150,13 +150,13 @@ def test_windows_setup_keeps_the_starter_separate_and_tests_first():
 
 def test_verify_configuration_is_fictional_only():
     from tools.git_guard import Blocked, check_file
-    name = '.run/Roundnote Verify.run.xml'
+    name = '.run/shift.gg Verify.run.xml'
     body = (ROOT / name).read_bytes()
     check_file(name, body)
     config = ElementTree.fromstring(body).find('configuration')
     assert config is not None, f'Missing configuration in {name}'
     options = {e.get('name'): e.get('value') for e in config.findall('option')}
-    assert config.get('name') == 'Roundnote Verify' and config.get('type') == 'PythonConfigurationType'
+    assert config.get('name') == 'shift.gg Verify' and config.get('type') == 'PythonConfigurationType'
     assert options['MODULE_MODE'] == options['IS_MODULE_SDK'] == 'true'
     assert options['SCRIPT_NAME'] == 'tools.verify' and options['PARAMETERS'] == ''
     assert options['WORKING_DIRECTORY'] == '$PROJECT_DIR$'
@@ -180,12 +180,12 @@ def test_private_checks_need_explicit_option(monkeypatch, tmp_path):
 def test_ide_guide_separates_source_assistance_and_private_review():
     guide = (ROOT / 'SETUP.md').read_text(encoding='utf-8')
     section = guide.partition('## Get the authorized inputs')[0]
-    for term in ('Roundnote Verify', 'Roundnote Demo', 'Enable .aiignore', 'cloud code completion',
+    for term in ('shift.gg Verify', 'shift.gg Demo', 'Enable .aiignore', 'cloud code completion',
                  'next edit suggestions', 'third-party agents', 'Ask',
                  'Disable for This Project'):
         assert term in section
     manifest = (ROOT / 'SOURCE_FILES.txt').read_text(encoding='utf-8').splitlines()
-    assert {'.aiignore', '.run/Roundnote Verify.run.xml', 'web/src/periods.ts',
+    assert {'.aiignore', '.run/shift.gg Verify.run.xml', 'web/src/periods.ts',
             'web/src/periods.css', 'web/src/periods.test.ts', 'web/tests/periods.spec.ts',
             'web/src/questions.ts'} <= set(manifest)
     assert not any(name.startswith('prompts/') for name in manifest)
@@ -197,11 +197,11 @@ def test_only_the_explicit_local_verifier_enables_reference_checks(tmp_path, mon
     for key in ('CI', 'GITHUB_ACTIONS'):
         monkeypatch.delenv(key, raising=False)
     monkeypatch.setenv('STL_DATA_DIR', str(tmp_path))
-    monkeypatch.setenv('ROUNDNOTE_REFERENCE', '1')
-    enabled = test_env(False).get('ROUNDNOTE_REFERENCE')
+    monkeypatch.setenv('SHIFT_GG_REFERENCE', '1')
+    enabled = test_env(False).get('SHIFT_GG_REFERENCE')
     assert enabled is None
-    monkeypatch.delenv('ROUNDNOTE_REFERENCE')
-    assert test_env(True)['ROUNDNOTE_REFERENCE'] == '1'
+    monkeypatch.delenv('SHIFT_GG_REFERENCE')
+    assert test_env(True)['SHIFT_GG_REFERENCE'] == '1'
     monkeypatch.setenv('GITHUB_ACTIONS', '')
     with pytest.raises(ValueError):
         test_env(True)
@@ -240,3 +240,21 @@ def test_verifier_rejects_unexpected_values_without_echoing_them(monkeypatch, ca
     with pytest.raises(SystemExit):
         verify.main()
     assert 'fictional-private-marker' not in capsys.readouterr().err
+
+
+def test_shift_identity_across_tools_and_offline_build():
+    import json
+
+    manifest = (ROOT / 'SOURCE_FILES.txt').read_text(encoding='utf-8').splitlines()
+    presets = {name for name in manifest if name.startswith('.run/')}
+    assert len(presets) == 8
+    for name in presets:
+        config = ElementTree.parse(ROOT / name).find('configuration')
+        assert config is not None
+        assert config.get('name', '').startswith('shift.gg ')
+        assert name == f".run/{config.get('name')}.run.xml"
+    assert 'tools/shift.gg.xml' in manifest
+    assert 'shift.gg' in (ROOT / 'web/index.html').read_text(encoding='utf-8')
+    package, lock = (json.loads((ROOT / 'web' / name).read_text(encoding='utf-8'))
+                     for name in ('package.json', 'package-lock.json'))
+    assert package['name'] == lock['name'] == lock['packages']['']['name'] == 'shift.gg'

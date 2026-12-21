@@ -25,15 +25,16 @@ import { Plot } from './Plot'
 import type { Summary, Filters, Match, Group } from './analyze'
 import type { Side, XY } from './model'
 export const title = (s: string) => s.replace(/(^|[-_ ])\w/g, (m) => m.replace(/[-_]/, ' ').toUpperCase())
-export const date = (s: string, long = false) =>
-  s === 'Undated'
-    ? s
-    : new Date(s + 'T00:00:00Z').toLocaleDateString('en-US', {
-        month: 'short',
-        day: 'numeric',
-        year: long ? 'numeric' : undefined,
-        timeZone: 'UTC',
-      })
+// Reuse the formatters across evidence rows. No dates or review data are cached here.
+const dayOptions = { month: 'short', day: 'numeric', timeZone: 'UTC' } as const
+const shortDay = new Intl.DateTimeFormat('en-US', dayOptions)
+const fullDay = new Intl.DateTimeFormat('en-US', { ...dayOptions, year: 'numeric' })
+export function date(s: string, long = false) {
+  if (s === 'Undated') return s
+  const value = new Date(s + 'T00:00:00Z')
+  if (Number.isNaN(value.getTime())) return 'Invalid Date'
+  return (long ? fullDay : shortDay).format(value)
+}
 export const pct = (a: number, b: number) => (b ? Math.round((100 * a) / b) + '%' : '—')
 export const sideNames = { attacker: 'Attack', defender: 'Defense' }
 type Props = {
@@ -42,7 +43,7 @@ type Props = {
   local: boolean
   inspect: (m?: Match, state?: string, inv?: string) => void
 }
-const chartColor = (n: number) => (n === 0 ? '#778495' : 'var(--rn-data-focus)')
+const chartColor = (n: number) => (n === 0 ? '#778495' : 'var(--sg-data-focus)')
 function Breakdown({
   matches,
   inspect,
@@ -234,7 +235,7 @@ export function Utility({
         </div>
         {periods && (
           <div className="periodRail">
-            <div className="periodOptions" role="group" aria-label="Game period">
+            <div className="periodOptions" data-period={period} role="group" aria-label="Game period">
               {(Object.keys(periodLabels) as Period[]).map((key) => (
                 <button
                   key={key}
@@ -299,7 +300,7 @@ export function Utility({
               <CircleHelp size={17} />
             </button>
           </div>
-          <div className="metric">
+          <div className="metric" key={period}>
             <strong>{metric ? pct(metric.hits, metric.qualified) : '—'}</strong>
             <span>
               {metric ? (

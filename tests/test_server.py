@@ -12,6 +12,9 @@ from scout.importer import Review
 from scout.serve import encode_review, make_server
 
 
+BUILD_HEAD = '<head><meta name="shift-gg-build" content="1"></head>'
+
+
 def example_cast(*, agent='Vesper', second=0, point=None):
     return dict(agent=agent, ability='Echo', point=[1.5, -2] if point is None else point, second=second)
 
@@ -36,7 +39,7 @@ def loopback_address(service: ThreadingHTTPServer) -> tuple[str, int]:
 @pytest.fixture()
 def server(tmp_path):
     page = tmp_path / 'index.html'
-    page.write_text('<html><head></head><body>Fiction</body></html>', encoding='utf-8')
+    page.write_text(f'<html>{BUILD_HEAD}<body>Fiction</body></html>', encoding='utf-8')
     with make_server(Review(rounds=[example('sensitive-record')]), page, 0) as httpd:
         addr = loopback_address(httpd)
         worker = Thread(target=httpd.serve_forever, args=(0.02,), daemon=True)
@@ -60,7 +63,7 @@ def fetch(server, route, **headers):
 
 def test_local_mode_injects_only_source_switch(server):
     code, headers, body = fetch(server, '/')
-    assert code == 200 and 'name="roundnote-source" content="local"' in body
+    assert code == 200 and 'name="shift-gg-source" content="local"' in body
     assert 'sensitive-record' not in body
     assert "connect-src 'self'" in headers['Content-Security-Policy']
     code, headers, body = fetch(server, '/review.json')
@@ -112,7 +115,7 @@ class FixtureCatalog:
 @pytest.fixture
 def picker_service(tmp_path):
     page = tmp_path / 'index.html'
-    page.write_text('<html><head></head><body>UI</body></html>', encoding='utf-8')
+    page.write_text(f'<html>{BUILD_HEAD}<body>UI</body></html>', encoding='utf-8')
     catalog = FixtureCatalog()
     with make_server(None, page, 0, catalog=catalog) as service:
         worker = Thread(target=service.serve_forever, args=(0.02,), daemon=True)
@@ -161,7 +164,7 @@ def post(addr, body, route='/selection.json', **headers):
 
 def test_index_only_until_deliberate_selection(picker):
     addr, catalog = picker
-    assert 'name="roundnote-picker"' in fetch(addr, '/')[2]
+    assert 'name="shift-gg-picker"' in fetch(addr, '/')[2]
     assert fetch(addr, '/review.json')[0] == 404
     result = json.loads(fetch(addr, '/catalog.json')[2])
     assert result == {'entries': catalog.entries(), 'reference': ['choice-1']}
@@ -346,7 +349,7 @@ def test_overlapping_selection_stays_busy_then_recovers(picker, monkeypatch):
 
 def test_picker_restarts_on_the_same_loopback_port(tmp_path):
     page = tmp_path / 'index.html'
-    page.write_text('<head></head>', encoding='utf-8')
+    page.write_text(BUILD_HEAD, encoding='utf-8')
     port = 0
     for _ in range(3):
         with make_server(None, page, port, catalog=FixtureCatalog()) as service:
@@ -378,7 +381,7 @@ def test_review_service_locks_after_judging(picker, monkeypatch):
 def test_nonfinite_catalog_rejected(tmp_path):
     bad = FixtureCatalog([{'patch': float('nan')}])
     page = tmp_path / 'index.html'
-    page.write_text('<head></head>', encoding='utf-8')
+    page.write_text(BUILD_HEAD, encoding='utf-8')
     with pytest.raises(ValueError):
         with make_server(None, page, 0, catalog=bad):
             pass
@@ -390,7 +393,7 @@ def test_ci_allows_offline_demo_and_rejects_local_launcher(tmp_path, monkeypatch
     from scout import serve
     import sys
     page = tmp_path / 'index.html'
-    page.write_text('<head></head>', encoding='utf-8')
+    page.write_text(BUILD_HEAD, encoding='utf-8')
     monkeypatch.setattr(serve, 'PAGE', page)
     for name in ('CI', 'GITHUB_ACTIONS'):
         monkeypatch.delenv(name, raising=False)
@@ -458,7 +461,7 @@ def test_reject_unexpected_catalog_fields_before_binding(tmp_path, extra):
     row, = FixtureCatalog().entries()
     catalog = FixtureCatalog([row | extra])
     page = tmp_path / 'index.html'
-    page.write_text('<head></head>', encoding='utf-8')
+    page.write_text(BUILD_HEAD, encoding='utf-8')
     with pytest.raises(ValueError) as error:
         with make_server(None, page, 0, catalog=catalog):
             pass
@@ -602,7 +605,7 @@ def test_picker_import_retry_matches_direct_review(tmp_path, capsys, damage):
     from tests.test_importer import save, scored, write_feed
 
     page = tmp_path / 'index.html'
-    page.write_text('<head></head>', encoding='utf-8')
+    page.write_text(BUILD_HEAD, encoding='utf-8')
     root = tmp_path / 'invented'
     save(root, scored())
     feed = root / 'val/events_8_grid.jsonl.zst'
@@ -758,3 +761,11 @@ def test_launcher_rejects_invalid_arguments_without_repeating_them(args, monkeyp
         serve.main()
     assert stop.value.code == 2
     assert 'fictional-private-marker' not in capsys.readouterr().err
+
+
+def test_incompatible_build_cannot_silently_show_the_fictional_app(tmp_path):
+    page = tmp_path / 'index.html'
+    page.write_text('<html><head></head><body>Stale UI</body></html>', encoding='utf-8')
+    with pytest.raises(ValueError, match='Rebuild'):
+        with make_server(Review(rounds=[example('example')]), page, 0):
+            pass

@@ -154,9 +154,11 @@ export function ReviewQuestions({
         ))}
       </div>
       <div className="finding">
-        <div aria-live="polite">
-          <strong>{answer}</strong>
-          <p>{advice}</p>
+        <div aria-live="polite" aria-atomic="true">
+          <div key={topic} className="findingCopy">
+            <strong>{answer}</strong>
+            <p>{advice}</p>
+          </div>
         </div>
         {link && (
           <button className="matches" onClick={() => open(link)}>

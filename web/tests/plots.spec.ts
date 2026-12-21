@@ -52,7 +52,7 @@ test('the local grid keeps a common metre scale, orientation and no fictional ma
     const response = await r.fetch()
     const body = (await response.text()).replace(
       '<head>',
-      '<head><meta name="roundnote-source" content="local">',
+      '<head><meta name="shift-gg-source" content="local">',
     )
     await r.fulfill({ response, body })
   })
@@ -89,7 +89,7 @@ test('no reliable cast, result or inventory never appears as zero percent or a g
     const response = await r.fetch()
     const body = (await response.text()).replace(
       '<head>',
-      '<head><meta name="roundnote-source" content="local">',
+      '<head><meta name="shift-gg-source" content="local">',
     )
     await r.fulfill({ response, body })
   })
@@ -170,7 +170,7 @@ async function showRounds(page: import('@playwright/test').Page, rounds: unknown
     const response = await r.fetch()
     await r.fulfill({
       response,
-      body: (await response.text()).replace('<head>', '<head><meta name="roundnote-source" content="local">'),
+      body: (await response.text()).replace('<head>', '<head><meta name="shift-gg-source" content="local">'),
     })
   })
   await page.goto('/')

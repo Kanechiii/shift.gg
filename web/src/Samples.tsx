@@ -83,7 +83,7 @@ function Picker({
       <div className="pickerTop">
         <div className="brand">
           <Mark />
-          Roundnote
+          shift.gg
         </div>
         <span className="source">
           <i />

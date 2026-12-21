@@ -14,7 +14,7 @@ def test_env(reference):
     env = os.environ.copy()
     env.update(SCOUT_PYTHON=sys.executable, PYTEST_DISABLE_PLUGIN_AUTOLOAD='1')
     source = env.pop('STL_DATA_DIR', '')
-    env.pop('ROUNDNOTE_REFERENCE', None)
+    env.pop('SHIFT_GG_REFERENCE', None)
     if reference:
         folder = Path(source)
         if 'CI' in env or 'GITHUB_ACTIONS' in env or not folder.is_absolute():
@@ -25,7 +25,7 @@ def test_env(reference):
                 or scratch.is_relative_to(ROOT) or scratch.is_relative_to(folder)):
             raise ValueError('Keep temporary output outside the application and data checkouts.')
         env['STL_DATA_DIR'] = source
-        env['ROUNDNOTE_REFERENCE'] = '1'
+        env['SHIFT_GG_REFERENCE'] = '1'
     return env
 
 
@@ -87,7 +87,7 @@ def main():
         run([python, '-m', 'scout.preflight'], local, private=True)
         print('Local input headers passed.', flush=True)
         # Keep any browser failure context in a temporary directory off the source tree.
-        with TemporaryDirectory(prefix='roundnote-local-') as directory:
+        with TemporaryDirectory(prefix='shift-gg-local-') as directory:
             print('Running two private checks. Output withheld.', flush=True)
             run([*web, 'test', '--', '--run', 'src/reference.test.ts'], local, private=True)
             print('Reference aggregates passed.', flush=True)

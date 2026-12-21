@@ -29,7 +29,7 @@ test('standalone file runs offline with a fictional label on screen and paper', 
   const publicReview = await page.evaluate(() => ({ source: document.documentElement.dataset.source }))
   expect(publicReview.source).toBe('synthetic')
   await expect(page.locator('header')).toContainText('Fictional data')
-  const disclaimer = readText('../README.md').split('\n').find((s) => s.startsWith("Roundnote isn't endorsed"))
+  const disclaimer = readText('../README.md').split('\n').find((s) => s.startsWith("shift.gg isn't endorsed"))
   expect(disclaimer).toBeTruthy()
   await expect(page.locator('main footer')).toBeVisible()
   await expect(page.locator('main footer')).toHaveText(disclaimer!)
@@ -75,7 +75,7 @@ test('one-file build includes fictional fixture and attribution only', () => {
     'Aster GC',
     'The Inter Project Authors',
     'Lucide Contributors',
-    'Roundnote contributors',
+    'shift.gg contributors',
   ])
     expect(html.includes(token), token).toBe(true)
 })
@@ -90,7 +90,7 @@ for (const failure of ['unavailable', 'incomplete']) {
       const response = await r.fetch()
       const body = (await response.text()).replace(
         '<head>',
-        '<head><meta name="roundnote-source" content="local">',
+        '<head><meta name="shift-gg-source" content="local">',
       )
       await r.fulfill({ response, body })
     })
@@ -107,7 +107,7 @@ test('same-day sessions stay distinct in charts, evidence and print', async ({ p
     const response = await r.fetch()
     const body = (await response.text()).replace(
       '<head>',
-      '<head><meta name="roundnote-source" content="local">',
+      '<head><meta name="shift-gg-source" content="local">',
     )
     await r.fulfill({ response, body })
   })
@@ -139,7 +139,7 @@ test('direct review announces loading and safely recovers after a failed request
     const response = await r.fetch()
     await r.fulfill({
       response,
-      body: (await response.text()).replace('<head>', '<head><meta name="roundnote-source" content="local">'),
+      body: (await response.text()).replace('<head>', '<head><meta name="shift-gg-source" content="local">'),
     })
   })
   await page.goto('/')
@@ -153,4 +153,15 @@ test('direct review announces loading and safely recovers after a failed request
   await page.getByRole('button', { name: 'Retry' }).click()
   await expect(page.locator('header')).toContainText('Local data')
   await expect(page.getByRole('heading', { name: 'Utility review' })).toBeVisible()
+})
+
+test('an incompatible source switch fails closed without showing the fictional dashboard', async ({ page }) => {
+  await page.route('**/', async (route) => {
+    const response = await route.fetch()
+    const body = (await response.text()).replace('<head>', '<head><meta name="other-source" content="local">')
+    await route.fulfill({ response, body })
+  })
+  await page.goto('/')
+  await expect(page.getByRole('heading', { name: 'Review unavailable' })).toBeVisible()
+  await expect(page.locator('body')).not.toContainText('Fictional data')
 })
