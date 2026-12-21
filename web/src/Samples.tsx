@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
-import { ArrowRight, CalendarDays, Database, LoaderCircle, RotateCcw } from 'lucide-react'
+import { CoverArt } from './CoverArt'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { ArrowRight, CalendarDays, Database, RotateCcw } from 'lucide-react'
 import { uniq } from './analyze'
 import { ReviewPage, Mark, Disclaimer } from './Review'
 import { date, title } from './Panels'
@@ -8,6 +9,61 @@ import { isLocalReview, type Catalog, type Entry } from './local'
 
 type Loaded = { review: Review; event: string; keys: string[] }
 type Choice = Pick<Entry, 'event' | 'teamId' | 'patch'>
+
+function PickerFrame({ children, loading = false }: { children: ReactNode; loading?: boolean }) {
+  return (
+    <main className="picker">
+      <div className="pickerTop">
+        <div className="brand">
+          <Mark />
+          shift.gg
+        </div>
+        {loading ? (
+          <span className="source" role="status">Loading matches…</span>
+        ) : (
+          <span className="source"><i />Local data</span>
+        )}
+      </div>
+      <section className="card indexCard" aria-busy={loading}>
+        <div className="cover titleRow">
+          <CoverArt />
+          <div className="eyebrow">
+            <Database size={14} />
+            Historical review
+          </div>
+          <h1>Choose matches</h1>
+          <p>Completed games from your local index</p>
+        </div>
+        {children}
+      </section>
+      <p className="localNotice">
+        For eligible team members only. Keep the review and any printed copies private. The illustration is
+        fictional.
+      </p>
+      <Disclaimer />
+    </main>
+  )
+}
+
+export function CatalogLoading() {
+  return (
+    <PickerFrame loading>
+      <div className="catalogSkeleton" aria-hidden="true">
+        <div className="catalogFields shimmer">
+          {[0, 1, 2].map((i) => (
+            <div className="fieldPlaceholder" key={i}><i className="stub short" /><i /></div>
+          ))}
+        </div>
+        <div className="chooseBar"><i className="stub short" /></div>
+        <div className="catalogList shimmer">
+          {[0, 1, 2, 3].map((i) => (
+            <div className="choice" key={i}><i /><i className="stub" /><i className="stub" /><i className="stub" /></div>
+          ))}
+        </div>
+      </div>
+    </PickerFrame>
+  )
+}
 
 function Picker({
   catalog,
@@ -79,148 +135,122 @@ function Picker({
     }
   }
   return (
-    <main className="picker">
-      <div className="pickerTop">
-        <div className="brand">
-          <Mark />
-          shift.gg
-        </div>
-        <span className="source">
-          <i />
-          Local data
-        </span>
+    <PickerFrame>
+      <div className="catalogFields">
+        <label>
+          Tournament
+          <select
+            autoFocus={!!current}
+            disabled={busy}
+            value={filter.event}
+            onChange={(e) => select(entries.find((t) => t.event === e.target.value)!)}
+          >
+            {uniq(entries.map((e) => e.event))
+              .sort()
+              .map((event) => (
+                <option key={event}>{event}</option>
+              ))}
+          </select>
+        </label>
+        <label>
+          Team
+          <select
+            disabled={busy}
+            value={filter.teamId}
+            onChange={(e) => select(tournament.find((t) => t.teamId === e.target.value)!)}
+          >
+            {[...teams]
+              .sort((a, b) => a[1].localeCompare(b[1]))
+              .map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                  {[...teams.values()].filter((v) => v === name).length > 1 ? ' · ' + id : ''}
+                </option>
+              ))}
+          </select>
+        </label>
+        <label>
+          Patch
+          <select
+            disabled={busy}
+            value={filter.patch}
+            onChange={(e) => select({ ...filter, patch: e.target.value })}
+          >
+            {uniq(byTeam.map((e) => e.patch))
+              .sort()
+              .map((p) => (
+                <option key={p}>{p}</option>
+              ))}
+          </select>
+        </label>
       </div>
-      <section className="card indexCard" aria-busy={busy}>
-        <div className="cover titleRow">
-          <div className="eyebrow">
-            <Database size={14} />
-            Historical review
-          </div>
-          <h1>Choose matches</h1>
-          <p>Completed games from your local index</p>
-        </div>
-        <div className="catalogFields">
-          <label>
-            Tournament
-            <select
-              autoFocus={!!current}
-              disabled={busy}
-              value={filter.event}
-              onChange={(e) => select(entries.find((t) => t.event === e.target.value)!)}
-            >
-              {uniq(entries.map((e) => e.event))
-                .sort()
-                .map((event) => (
-                  <option key={event}>{event}</option>
-                ))}
-            </select>
-          </label>
-          <label>
-            Team
-            <select
-              disabled={busy}
-              value={filter.teamId}
-              onChange={(e) => select(tournament.find((t) => t.teamId === e.target.value)!)}
-            >
-              {[...teams]
-                .sort((a, b) => a[1].localeCompare(b[1]))
-                .map(([id, name]) => (
-                  <option key={id} value={id}>
-                    {name}
-                    {[...teams.values()].filter((v) => v === name).length > 1 ? ' · ' + id : ''}
-                  </option>
-                ))}
-            </select>
-          </label>
-          <label>
-            Patch
-            <select
-              disabled={busy}
-              value={filter.patch}
-              onChange={(e) => select({ ...filter, patch: e.target.value })}
-            >
-              {uniq(byTeam.map((e) => e.patch))
-                .sort()
-                .map((p) => (
-                  <option key={p}>{p}</option>
-                ))}
-            </select>
-          </label>
-        </div>
-        <div className="chooseBar">
-          <strong>
-            {options.length} {options.length === 1 ? 'match' : 'matches'} available
-          </strong>
-          {reference.length > 0 && (
-            <button className="ghost" onClick={restore} disabled={busy}>
-              <RotateCcw size={14} />
-              Reference sample
-            </button>
-          )}
-        </div>
-        <div className="catalogList">
-          {options.map((item) => (
-            <label className="choice" key={item.key}>
-              <input
-                type="checkbox"
-                disabled={busy || (!keys.includes(item.key) && keys.length >= 8)}
-                checked={keys.includes(item.key)}
-                onChange={() => {
-                  setError('')
-                  setKeys((a) => (a.includes(item.key) ? a.filter((k) => k !== item.key) : [...a, item.key]))
-                }}
-              />
-              <span>
-                <CalendarDays size={15} />
-                {date(item.date, true)}
-              </span>
-              <span>{item.stage || 'Completed'}</span>
-              <strong>{item.maps.map(title).join(' · ')}</strong>
-            </label>
-          ))}
-        </div>
-        <div className="chooseBottom">
-          <span aria-live="polite">
-            {busy
-              ? 'Reading the selected matches…'
-              : current && !same
-                ? 'A successful sample change clears all notes and marks.'
-                : keys.length + ' of 8 selected'}
-          </span>
-          {current && (
-            <button className="matches" onClick={onClose} disabled={busy}>
-              Cancel
-            </button>
-          )}
-          <button className="action" disabled={busy || !keys.length} onClick={open}>
-            {busy ? (
-              <>
-                <LoaderCircle className="spin" size={16} />
-                Loading…
-              </>
-            ) : same ? (
-              'Return to review'
-            ) : (
-              <>
-                Load {keys.length} {keys.length === 1 ? 'match' : 'matches'} <ArrowRight size={16} />
-              </>
-            )}
+      <div className="chooseBar">
+        <strong>
+          {options.length} {options.length === 1 ? 'match' : 'matches'} available
+        </strong>
+        {reference.length > 0 && (
+          <button className="ghost" onClick={restore} disabled={busy}>
+            <RotateCcw size={14} />
+            Reference sample
           </button>
-        </div>
-        {error && (
-          <p className="loadError" role="alert">
-            {error}
-          </p>
         )}
-      </section>
-      <p className="localNotice">
-        For eligible team members only. Keep the review and any printed copies private. The illustration is
-        fictional.
-      </p>
-      <Disclaimer />
-    </main>
+      </div>
+      <div className="catalogList" aria-busy={busy}>
+        {options.map((item) => (
+          <label className="choice" key={item.key}>
+            <input
+              type="checkbox"
+              disabled={busy || (!keys.includes(item.key) && keys.length >= 8)}
+              checked={keys.includes(item.key)}
+              onChange={() => {
+                setError('')
+                setKeys((a) => (a.includes(item.key) ? a.filter((k) => k !== item.key) : [...a, item.key]))
+              }}
+            />
+            <span>
+              <CalendarDays size={15} />
+              {date(item.date, true)}
+            </span>
+            <span>{item.stage || 'Completed'}</span>
+            <strong>{item.maps.map(title).join(' · ')}</strong>
+          </label>
+        ))}
+      </div>
+      <div className="chooseBottom">
+        <span role="status">
+          {busy
+            ? 'Reading the selected matches…'
+            : current && !same
+              ? 'A successful sample change clears all notes and marks.'
+              : keys.length + ' of 8 selected'}
+        </span>
+        {current && (
+          <button className="matches" onClick={onClose} disabled={busy}>
+            Cancel
+          </button>
+        )}
+        <button
+          className={busy ? 'action shimmer' : 'action'}
+          disabled={busy || !keys.length}
+          onClick={open}
+        >
+          {same ? 'Return to review' : (
+            <span className="loadLabel" aria-hidden={busy}>
+              Load {keys.length} {keys.length === 1 ? 'match' : 'matches'} <ArrowRight size={16} />
+            </span>
+          )}
+          {busy && <span className="readingLabel">Loading…</span>}
+        </button>
+      </div>
+      {error && (
+        <p className="loadError" role="alert">
+          {error}
+        </p>
+      )}
+    </PickerFrame>
   )
 }
+
 export function SampleApp({ catalog }: { catalog: Catalog }) {
   const [loaded, load] = useState<Loaded | null>(null)
   const [choosing, choose] = useState(true)

@@ -55,8 +55,10 @@ web/package-lock.json
 web/package.json
 web/playwright.config.ts
 web/src/Coaching.tsx
+web/src/CoverArt.tsx
 web/src/Insights.tsx
 web/src/JumpMenu.tsx
+web/src/Loading.tsx
 web/src/Overview.tsx
 web/src/Panels.tsx
 web/src/Plot.tsx
@@ -72,6 +74,7 @@ web/src/cover.webp
 web/src/demo.json
 web/src/evidence.ts
 web/src/fictional.ts
+web/src/loading.css
 web/src/local.ts
 web/src/main.tsx
 web/src/model.ts
@@ -93,6 +96,7 @@ web/tests/coaching.spec.ts
 web/tests/historical-review.spec.ts
 web/tests/integration.spec.ts
 web/tests/layout.spec.ts
+web/tests/loading.spec.ts
 web/tests/local.spec.ts
 web/tests/navigation.spec.ts
 web/tests/periods.spec.ts

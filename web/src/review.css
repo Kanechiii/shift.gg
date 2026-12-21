@@ -13,18 +13,30 @@
   border: 1px solid #333d49;
   background: linear-gradient(92deg, #151d27, #0b1621 49%, #131723);
 }
-.cover::before {
+.cover .coverArt {
   position: absolute;
   inset: 0 0 0 auto;
-  width: min(67%, 785px);
-  content: '';
   z-index: -1;
   pointer-events: none;
-  background:
-    linear-gradient(90deg, #0f1823 0%, #0f182371 21%, transparent 51%),
-    url('./cover.webp') 75% 35% / cover no-repeat;
+}
+.coverArt {
+  width: min(67%, 785px);
   mask-image: linear-gradient(to right, transparent, #000 24%);
 }
+.coverArt::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, #0f1823 0%, #0f182371 21%, transparent 51%);
+}
+.coverArt img {
+  width: 100%;
+  height: 100%;
+  display: block;
+  object-fit: cover;
+  object-position: var(--art-position, 75% 35%);
+}
+.coverArt.shimmer img { visibility: hidden; }
 .cover h1 {
   font-size: clamp(28px, 2.5vw, 38px);
   font-weight: 660;
@@ -144,7 +156,8 @@
   gap: 14px;
   padding: 24px 27px;
 }
-.catalogFields label {
+.catalogFields label,
+.fieldPlaceholder {
   display: grid;
   min-width: 0;
   color: var(--muted);
@@ -172,6 +185,7 @@
   margin: 0 27px;
 }
 .chooseBar {
+  min-height: 40px;
   font-size: 13px;
   padding-bottom: 12px;
 }
@@ -227,12 +241,12 @@
   flex-wrap: wrap;
   justify-content: flex-end;
 }
-.chooseBottom span,
+.chooseBottom > span,
 .localNotice {
   color: var(--muted);
   font-size: 13px;
 }
-.chooseBottom span {
+.chooseBottom > span {
   margin-right: auto;
   flex: 1 1 160px;
 }
@@ -268,7 +282,7 @@
   .cover {
     padding: 18px 22px;
   }
-  .cover::before {
+  .coverArt {
     width: 64%;
   }
   .scope {
@@ -291,10 +305,10 @@
   .indexCard .cover {
     margin: 0;
   }
-  .cover::before {
+  .coverArt {
     width: 80%;
     opacity: 0.85;
-    background-position: 65% 32%;
+    --art-position: 65% 32%;
   }
   .scope,
   .eyebrow {
@@ -317,7 +331,7 @@
     grid-template-columns: minmax(0, 1fr) 100px;
     gap: 12px;
   }
-  .catalogFields label:first-child {
+  .catalogFields > :first-child {
     grid-column: 1/-1;
   }
   .chooseBar,
@@ -341,14 +355,14 @@
   .chooseBottom .action {
     flex: auto;
   }
-  .chooseBottom span {
+  .chooseBottom > span {
     flex-basis: 100%;
   }
 }
 @media (max-width: 520px) {
-  .cover::before {
+  .coverArt {
     width: 100%;
-    background-position: 56% 35%;
+    --art-position: 56% 35%;
     mask-image: linear-gradient(to right, transparent 0%, #0003 30%, #000 69%);
   }
   .cover {
@@ -393,7 +407,7 @@
   gap: var(--sg-space-1);
   background: linear-gradient(110deg, #111d29, #132738 56%, var(--sg-surface-inset));
 }
-.reviewCover::before {
+.reviewCover .coverArt {
   width: min(61%, 720px);
   mask-image: linear-gradient(90deg, transparent, #0001 12%, #0005 26%, #000c 40%, #000 55%);
 }
@@ -472,9 +486,9 @@
     margin: var(--sg-space-2) 0;
     gap: 2px;
   }
-  .reviewCover::before {
+  .reviewCover .coverArt {
     width: 72%;
-    background-position: 64% 35%;
+    --art-position: 64% 35%;
     mask-image: linear-gradient(90deg, transparent 15%, #0003 40%, black 82%);
   }
   .reviewCover .scope {
@@ -534,17 +548,6 @@
     column-gap: 5px;
   }
 }
-@keyframes rotate {
-  to {
-    transform: rotate(360deg);
-  }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .spin {
-    animation: rotate 1s linear infinite;
-  }
-}
-
 @media print {
   article footer {
     break-inside: avoid;
@@ -554,13 +557,6 @@
   }
 }
 
-.loadingReview {
-  display: flex;
-  align-items: center;
-  gap: var(--sg-space-3);
-  color: var(--sg-interactive);
-  font-size: var(--sg-type-heading);
-}
 .unavailable [role='alert'] svg {
   color: var(--sg-warning);
 }

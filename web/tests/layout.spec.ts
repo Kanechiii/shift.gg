@@ -55,12 +55,9 @@ for (const width of [320, 375, 440, 600, 760, 761, 820, 900, 981, 1024, 1280, 14
 test('the original illustration and typeface load directly from the offline build', async ({ page }) => {
   await page.goto('/')
   expect(
-    await page.locator('.cover').evaluate(async (node) => {
-      const css = getComputedStyle(node, '::before')
-      const src = css.backgroundImage.match(/url\(["']?(data:image\/webp;base64,[^"')]+)/)?.[1]
-      if (!src) return false
-      const image = new Image()
-      image.src = src
+    await page.locator('.coverArt img').evaluate(async (node) => {
+      const image = node as HTMLImageElement
+      if (!image.src.startsWith('data:image/webp;base64,')) return false
       await image.decode()
       await document.fonts.ready
       return image.naturalWidth > 300 && image.naturalHeight > 100 && document.fonts.check('14px Inter')

@@ -1,7 +1,8 @@
 import { createRoot } from 'react-dom/client'
-import { LoaderCircle, RotateCcw, TriangleAlert } from 'lucide-react'
+import { RotateCcw, TriangleAlert } from 'lucide-react'
 import { Disclaimer, ReviewPage } from './Review'
-import { SampleApp } from './Samples'
+import { ReviewLoading } from './Loading'
+import { CatalogLoading, SampleApp } from './Samples'
 import { isCatalog, isLocalReview } from './local'
 import { fictional } from './fictional'
 import './tokens.css'
@@ -11,6 +12,7 @@ import './scouting.css'
 import './periods.css'
 import './coaching.css'
 import './navigation.css'
+import './loading.css'
 
 const root = createRoot(document.getElementById('root')!)
 async function fetchLocal(path: string): Promise<unknown> {
@@ -23,18 +25,8 @@ async function start() {
   const source = document.querySelector('meta[name$="-source"]')
   const local = source?.matches('[name="shift-gg-source"][content="local"]')
   if (source && !local) throw Error()
-  if (local) {
-    root.render(
-      <main className="picker unavailable">
-        <div className="loadingReview" role="status">
-          <LoaderCircle className="spin" size={20} aria-hidden="true" />
-          Loading review…
-        </div>
-        <Disclaimer />
-      </main>,
-    )
-  }
   if (local && document.querySelector('meta[name="shift-gg-picker"]')) {
+    root.render(<CatalogLoading />)
     const catalog = await fetchLocal('/catalog.json')
     if (!isCatalog(catalog)) throw Error()
     document.documentElement.dataset.source = 'local'
@@ -43,6 +35,7 @@ async function start() {
   }
   let review = fictional
   if (local) {
+    root.render(<ReviewLoading />)
     const response = await fetchLocal('/review.json')
     if (!isLocalReview(response)) throw Error()
     review = response

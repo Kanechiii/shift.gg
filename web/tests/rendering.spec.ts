@@ -28,7 +28,9 @@ test('the artwork credit clears the match selector at tablet widths', async ({ p
   await page.evaluate(() => document.fonts.ready)
   for (const width of [721, 740, 760, 768, 960, 961, 1101]) {
     await page.setViewportSize({ width, height: 800 })
-    const credit = await page.locator('.reviewCover .artCredit').boundingBox()
+    const creditLabel = page.locator('.reviewCover .artCredit')
+    await expect(creditLabel).toBeVisible()
+    const credit = await creditLabel.boundingBox()
     const scope = await page.locator('.reviewCover .scope').boundingBox()
     expect(credit).not.toBeNull()
     expect(credit!.x >= scope!.x + scope!.width || credit!.y + credit!.height <= scope!.y, String(width)).toBe(true)

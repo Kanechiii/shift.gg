@@ -1,3 +1,4 @@
+import { CoverArt } from './CoverArt'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
 import {
@@ -856,6 +857,7 @@ export function ReviewPage({
       </header>
       <main className="frame" ref={workspace}>
         <div className="titleRow cover reviewCover">
+          <CoverArt credit />
           <Trace key={'trace-' + mode} mode={mode} />
           <div className="eyebrow">
             <span className="line" />{' '}
@@ -880,7 +882,6 @@ export function ReviewPage({
               </button>
             )}
           </div>
-          <span className="artCredit">Original concept art</span>
         </div>
         {previous && !selectedKeys.length && !note && (
           <div className="message draftNotice" role="status">
