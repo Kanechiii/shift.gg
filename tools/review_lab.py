@@ -9,7 +9,7 @@ import sys
 from tools import datagrip
 from tools.git_guard import Blocked
 
-NOTEBOOK = Path(__file__).resolve().parents[1] / "Roundnote-Review.ipynb"
+NOTEBOOK = Path(__file__).resolve().parents[1] / "shift.gg-Review.ipynb"
 
 
 def review() -> dict[int, tuple[int, ...]]:
@@ -91,7 +91,7 @@ def create_notebook():
     try:
         with NOTEBOOK.open('x', encoding='utf-8') as output:
             json.dump(notebook(), output, indent=1)
-        print('Created Roundnote-Review.ipynb for local use only.')
+        print('Created shift.gg-Review.ipynb for local use only.')
     except FileExistsError:
         print('Existing notebook left untouched. Only run cells you have reviewed.')
 

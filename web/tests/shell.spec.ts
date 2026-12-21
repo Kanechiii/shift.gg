@@ -173,3 +173,70 @@ test('views, guide and brief stay in reach while reading evidence on a wide scre
   await expect(page.getByRole('dialog')).toHaveCount(0)
   expect(await page.evaluate(() => window.scrollY), 'reading position kept').toBe(y)
 })
+
+test('review navigation supports keyboard exploration without changing the view until activation', async ({ page }) => {
+  await page.goto('/')
+  await tab(page, 'Utility').press('ArrowRight')
+  await expect(tab(page, 'Operator')).toBeFocused()
+  await expect(tab(page, 'Utility')).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('Home')
+  await expect(tab(page, 'Team')).toBeFocused()
+  await page.keyboard.press('ArrowLeft')
+  await expect(tab(page, 'Compare')).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(tab(page, 'Compare')).toHaveAttribute('aria-pressed', 'true')
+  await expect(tab(page, 'Compare')).toBeFocused()
+  await page.keyboard.press('ArrowRight')
+  await expect(tab(page, 'Team')).toBeFocused()
+  await page.keyboard.press('End')
+  await expect(tab(page, 'Compare')).toBeFocused()
+})
+
+test('the first phone screen includes the finding and most of the map', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  await page.evaluate(() => document.fonts.ready)
+  await expect(page.getByRole('region', { name: 'Review focus' })).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('svg.arena')).toBeInViewport({ ratio: 0.8 })
+  for (const selector of ['.cover h1', '.cover .eyebrow', '.scope', '.focusText p']) {
+    const style = await page.locator(selector).evaluate((el) => {
+      const css = getComputedStyle(el)
+      return [parseFloat(css.fontSize), Number(css.fontWeight)]
+    })
+    expect(style[0]).toBeGreaterThanOrEqual(12)
+    expect(style[1]).toBeGreaterThanOrEqual(450)
+  }
+})
+
+test('view changes animate the artwork, keep the controls stable and honour reduced motion', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/')
+  await expect(page).toHaveTitle('shift.gg · Match review')
+  await expect(page.locator('.brand')).toHaveText('shift.gg')
+  await show(page, 'Team')
+  const art = page.locator('.contours svg')
+  await expect(art).toHaveCSS('animation-name', 'sg-drift')
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await show(page, 'Utility')
+  await page.getByRole('button', { name: 'Latest game, 10 casts' }).click()
+  await expect(page.getByTestId('evidence-count')).toHaveText('11 rounds')
+  await expect(art).toHaveCSS('animation-name', 'none')
+  await expect(tabs(page).locator('button').first()).toHaveCSS('transition-duration', '0s')
+  await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0)
+})
+
+test('the first frame keeps the headline, finding and brief at full contrast', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/')
+  // Freeze the opening frame without depending on processor speed or the display refresh rate.
+  await page.addStyleTag({
+    content: '.metric, .findingCopy, .reviewCover h1, dialog[open] { animation-play-state: paused !important }',
+  })
+  await show(page, 'Team')
+  await show(page, 'Utility')
+  for (const selector of ['.reviewCover h1', '.metric', '.findingCopy']) {
+    await expect(page.locator(selector).first()).toHaveCSS('opacity', '1')
+  }
+  await brief(page).click()
+  await expect(page.getByRole('dialog')).toHaveCSS('opacity', '1')
+})

@@ -1,12 +1,12 @@
-# Roundnote
+# shift.gg
 
-**Trace team results, utility patterns and Operator possession back to completed VALORANT rounds.** Built for Category 1 of the Cloud9 × JetBrains hackathon. Roundnote works at team level and keeps a coach’s interpretation separate from the measurements.
+**Trace team results, utility patterns and Operator possession back to completed VALORANT rounds.** Built for Category 1 of the Cloud9 × JetBrains hackathon. shift.gg works at team level and keeps a coach’s interpretation separate from the measurements.
 
 [Windows and PyCharm setup](SETUP.md) · [Agent workflow](AI_SHOWCASE.md) · [Test results](VERIFICATION.md) · [Project rules](AGENTS.md)
 
 ## Try the fictional case
 
-Open `web/dist/index.html` from the ZIP, or run `npm --prefix web ci` and `npm --prefix web run build` from a source checkout. The page runs offline.
+From a source checkout, run `npm --prefix web ci` and `npm --prefix web run build`. Open `web/dist/index.html` and check for **Fictional data**. The page runs offline.
 
 1. In **Team**, review results across the selected matches. Select **Meridian defense** to open its utility.
 2. In **Review focus**, choose **Open 7 exceptions**. The same area contains 21 of 30 earlier casts and 3 of 10 latest casts. **Could one cast change it?** checks whether the latest share could reach the earlier range.
@@ -15,7 +15,11 @@ Open `web/dist/index.html` from the ZIP, or run `npm --prefix web ci` and `npm -
 5. In **Operator**, select **Below median** to review all 21 rounds in that loadout group. Use **Compare** to view both inventory groups at the same scale.
 6. Return to **Utility**. **Pair examples** marks a repeat and an exception. Add a note and print **Review brief**. Each selection keeps its draft in memory until you reload or load another sample.
 
-Tab enters the map once. Arrow keys cycle through visible casts. Home and End jump to the first and last. Enter or Space moves the area when selection is available. The map shows how many casts in the selected period are visible. Fit map restores all points.
+Open **Jump to** with the search icon, Ctrl+K or ⌘K. Type part of a destination, move with Up or Down and press Enter. Escape closes the menu. Choosing **Round evidence** keeps your period and marks. Search stays on this device and matches navigation labels only.
+
+In the view selector, use Left and Right to move focus or Home and End to jump to either end. Enter or Space opens the focused view. Selecting the current view returns to the top and keeps the evidence filters. The interface follows your system’s reduced motion preference.
+
+Tab enters the map once. Arrow keys cycle through visible casts. Home and End jump to the first and last. Enter or Space moves the area when selection is available. The strip below the map shows cast details, the visible count and zoom controls. Press Escape on a focused cast to dismiss its details. Fit map restores all points.
 
 ## Use the authorized local data
 
@@ -63,4 +67,4 @@ PyCharm Community formatted and inspected Python code. OpenAI Codex assisted wit
 
 The [MIT license](LICENSE) covers original code and fictional fixtures. [Dependency notices](THIRD_PARTY_NOTICES.txt) apply separately. [Starter instructions](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/AGENTS.md), [data license](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md), [event rules](https://cloud9.devpost.com/rules) and [Riot policies](https://developer.riotgames.com/docs/valorant) govern their respective uses. This is a private development build. Release and rights checks remain open.
 
-Roundnote isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
+shift.gg isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.

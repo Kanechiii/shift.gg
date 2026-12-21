@@ -180,14 +180,15 @@ def make_server(review: Review | None, page: Path = PAGE, port: int = 8765, *, c
         raise ValueError('Local review is closed. The fictional demo remains available.')
     if (review is None) == (catalog is None):
         raise ValueError('Choose a single local source.')
-    meta = b'<head><meta name="roundnote-source" content="local">'
+    meta = b'<head><meta name="shift-gg-source" content="local">'
     payload = encode_review(review) if review is not None else None
     choices = None
     if catalog is not None:
         choices = encode_catalog(catalog)
-        meta += b'<meta name="roundnote-picker" content="enabled">'
+        meta += b'<meta name="shift-gg-picker" content="enabled">'
     template = page.read_bytes()
-    if b'<head>' not in template:
+    # Reject a stale HTML bundle before it can silently display the fictional source.
+    if b'<head>' not in template or b'<meta name="shift-gg-build" content="1"' not in template:
         raise ValueError('Rebuild the application to restore its source switch.')
     html = template.replace(b'<head>', meta, 1)
     slot = BoundedSemaphore(1)

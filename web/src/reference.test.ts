@@ -10,7 +10,7 @@ import { referenceEnabled } from '../tests/reference'
 
 test('local reference checks require explicit opt-in outside CI', () => {
   const local = { STL_DATA_DIR: resolve('fictional'), SCOUT_PYTHON: resolve('python') }
-  const enabled = { ...local, ROUNDNOTE_REFERENCE: '1' }
+  const enabled = { ...local, SHIFT_GG_REFERENCE: '1' }
   expect(referenceEnabled(local)).toBe(false)
   expect(referenceEnabled(enabled)).toBe(true)
   expect(referenceEnabled({ ...enabled, CI: 'true' })).toBe(false)

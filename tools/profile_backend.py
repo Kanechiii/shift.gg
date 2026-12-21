@@ -87,7 +87,7 @@ def main():
 
 
 def _benchmark():
-    with TemporaryDirectory(prefix='roundnote-fiction-') as folder:
+    with TemporaryDirectory(prefix='shift-gg-fiction-') as folder:
         root = Path(folder).resolve()
         ids = prepare_fictional(root)
         lines = [_batch(root, ids[:size]) for size in (1, 4, 8)]

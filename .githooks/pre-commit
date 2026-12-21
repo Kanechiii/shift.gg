@@ -1,5 +1,5 @@
 #!/bin/sh
 set -eu
 # "staged" reads git diff --cached --name-only and checks every indexed blob.
-runner=$(git config --local --get roundnote.python)
+runner=$(git config --local --get shiftgg.python)
 exec "$runner" -I tools/git_guard.py staged

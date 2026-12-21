@@ -47,7 +47,7 @@ val-ability-supplements/
 !/tests/*.py
 !/tools/
 !/tools/*.py
-!/tools/roundnote.xml
+!/tools/shift.gg.xml
 
 !/web/
 !/web/index.html

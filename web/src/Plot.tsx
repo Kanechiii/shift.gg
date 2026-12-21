@@ -1,4 +1,4 @@
-import { useState, useId } from 'react'
+import { memo, useState, useId } from 'react'
 import { Minus, Plus, Scan, LocateFixed, RotateCcw } from 'lucide-react'
 import type { Point } from './analyze'
 import type { XY } from './model'
@@ -76,7 +76,18 @@ const sites: [[number, number, string], [number, number, string], [number, numbe
   [76, 20, 'C'],
 ]
 
-function Arena({ name }: { name: string }) {
+// Batch only the fictional backdrop. Each cast keeps its own position, label and focus target.
+const walls = blockers.map((vertices) => 'M' + vertices + 'Z').join(' ')
+const boxes = crates.map(([x, y]) =>
+  `M${x} ${y}m-1.2 -1.2h2.4v2.4h-2.4zm0 0l2.4 2.4m-2.4 0l2.4 -2.4`,
+).join(' ')
+const stairs = steps.flatMap(([x, y, angle]) =>
+  [-1, -0.5, 0, 0.5, 1].map((offset) =>
+    angle === 90 ? `M${x + 2} ${y + offset}h-4` : `M${x + offset} ${y - 2}v4`,
+  ),
+).join(' ')
+
+const Arena = memo(function Arena({ name }: { name: string }) {
   const transform =
     name === 'Basin' ? 'translate(100 0) scale(-1 1)' : name === 'Forge' ? 'translate(0 64) scale(1 -1)' : ''
   return (
@@ -113,33 +124,10 @@ function Arena({ name }: { name: string }) {
             strokeDasharray=".7 .52"
           />
         ))}
-        {blockers.map((p) => (
-          <g key={p}>
-            <polygon points={p} transform="translate(.45 .7)" fill="#1a222d" />
-            <polygon points={p} fill="#202a36" stroke="#8491a1" strokeWidth=".2" />
-          </g>
-        ))}
-        {crates.map(([x, y]) => (
-          <path
-            key={x + '-' + y}
-            transform={'translate(' + x + ' ' + y + ')'}
-            d="M-1.2 -1.2H1.2V1.2H-1.2ZM-1.2 -1.2L1.2 1.2M-1.2 1.2L1.2 -1.2"
-            fill="#232e3c"
-            stroke="#8191a4"
-            strokeWidth=".14"
-          />
-        ))}
-        {steps.map(([x, y, r]) => (
-          <path
-            key={x + '-' + y}
-            transform={'translate(' + x + ' ' + y + ') rotate(' + r + ')'}
-            d="M-1 -2V2M-.5 -2V2M0 -2V2M.5 -2V2M1 -2V2"
-            fill="none"
-            stroke="#aebdcb"
-            opacity=".5"
-            strokeWidth=".18"
-          />
-        ))}
+        <path d={walls} transform="translate(.45 .7)" fill="#1a222d" />
+        <path d={walls} fill="#202a36" stroke="#8491a1" strokeWidth=".2" />
+        <path d={boxes} fill="#232e3c" stroke="#8191a4" strokeWidth=".14" />
+        <path d={stairs} fill="none" stroke="#aebdcb" opacity=".5" strokeWidth=".18" />
       </g>
       {sites.map(([x, y, t]) => (
         <text
@@ -156,7 +144,8 @@ function Arena({ name }: { name: string }) {
       ))}
     </g>
   )
-}
+})
+
 type Props = {
   points: Point[]
   center: XY | null
@@ -173,7 +162,8 @@ function pointLabel(p: Point, area: boolean) {
 
 export function Plot({ points, center, all, local, map, manual, choose }: Props) {
   const [zoom, setZoom] = useState(1)
-  const [hover, setHover] = useState<Point | null>(null)
+  const [pointer, setPointer] = useState<Point | null>(null)
+  const [showFocus, setShowFocus] = useState(false)
   const [focusedKey, setFocusedKey] = useState<string | null>(null)
   const id = useId().replace(/[^a-z0-9]/gi, '')
   const xs = all.map((p) => p.xy[0]),
@@ -198,8 +188,10 @@ export function Plot({ points, center, all, local, map, manual, choose }: Props)
     return x >= vb[0] && x <= vb[0] + vb[2] && y >= vb[1] && y <= vb[1] + vb[3]
   })
   const entry = visible.find((p) => p.round.key === focusedKey) ?? visible[0]
+  const focus = showFocus && entry?.round.key === focusedKey ? entry : null
+  const hover = pointer && visible.includes(pointer) ? pointer : focus
   const plot = (
-    <div className={local ? 'plot metricGrid' : 'plot'} data-plot="">
+    <div className={local ? 'plot metricGrid' : 'plot'}>
       <svg
         className="arena"
         viewBox={vb.join(' ')}
@@ -233,19 +225,22 @@ export function Plot({ points, center, all, local, map, manual, choose }: Props)
         ) : (
           <Arena name={map} />
         )}
-        {visible.map((p) => {
-          const [x, y] = view(p.xy)
-          return (
-            <circle
-              key={p.round.key}
-              cx={x}
-              cy={y}
-              r={(p.inside ? 5.7 : 4.1) * u}
-              opacity={p.inside ? 0.56 : 0.48}
-              fill={'url(#' + id + (p.inside ? '0' : '1') + ')'}
-            />
-          )
-        })}
+        {/* Keep the gradients static. Only the data points below handle input. */}
+        <g pointerEvents="none" aria-hidden="true">
+          {visible.map((p) => {
+            const [x, y] = view(p.xy)
+            return (
+              <circle
+                key={p.round.key}
+                cx={x}
+                cy={y}
+                r={(p.inside ? 5.7 : 4.1) * u}
+                opacity={p.inside ? 0.56 : 0.48}
+                fill={'url(#' + id + (p.inside ? '0' : '1') + ')'}
+              />
+            )
+          })}
+        </g>
         {active && (
           <g
             transform={'translate(' + active.join(' ') + ')'}
@@ -271,13 +266,19 @@ export function Plot({ points, center, all, local, map, manual, choose }: Props)
               aria-label={label}
               onFocus={() => {
                 setFocusedKey(p.round.key)
-                setHover(p)
+                setPointer(null)
+                setShowFocus(true)
               }}
-              onBlur={() => setHover(null)}
-              onMouseEnter={() => setHover(p)}
-              onMouseLeave={() => setHover(null)}
+              onBlur={() => setShowFocus(false)}
+              onMouseEnter={() => setPointer(p)}
+              onMouseLeave={() => setPointer(null)}
               onKeyDown={(e) => {
                 if (e.altKey || e.ctrlKey || e.metaKey) return
+                if (e.key === 'Escape') {
+                  setPointer(null)
+                  setShowFocus(false)
+                  return
+                }
                 if (interactive && ['Enter', ' '].includes(e.key)) {
                   e.preventDefault()
                   select()
@@ -306,34 +307,6 @@ export function Plot({ points, center, all, local, map, manual, choose }: Props)
           )
         })}
       </svg>
-      <div className="plotTag">
-        <LocateFixed size={15} />
-        <span>{manual ? 'Manual area' : center ? '5 m radius' : 'Distribution'}</span>
-        {manual && choose && (
-          <button aria-label="Restore automatic area" onClick={() => choose(null)}>
-            <RotateCcw size={14} />
-          </button>
-        )}
-      </div>
-      {local && <span className="scaleLabel">10 m grid</span>}
-      {choose && (
-        <div className="zoom">
-          <button
-            aria-label="Zoom in"
-            disabled={!points.length || zoom >= 2.5}
-            onClick={() => setZoom((z) => z + 0.5)}
-          >
-            <Plus />
-          </button>
-          <button aria-label="Zoom out" disabled={zoom === 1} onClick={() => setZoom((z) => z - 0.5)}>
-            <Minus />
-          </button>
-          <button aria-label="Fit map" disabled={!points.length} onClick={() => setZoom(1)}>
-            <Scan />
-          </button>
-        </div>
-      )}
-      {hover && visible.includes(hover) && <div className="tooltip">{pointLabel(hover, !!center)}</div>}
       {!visible.length && (
         <span className="emptyMap" id={id + 'hint'}>
           {points.length ? 'No casts in view. Fit map to see all.' : 'No qualifying casts'}
@@ -342,18 +315,52 @@ export function Plot({ points, center, all, local, map, manual, choose }: Props)
     </div>
   )
   return (
-    <>
+    <div className="mapFrame" data-plot="">
       {plot}
-      {points.length > 0 && (
-        <div className="mapGuide">
-          {visible.length > 0 && <span id={id + 'hint'}>Use arrow keys to browse casts.</span>}
-          {choose && (
-            <span role="status" aria-label="Map visibility" aria-live="polite" aria-atomic="true">
-              {visible.length} of {points.length} {points.length === 1 ? 'cast' : 'casts'} in view
-            </span>
-          )}
+      <div className="mapBar">
+        <div className="mapLegend">
+          <div className="plotTag">
+            <LocateFixed size={15} />
+            <span>{manual ? 'Manual area' : center ? '5 m radius' : 'Distribution'}</span>
+            {manual && choose && (
+              <button aria-label="Restore automatic area" onClick={() => choose(null)}>
+                <RotateCcw size={14} />
+              </button>
+            )}
+          </div>
+          {local && <span className="scaleLabel">10 m grid</span>}
         </div>
-      )}
-    </>
+        {points.length > 0 && (
+          <div className="mapGuide">
+            {visible.length > 0 && (
+              <span id={id + 'hint'} className={hover ? 'srOnly' : undefined}>Use arrow keys to browse casts.</span>
+            )}
+            {hover && <span className="tooltip">{pointLabel(hover, !!center)}</span>}
+            {choose && (
+              <span role="status" aria-label="Map visibility" aria-live="polite" aria-atomic="true">
+                {visible.length} of {points.length} {points.length === 1 ? 'cast' : 'casts'} in view
+              </span>
+            )}
+          </div>
+        )}
+        {choose && (
+          <div className="zoom">
+            <button
+              aria-label="Zoom in"
+              disabled={!points.length || zoom >= 2.5}
+              onClick={() => setZoom((z) => z + 0.5)}
+            >
+              <Plus />
+            </button>
+            <button aria-label="Zoom out" disabled={zoom === 1} onClick={() => setZoom((z) => z - 0.5)}>
+              <Minus />
+            </button>
+            <button aria-label="Fit map" disabled={!points.length} onClick={() => setZoom(1)}>
+              <Scan />
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
   )
 }

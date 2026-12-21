@@ -1,5 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
-import type { ReactNode } from 'react'
+import { CoverArt } from './CoverArt'
+import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
 import {
   Activity,
   ArrowUp,
@@ -36,8 +37,51 @@ import { Loadouts, LoadoutBrief, PracticeTopic, PracticeBrief, ReviewFocus } fro
 import { consistencyText, questions, reviewFocus, topics, type Topic } from './questions'
 import { CastTiming, Possession, ReviewQuestions } from './Insights'
 import { TeamOverview } from './Overview'
+import { JumpMenu } from './JumpMenu'
+
+const viewIcons = { Team: ChartNoAxesCombined, Utility: Layers3, Operator: Crosshair, Compare: GitCompareArrows }
 const modes = ['Team', 'Utility', 'Operator', 'Compare'] as const
 type Mode = (typeof modes)[number]
+// Moving focus previews the available choices. Only activation changes the evidence.
+function navigateViews(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+  if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return
+  const count = modes.length
+  let next: number
+  if (event.key === 'ArrowRight') next = (index + 1) % count
+  else if (event.key === 'ArrowLeft') next = (index + count - 1) % count
+  else if (event.key === 'Home') next = 0
+  else if (event.key === 'End') next = count - 1
+  else return
+  event.preventDefault()
+  event.currentTarget.closest('nav')?.querySelectorAll('button')[next]?.focus()
+}
+
+// Four decorative line studies, independent of team data. Combine each family of curves
+// into one path so changing views never schedules work for individual strands.
+function strands(curve: (lane: number) => string) {
+  return Array.from({ length: 23 }, (_, i) => curve(i - 11)).join(' ')
+}
+const traces = {
+  Team: strands((i) => `M-8 ${72 + i * 5} Q165 ${-12 + i * 4} 315 ${49 - i} T668 ${58 - i * 6}`),
+  Utility: strands((i) => `M-8 ${90 + i * 3} C180 ${105 - i * 6} 213 ${-49 + i * 4} 355 ${52 + i * 3}
+    S536 ${116 - i * 6} 668 ${42 - i * 2}`),
+  Operator: strands((i) => `M-8 ${103 - i * 3} L206 ${103 - i * 3} Q${255 + i * 5} ${103 - i * 3} 330 65
+    T${468 + i * 3} ${33 + i * 2} H668`),
+  Compare: strands((i) => `M-8 ${65 - i * 2} C143 ${-40 + i * 4} 223 ${-8 + i * 3} 334 65
+    S524 ${167 + i * 6} 668 ${56 - i * 2} M-8 ${53 + i * 2} Q135 ${181 + i * 4} 334 65 T668 ${45 - i * 2}`),
+}
+
+function Trace({ mode }: { mode: Mode }) {
+  return (
+    <div className="contours" aria-hidden="true">
+      <svg viewBox="0 0 660 130" preserveAspectRatio="none" fill="none" stroke="currentColor">
+        <path d={traces[mode]} strokeWidth="0.9" />
+      </svg>
+      <span className="lightPass" />
+    </div>
+  )
+}
+
 const headings = {
   Team: 'Team overview',
   Utility: 'Utility review',
@@ -85,7 +129,8 @@ function Select({
 export function Mark() {
   return (
     <svg width="34" height="31" viewBox="0 0 34 31" fill="currentColor" aria-hidden="true">
-      <path d="M0 29 11 2H30L33 7 29 17 22 20 27 29H18L12 17 14 13H22L24 9H16L8 29Z" />
+      <path d="M11 2h23l-5 7H15l-2 3h11l-5 7H3L1 15z" />
+      <path d="M23 29H0l5-7h14l2-3h-7l5-7h12l2 4z" />
     </svg>
   )
 }
@@ -111,7 +156,7 @@ function Modal({
   footer: ReactNode
 }) {
   const ref = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const d = ref.current!
     d.showModal()
     return () => d.close()
@@ -168,6 +213,7 @@ export function ReviewPage({
   const [limit, setLimit] = useState(10)
   const [markedOnly, setMarkedOnly] = useState(false)
   const workspace = useRef<HTMLElement>(null)
+  const views = useRef<HTMLElement>(null)
   function jump(selector: string) {
     requestAnimationFrame(() => {
       const target = workspace.current?.querySelector<HTMLElement>(selector)
@@ -179,37 +225,40 @@ export function ReviewPage({
   const periods = useMemo(() => splitGames(s), [s])
   const focus = useMemo(() => reviewFocus(s, periods), [s, periods])
   const scope = period !== 'all' && periods ? periods[period] : s
-  const totals = useMemo(() => overview(pool(review, f)), [review, f])
+  const rounds = useMemo(() => pool(review, f), [review, f])
+  const totals = useMemo(() => overview(rounds), [rounds])
   const stats = useMemo(() => profile(s), [s])
   const findings = useMemo(
     () => questions(s, !!f.manual, periods, stats.economy),
     [s, f.manual, periods, stats.economy],
   )
-  const bands = timing(s)
+  const bands = useMemo(() => timing(s), [s])
   const plan = useMemo(() => practice(s, periods), [s, periods])
-  const pair = s.manual ? null : contrast(s)
+  const pair = useMemo(() => (s.manual ? null : contrast(s)), [s])
   const addPair = () => {
     if (!pair) return
     mark((prev) => uniq([...prev, ...pair.map((e) => e.round.key)]))
     setDialog('brief')
   }
-  const matches = review.rounds.filter((r) => r.patch === f.patch && r.teamId === f.team)
-  const matchIds = uniq(matches.map((r) => r.match))
-  const mapOptions = uniq(pool(review, f).map((r) => r.map))
-  const options = abilities(selected(review, f))
+  const matches = useMemo(
+    () => review.rounds.filter((r) => r.patch === f.patch && r.teamId === f.team),
+    [review, f.patch, f.team],
+  )
+  const matchIds = useMemo(() => uniq(matches.map((r) => r.match)), [matches])
+  const mapOptions = useMemo(() => uniq(rounds.map((r) => r.map)), [rounds])
+  const options = useMemo(() => abilities(selected(review, f)), [review, f])
   const abilityKey = (c: { agent: string; ability: string }) => JSON.stringify([c.agent, c.ability])
   const team = matches[0]?.team ?? 'Team'
-  const days = uniq(matches.filter((r) => f.matches.includes(r.match)).map((r) => r.date))
-    .filter((d) => d !== 'Undated')
-    .sort()
-  const first = days[0],
-    last = days.at(-1)
-  const range =
-    !first || !last
-      ? ''
-      : first === last
-        ? date(first, true)
-        : date(first, first.slice(0, 4) !== last.slice(0, 4)) + ' – ' + date(last, true)
+  const range = useMemo(() => {
+    const days = uniq(matches.filter((r) => f.matches.includes(r.match)).map((r) => r.date))
+      .filter((d) => d !== 'Undated')
+      .sort()
+    const first = days[0]
+    const last = days.at(-1)
+    if (!first || !last) return ''
+    if (first === last) return date(first, true)
+    return date(first, first.slice(0, 4) !== last.slice(0, 4)) + ' – ' + date(last, true)
+  }, [matches, f.matches])
   const inspect = (m?: Match, type = 'All', stock = 'All', scroll = true) => {
     setMarkedOnly(false)
     setPeriod('all')
@@ -220,6 +269,13 @@ export function ReviewPage({
     setGame(m ? gameKey(m) : '')
     setLimit(10)
     if (scroll) jump('#roundEvidence')
+  }
+  function selectView(name: Mode) {
+    if (name !== mode) {
+      setMode(name)
+      inspect(undefined, 'All', 'All', false)
+    }
+    window.scrollTo(0, 0)
   }
   function inspectPeriod(next: Period, state = 'All', scroll = false) {
     inspect(undefined, state, 'All', scroll)
@@ -266,13 +322,15 @@ export function ReviewPage({
       (inv === 'All' || r.inventory === inv),
   )
   const activeGame = s.matches.find((m) => gameKey(m) === game)
-  const marked = s.rows.filter((e) => selectedKeys.includes(e.round.key))
+  const marked = useMemo(() => s.rows.filter((e) => selectedKeys.includes(e.round.key)), [s, selectedKeys])
   function toggle(key: string) {
     const removing = selectedKeys.includes(key)
     if (removing && selectedKeys.length === 1) setMarkedOnly(false)
     mark(removing ? selectedKeys.filter((k) => k !== key) : [...selectedKeys, key])
   }
-  const brief = (editable: boolean) => (
+  // Print and the editor share this analysis. Switching a visible layer, marking a row or
+  // typing a note should not rebuild the tables for the full selection.
+  const briefSummary = useMemo(() => (
     <>
       <div className="sourceLine">
         {local ? 'Local data · Keep private' : source} · {event && event + ' · '}
@@ -378,6 +436,11 @@ export function ReviewPage({
             : ''}
         Estimated cast origins only. Unknown inventory is separate. These counts cannot establish cause.
       </p>
+    </>
+  ), [local, source, event, team, f, totals, review.warnings, focus, s, topic, findings, periods, bands, plan, stats])
+  const brief = (editable: boolean) => (
+    <>
+      {briefSummary}
       <h3>Marked rounds ({marked.length})</h3>
       {pair && pair.every((e) => selectedKeys.includes(e.round.key)) && (
         <p>
@@ -669,7 +732,7 @@ export function ReviewPage({
               {date(r.date, true)}
               {suffix}
             </b>
-            <span>R{String(r.number).padStart(2, '0')}</span>
+            <span className="roundCode">R{String(r.number).padStart(2, '0')}</span>
             <span>{sideNames[r.side]}</span>
             <span>{labels[r.inventory]}</span>
             <span>
@@ -724,24 +787,25 @@ export function ReviewPage({
         <div className="frame top">
           <div className="brand">
             <Mark />
-            Roundnote
+            shift.gg
           </div>
           <span className={local ? 'source local' : 'source'}>
             <i aria-hidden="true" />
             {source}
           </span>
-          <nav aria-label="Review views">
+          <nav
+            ref={views}
+            aria-label="Review views"
+            style={{ '--view': modes.indexOf(mode), '--views': modes.length } as CSSProperties}
+          >
             {modes.map((name, i) => {
-              const Icon = [ChartNoAxesCombined, Layers3, Crosshair, GitCompareArrows][i]
+              const Icon = viewIcons[name]
               return (
                 <button
                   key={name}
                   aria-pressed={name === mode}
-                  onClick={() => {
-                    setMode(name)
-                    inspect(undefined, 'All', 'All', false)
-                    window.scrollTo(0, 0)
-                  }}
+                  onKeyDown={(event) => navigateViews(event, i)}
+                  onClick={() => selectView(name)}
                 >
                   <Icon />
                   {name}
@@ -757,21 +821,49 @@ export function ReviewPage({
           >
             <HelpCircle />
           </button>
+          <JumpMenu
+            items={[
+              ...(mode === 'Team' ? [] : [
+                { label: 'Round evidence', icon: FileText, go: () => jump('#roundEvidence') },
+                {
+                  label: mode === 'Operator' ? 'Possession results' : 'Review questions',
+                  icon: mode === 'Operator' ? Crosshair : MessagesSquare,
+                  go: () => jump('#reviewDetails'),
+                },
+              ]),
+              ...modes.map((name, i) => ({
+                label: headings[name],
+                icon: viewIcons[name],
+                go: () => {
+                  selectView(name)
+                  views.current?.querySelectorAll('button')[i]?.focus({ preventScroll: true })
+                },
+              })),
+              { label: 'Select matches', icon: CalendarDays, go: () => setDialog('matches') },
+              { label: 'Review brief', icon: ClipboardList, go: () => setDialog('brief') },
+            ]}
+          />
           {/* The count slot keeps a fixed width so marking rounds never moves the header controls. */}
           <button className="brief" onClick={() => setDialog('brief')}>
             <ClipboardList size={16} />
-            Review brief <b className={selectedKeys.length ? undefined : 'empty'}>{selectedKeys.length}</b>{' '}
+            <span className="briefName">Review brief</span>
+            <span className="briefShort" aria-hidden="true">Brief</span>
+            <b key={selectedKeys.length} className={selectedKeys.length ? undefined : 'empty'}>
+              {selectedKeys.length}
+            </b>
             <span className="srOnly">{selectedKeys.length === 1 ? 'marked round' : 'marked rounds'}</span>
           </button>
         </div>
       </header>
       <main className="frame" ref={workspace}>
-        <div className="titleRow cover">
+        <div className="titleRow cover reviewCover">
+          <CoverArt credit />
+          <Trace key={'trace-' + mode} mode={mode} />
           <div className="eyebrow">
             <span className="line" />{' '}
             {event || (local ? 'Completed matches' : 'Aster Invitational · Fictional event')}
           </div>
-          <h1>{headings[mode]}</h1>
+          <h1 key={mode}>{headings[mode]}</h1>
           <div className="scope">
             <span className="team">
               {!local && <Team />}
@@ -790,7 +882,6 @@ export function ReviewPage({
               </button>
             )}
           </div>
-          <span className="artCredit">Original concept art</span>
         </div>
         {previous && !selectedKeys.length && !note && (
           <div className="message draftNotice" role="status">
@@ -919,7 +1010,7 @@ export function ReviewPage({
               </p>
               <h3>Check what repeats</h3>
               <p>
-                Roundnote selects the densest area from earlier games and checks it against the latest one.
+                shift.gg selects the densest area from earlier games and checks it against the latest one.
                 Switch between earlier and latest to filter the map and evidence. The bars, timing groups,
                 questions and brief always cover all selected games. Same-day labels stay fixed across filters
                 within the loaded team review. Letters distinguish games when the order is unknown.
@@ -987,7 +1078,7 @@ export function ReviewPage({
         </Modal>
       )}
       <article data-testid="print">
-        <h1>Roundnote · Review brief</h1>
+        <h1>shift.gg · Review brief</h1>
         {brief(false)}
         {note && (
           <>
@@ -1004,7 +1095,7 @@ export function ReviewPage({
 export function Disclaimer() {
   return (
     <footer>
-      Roundnote isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone
+      shift.gg isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone
       officially involved in producing or managing Riot Games properties. Riot Games, and all associated
       properties are trademarks or registered trademarks of Riot Games, Inc.
     </footer>

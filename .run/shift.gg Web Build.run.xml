@@ -1,11 +1,11 @@
 <component name="ProjectRunConfigurationManager">
-  <configuration default="false" name="Roundnote Web Tests" type="js.build_tools.npm">
+  <configuration default="false" name="shift.gg Web Build" type="js.build_tools.npm">
     <package-json value="$PROJECT_DIR$/web/package.json" />
     <command value="run" />
     <scripts>
-      <script value="test" />
+      <script value="build" />
     </scripts>
-    <arguments value="-- --run --exclude src/reference.test.ts" />
+    <arguments value="" />
     <node-interpreter value="project" />
     <envs />
     <method v="2" />

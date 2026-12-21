@@ -13,7 +13,7 @@ from tools.git_guard import Blocked, check_file, read_local
 IMAGE = 'jetbrains/qodana-python-community:2026.3'
 ENDPOINT = 'npipe:////./pipe/docker_engine' if os.name == 'nt' else 'unix:///var/run/docker.sock'
 ROOT = Path(__file__).resolve().parents[1]
-PROFILE = 'tools/roundnote.xml'
+PROFILE = 'tools/shift.gg.xml'
 SOURCES = (
     'scout/__init__.py', 'scout/catalog.py', 'scout/importer.py', 'scout/period.py',
     'scout/preflight.py', 'scout/serve.py', 'tools/datagrip.py', 'tools/git_guard.py',
@@ -87,7 +87,7 @@ def main():
     if Path.cwd().resolve() != ROOT or scratch.is_relative_to(ROOT) or ',' in str(scratch):
         raise SystemExit('Run at the project root with a temporary directory outside the project.')
     try:
-        with TemporaryDirectory(dir=scratch, prefix='roundnote-scan-') as directory:
+        with TemporaryDirectory(dir=scratch, prefix='shift-gg-scan-') as directory:
             issues = scan(docker, Path(directory))
         details = []
         for issue in issues:

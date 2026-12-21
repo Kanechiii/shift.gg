@@ -14,7 +14,7 @@ EXPECTED = [
     ('Latest', 11, 10, 3, 30.0, 4, 11, 0),
 ]
 
-QUERY = """-- Roundnote | Fictional Meridian defense | Vesper Tripwire
+QUERY = """-- shift.gg | Fictional Meridian defense | Vesper Tripwire
 -- Run the full statement in a blank SQLite console. No tables are created.
 -- Compare the results with Utility and Operator in the fictional review.
 -- Missing positions and unknown inventory have separate denominators.

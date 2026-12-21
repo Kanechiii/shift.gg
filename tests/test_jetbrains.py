@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_worksheet_runs_as_one_read_only_statement(monkeypatch, capsys, tmp_path):
     monkeypatch.chdir(tmp_path)
     monkeypatch.setenv('STL_DATA_DIR', str(tmp_path / 'unused'))
-    monkeypatch.setenv('ROUNDNOTE_REFERENCE', '1')
+    monkeypatch.setenv('SHIFT_GG_REFERENCE', '1')
     monkeypatch.setattr(sys, 'argv', ['tools.datagrip'])
     datagrip.main()
     sql = capsys.readouterr().out
@@ -64,7 +64,7 @@ def test_missing_guard_pin_cannot_enable_a_different_input(monkeypatch):
 def test_ide_shortcuts_are_portable_and_fixed(preset):
     from tools.git_guard import check_file, Blocked
 
-    name = 'Roundnote ' + preset
+    name = 'shift.gg ' + preset
     path = f'.run/{name}.run.xml'
     body = (ROOT / path).read_bytes()
     check_file(path, body)
@@ -144,10 +144,10 @@ def test_recheck_never_accepts_a_substitute_fixture(tmp_path, monkeypatch):
 def test_lab_writes_a_clean_notebook_once_and_runs_without_ide(tmp_path, monkeypatch, capsys):
     from tools import review_lab
     from tools.git_guard import Blocked, check_path
-    path = tmp_path / 'Roundnote-Review.ipynb'
+    path = tmp_path / 'shift.gg-Review.ipynb'
     monkeypatch.setattr(review_lab, 'NOTEBOOK', path)
     monkeypatch.setattr(sys, 'argv', ['tools.review_lab'])
-    monkeypatch.setenv('ROUNDNOTE_REFERENCE', '1')
+    monkeypatch.setenv('SHIFT_GG_REFERENCE', '1')
     monkeypatch.setenv('STL_DATA_DIR', str(tmp_path / 'unread'))
     review_lab.main()
     output = capsys.readouterr().out

@@ -1,6 +1,6 @@
 # The same two rounds in one click
 
-**Roundnote · Category 1 · Best AI-Powered Workflow Story**
+**shift.gg · Category 1 · Best AI-Powered Workflow Story**
 
 Our fictional team placed a Tripwire in the same area on 70% of earlier casts and 30% of the latest ones. A coach preparing for review would want two things. Which rounds show the difference? And how much should anyone trust those percentages?
 
@@ -50,9 +50,9 @@ We narrowed the file-exists handler to notebook creation. The old notebook stays
 
 ## Try it in the fictional project
 
-1. Follow [PyCharm setup](SETUP.md#reproduce-the-coaching-check-in-pycharm). Run **Roundnote Review Lab**. Compare the four rows above with the console or change the radius in the generated local notebook.
-2. Run **Roundnote DataGrip** for the checked SQL. Use a blank in-memory SQLite console to inspect the two rows.
-3. Run **Roundnote Demo** and choose **Pair examples**. Compare the marked rounds. In **Review questions**, choose **Outside the earlier range?** to inspect the seven latest exceptions.
-4. Run **Roundnote Verify** to repeat the fictional regressions. See [verification and limitations](VERIFICATION.md) for platforms and untested steps.
+1. Follow [PyCharm setup](SETUP.md#reproduce-the-coaching-check-in-pycharm). Run **shift.gg Review Lab**. Compare the four rows above with the console or change the radius in the generated local notebook.
+2. Run **shift.gg DataGrip** for the checked SQL. Use a blank in-memory SQLite console to inspect the two rows.
+3. Run **shift.gg Demo** and choose **Pair examples**. Compare the marked rounds. In **Review questions**, choose **Outside the earlier range?** to inspect the seven latest exceptions.
+4. Run **shift.gg Verify** to repeat the fictional regressions. See [verification and limitations](VERIFICATION.md) for platforms and untested steps.
 
 AI helped us design the shortcut and find counterexamples. The dashboard calculates locally and makes no AI requests. We used Junie for read-only review, Codex for implementation and tests, PyCharm Community's command-line tools for formatting and inspection, and OpenAI image generation for the fictional cover. We checked the notebook with an in-process Jupyter kernel and the SQL with SQLite and JDBC. Coach interpretation and release decisions stay with people.

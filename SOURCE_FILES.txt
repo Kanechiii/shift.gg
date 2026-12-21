@@ -5,14 +5,14 @@
 .github/pull_request_template.md
 .github/workflows/guard.yml
 .gitignore
-.run/Roundnote DataGrip.run.xml
-.run/Roundnote Demo.run.xml
-.run/Roundnote Local.run.xml
-.run/Roundnote Qodana.run.xml
-.run/Roundnote Review Lab.run.xml
-.run/Roundnote Verify.run.xml
-.run/Roundnote Web Build.run.xml
-.run/Roundnote Web Tests.run.xml
+.run/shift.gg DataGrip.run.xml
+.run/shift.gg Demo.run.xml
+.run/shift.gg Local.run.xml
+.run/shift.gg Qodana.run.xml
+.run/shift.gg Review Lab.run.xml
+.run/shift.gg Verify.run.xml
+.run/shift.gg Web Build.run.xml
+.run/shift.gg Web Tests.run.xml
 AGENTS.md
 AI_SHOWCASE.md
 LICENSE
@@ -48,14 +48,17 @@ tools/profile_backend.py
 tools/prompt_check.py
 tools/qodana.py
 tools/review_lab.py
-tools/roundnote.xml
+tools/shift.gg.xml
 tools/verify.py
 web/index.html
 web/package-lock.json
 web/package.json
 web/playwright.config.ts
 web/src/Coaching.tsx
+web/src/CoverArt.tsx
 web/src/Insights.tsx
+web/src/JumpMenu.tsx
+web/src/Loading.tsx
 web/src/Overview.tsx
 web/src/Panels.tsx
 web/src/Plot.tsx
@@ -71,9 +74,11 @@ web/src/cover.webp
 web/src/demo.json
 web/src/evidence.ts
 web/src/fictional.ts
+web/src/loading.css
 web/src/local.ts
 web/src/main.tsx
 web/src/model.ts
+web/src/navigation.css
 web/src/periods.css
 web/src/periods.test.ts
 web/src/periods.ts
@@ -91,10 +96,13 @@ web/tests/coaching.spec.ts
 web/tests/historical-review.spec.ts
 web/tests/integration.spec.ts
 web/tests/layout.spec.ts
+web/tests/loading.spec.ts
 web/tests/local.spec.ts
+web/tests/navigation.spec.ts
 web/tests/periods.spec.ts
 web/tests/plots.spec.ts
 web/tests/reference.ts
+web/tests/rendering.spec.ts
 web/tests/review.spec.ts
 web/tests/scouting.spec.ts
 web/tests/shell.spec.ts
