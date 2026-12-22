@@ -2,6 +2,7 @@ import { test, expect } from 'vitest'
 import { execFileSync } from 'node:child_process'
 import { overview, timing, profile } from './scouting'
 import { analyze, defaults } from './analyze'
+import { isLocalReview } from './local'
 import type { Review } from './model'
 import schema from '../../schema/review.json'
 import Ajv from 'ajv'
@@ -29,10 +30,13 @@ test.skipIf(!referenceEnabled(process.env))(
         cwd: '..',
         stdio: ['ignore', 'pipe', 'ignore'],
         encoding: 'utf8',
-        maxBuffer: 5e6,
+        maxBuffer: 10e6,
       }),
     )
     expect(new Ajv().validate(schema, review)).toBe(true)
+    expect(isLocalReview(review)).toBe(true)
+    expect(review.opponents?.length === review.rounds.length).toBe(true)
+    expect(review.rounds.some((r, i) => r.agents.length === 5 && review.opponents?.[i].agents.length === 5)).toBe(true)
     expect(review.rounds.every((r) => typeof r.won === 'boolean')).toBe(true)
     expect(review.rounds.some((r) => r.loadout != null && r.loadout > 0)).toBe(true)
     expect(review.rounds.some((r) => r.planted === true)).toBe(true)

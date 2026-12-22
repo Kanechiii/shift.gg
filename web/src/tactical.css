@@ -45,7 +45,7 @@
 .arena[data-pannable]:active { cursor: grabbing; }
 .plot { contain: paint; transform: translateZ(0); }
 
-/* A lineup exists only in the offline 5v5 review. */
+/* Shared lineup panel for generated and local reviews. */
 .lineups { grid-column: 1 / -1; width: 100%; min-width: 0; }
 .lineups summary, .squad h3, .squad h3 span {
   display: flex;
@@ -475,3 +475,27 @@ header { box-shadow: 0 1px 12px #25436806; }
   padding: 3px 7px;
   border-radius: var(--sg-radius-compact);
 }
+
+.lineupGame {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 4px;
+  font-size: var(--sg-type-meta);
+  color: var(--muted);
+}
+.lineupGame select {
+  flex: 1;
+  min-width: 0;
+  font: inherit;
+  border-radius: var(--sg-radius-control);
+  border: 1px solid var(--edge);
+  color: var(--sg-text);
+  background: var(--sg-surface-2);
+  padding: 6px;
+}
+.lineupGame select:disabled { opacity: 1; }
+.localSquad button { grid-template-columns: 32px minmax(0, 1fr) auto; }
+.localSquad h3, .localSquad strong, .duoProfile > div { min-width: 0; overflow-wrap: anywhere; }
+.localSquad h3 span { flex-shrink: 0; }
+.localSquad strong { text-transform: capitalize; }

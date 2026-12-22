@@ -1,7 +1,7 @@
 import { ThemeToggle } from './ThemeToggle'
 import { Detail } from './Detail'
 import { useReflow } from './reflow'
-import { Lineups } from './Lineups'
+import { illustrations, Lineups } from './Lineups'
 import { CoverArt } from './CoverArt'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
@@ -30,7 +30,7 @@ import {
   TriangleAlert,
   X,
 } from 'lucide-react'
-import { distance, abilities, analyze, defaults, gameKey, pool, selected, uniq } from './analyze'
+import { distance, abilities, analyze, defaults, gameKey, perspective, pool, selected, uniq } from './analyze'
 import type { Filters, Match } from './analyze'
 import { Compare, Operator, Utility, PeriodReport, date, title, takeaway, sideNames } from './Panels'
 import { periodLabels, splitGames, type Period } from './periods'
@@ -206,11 +206,11 @@ function Modal({
   )
 }
 function draftKey(f: Filters) {
-  return JSON.stringify([f.team, f.patch, [...f.matches].sort(), f.map, f.side, f.agent, f.ability, f.manual])
+  return JSON.stringify([f.focused?.game, f.team, f.patch, [...f.matches].sort(), f.map, f.side, f.agent, f.ability, f.manual])
 }
 
 export function ReviewPage({
-  review,
+  review: input,
   event,
   browse,
 }: {
@@ -218,11 +218,13 @@ export function ReviewPage({
   event?: string
   browse?: (trigger: HTMLButtonElement) => void
 }) {
+  const [f, setF] = useState(() => defaults(input))
+  const review = useMemo(() => perspective(input, f.focused?.game), [input, f.focused?.game])
+  const looks = useMemo(() => illustrations(input), [input])
   const local = review.source === 'local',
     source = local ? 'Local data' : 'Demo'
   const warningText = uniq(review.warnings).join(', ').replaceAll(' · ', ', ')
   const [mode, setMode] = useState<Mode>('Utility')
-  const [f, setF] = useState(() => defaults(review))
   const [dialog, setDialog] = useState<'' | 'help' | 'brief' | 'matches'>('')
   const [selectedKeys, mark] = useState<string[]>([])
   const [note, setNote] = useState('')
@@ -309,11 +311,15 @@ export function ReviewPage({
   }
   function change(patch: Partial<Filters>) {
     const next = { ...f, manual: null, ...patch }
-    const available = pool(review, next)
+    const target = perspective(input, next.focused?.game)
+    const available = pool(target, next)
     if (!available.some((r) => r.map === next.map)) next.map = available[0]?.map ?? ''
-    if (!abilities(selected(review, next)).some((c) => abilityKey(c) === abilityKey(next))) {
-      next.ability = ''
-      next.agent = ''
+    const onSide = selected(target, next)
+    const choices = abilities(onSide)
+    if (!choices.some((c) => abilityKey(c) === abilityKey(next))) {
+      const onRoster = next.focused && onSide.some(r => r.agents.includes(next.agent))
+      if (!onRoster) next.agent = ''
+      next.ability = onRoster ? choices.find(c => c.agent === next.agent)?.ability ?? '' : ''
     }
     // Keep drafts in this mounted sample only. Never carry one selection's evidence into another.
     const currentKey = draftKey(f)
@@ -360,7 +366,8 @@ export function ReviewPage({
     <>
       <div className="sourceLine">
         {local ? 'Local data. Keep private' : 'Fictional data'}, {event && event + ', '}
-        {team}, Patch {f.patch}, {f.matches.length} {f.matches.length === 1 ? 'match' : 'matches'}
+        {team}, Patch {f.patch}, {f.focused ? 'One game on ' + f.focused.label :
+          f.matches.length + (f.matches.length === 1 ? ' match' : ' matches')}
       </div>
       <h3>Team summary</h3>
       <p>
@@ -502,7 +509,7 @@ export function ReviewPage({
       ))}
     </>
   )
-  const props = { s, f, inspect, local }
+  const props = { s, f, inspect, local, looks }
   const excluded = Object.entries(
     scope.rows.reduce<Record<string, number>>((out, e) => {
       if (e.state === 'Excluded') out[e.reason] = (out[e.reason] ?? 0) + 1
@@ -552,7 +559,7 @@ export function ReviewPage({
               name="Ability"
               showName
               icon={<Activity />}
-              value={f.agent ? abilityKey(f) : ''}
+              value={f.ability ? abilityKey(f) : ''}
               onChange={(v) => {
                 if (v) {
                   const [agent, ability] = JSON.parse(v)
@@ -560,8 +567,8 @@ export function ReviewPage({
                 }
               }}
               options={[
-                ...(!f.agent
-                  ? [['', options.length ? 'Select ability' : 'No abilities'] as [string, string]]
+                ...(!f.ability
+                  ? [['', f.agent ? 'No recorded ability' : options.length ? 'Select ability' : 'No abilities'] as [string, string]]
                   : []),
                 ...options.map(
                   (c) => [abilityKey(c), title(c.agent) + ' (' + title(c.ability) + ')'] as [string, string],
@@ -569,11 +576,13 @@ export function ReviewPage({
               ]}
             />
           )}
-          <button className="reset" onClick={() => change(defaults(review))} aria-label="Reset filters">
+          <button className="reset" onClick={() => change({ ...defaults(input), focused: undefined })} aria-label="Reset filters">
             <RotateCcw size={15} />
             <span>Reset</span>
           </button>
-          {!local && mode === 'Utility' && <Lineups filters={f} change={change} />}
+          {mode === 'Utility' && (!local || looks) && (
+            <Lineups filters={f} change={change} rows={scope.rows} input={input} looks={looks} />
+          )}
           {mode !== 'Utility' && sectionLinks}
         </div>
         {mode !== 'Operator' && !f.agent && (
@@ -899,7 +908,7 @@ export function ReviewPage({
       </header>
       <main className="frame" data-view={mode} ref={workspace}>
         <div className="titleRow cover reviewCover">
-          <CoverArt duel={!local} />
+          <CoverArt duel />
           <Trace key={'trace-' + mode} mode={mode} />
           <div className="eyebrow">
             {event || (local ? 'Completed matches' : 'Aster Invitational')}
@@ -942,10 +951,16 @@ export function ReviewPage({
             )}
           </div>
         </div>
+        {f.focused && (
+          <div className="message draftNotice" role="status">
+            Reviewing one game on {f.focused.label}
+            <button onClick={() => change({ ...f.focused!.back, focused: undefined })}>Return to sample</button>
+          </div>
+        )}
         {previous && !selectedKeys.length && !note && (
           <div className="message draftNotice" role="status">
             Previous notes and marks saved in memory for this sample.
-            <button onClick={() => change(previous)}>Return to saved selection</button>
+            <button onClick={() => change({ focused: undefined, ...previous })}>Return to saved selection</button>
           </div>
         )}
         {review.warnings.length > 0 && (
@@ -1066,7 +1081,7 @@ export function ReviewPage({
                 Markers estimate where a cast started. They do not show where an ability landed.
                 Tab to the map and use the arrow keys to browse casts. Home and End jump to the first and last.
                 Press Enter or Space, or click a cast to move the five-metre area.
-                {!local && ' On touchscreens, tap a portrait to preview it and tap again to move the area.'}
+                {(!local || looks) && ' On touchscreens, tap a portrait to preview it and tap again to move the area.'}
               </p>
               <h3>Check what repeats</h3>
               <p>
@@ -1113,7 +1128,7 @@ export function ReviewPage({
                 memory. Return to that selection to restore them. Loading a new sample or reloading the page
                 clears all drafts.{' '}
                 {local
-                  ? 'Keep authorized records local. The character and energy prop are fictional and unrelated to match data.'
+                  ? 'Keep authorized records local. Portraits are illustrative keys for agents, never player identities. Select an agent to review one game. The grid shows measured coordinates without invented map features.'
                   : 'All teams, maps and events in this demo are fictional. Player and agent portraits are original illustrations.'}
               </p>
             </>

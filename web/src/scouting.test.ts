@@ -3,7 +3,7 @@ import Ajv from 'ajv'
 import schema from '../../schema/review.json'
 import { questions, reviewFocus } from './questions'
 import { test, expect } from 'vitest'
-import { analyze, defaults, pool } from './analyze'
+import { analyze, defaults, gameKey, perspective, pool } from './analyze'
 import { overview, timing, profile } from './scouting'
 import { fictional } from './fictional'
 import type { Review, Round } from './model'
@@ -51,6 +51,16 @@ with TemporaryDirectory(prefix='shift-gg-fiction-') as folder:
   expect(profile(s).economy.cutoff).toBe(650)
   expect(timing(s).map((band) => band.rows.length)).toEqual([96, 0, 0])
   expect(s.heldOut).toEqual({ hits: 12, qualified: 12 })
+  const away = review.opponents![0]
+  const game = perspective(review, gameKey(away))
+  const rival = { ...f, team: away.teamId, side: away.side, agent: 'Breeze', ability: 'gust' }
+  expect(overview(pool(game, rival)).results).toEqual({ yes: 11, known: 24, total: 24 })
+  const defense = analyze(game, rival)
+  expect(defense.points).toHaveLength(12)
+  expect(defense.points[0]).toMatchObject({ xy: [-1, 7], second: 2 })
+  expect(defense.points.every(p => p.round.teamId === away.teamId && p.round.side === 'defender')).toBe(true)
+  expect(analyze(game, { ...rival, side: 'attacker' }).points[0].xy).toEqual([-13, 7])
+  expect(analyze(game, { ...rival, team: f.team }).points).toHaveLength(0)
   expect(reviewFocus(s)).toMatchObject({ level: 'sensitive', link: undefined })
 }, 15000)
 

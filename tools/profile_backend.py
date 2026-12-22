@@ -49,6 +49,10 @@ def _fictional_series(sid: str, start: datetime):
         at = add(event('player-used-ability', '0', 'echo', id=rid))
         positions.append(dict(grid_event_id=rid, game_id='north', player_id='0', in_grid=True, ability='echo',
                               occurred_at=at, quality='ok', interpolated=dict(position=dict(x=number, y=0))))
+        away = add(event('player-used-ability', 'y1', 'gust', id='away-' + rid))
+        positions.append(dict(grid_event_id='away-' + rid, game_id='north', player_id='y1', in_grid=True,
+                              ability='gust', occurred_at=away, quality='ok',
+                              interpolated=dict(position=dict(x=-100 * number, y=500 + (number % 4) * 200))))
         add(event('round-ended-freezetime', rid, games=[live]))
         add(event('game-ended-round', 'north', rid))
     add(event('series-ended-game', 'series', 'north', [final]))
@@ -110,8 +114,8 @@ def _batch(root, ids):
         loaded = perf_counter()
         encode_review(review)
         done = perf_counter()
-        if (len(review.rounds) != 24 * n or review.warnings
-                or any(r['issue'] or not r['casts'] for r in review.rounds)):
+        if (review.warnings or len(review.rounds) != 24 * n or len(review.opponents) != 24 * n
+                or any(r['issue'] or not r['casts'] for r in review.rounds + review.opponents)):
             raise ValueError('Incomplete fictional benchmark.')
         # Compare traversal on the same payload, outside the response timing.
         payload = vars(review)

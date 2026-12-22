@@ -39,6 +39,9 @@ class Review:
     rounds: list[dict] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
+    # Aligned with rounds by series, session, game and round number. Keep team totals separate.
+    opponents: list[dict] = field(default_factory=list)
+
     def warn(self, diagnostic: Diagnostic):
         message = str(diagnostic)
         if message not in self.warnings:
@@ -210,6 +213,14 @@ def _live_round(segments, rid):
     return len(matches) == 1 and matches[0].get('finished') is False
 
 
+def _actors(team):
+    # Even a partial roster can expose an ambiguous actor shared by both teams.
+    players = team.get('players')
+    if not isinstance(players, list):
+        return set()
+    return {p['id'] for p in players if isinstance(p, dict) and isinstance(p.get('id'), str) and p['id'].strip()}
+
+
 def _roster(team):
     players = team.get('players')
     if not isinstance(players, list) or len(players) != 5:
@@ -221,6 +232,9 @@ def _roster(team):
         pid, character = player.get('id'), player.get('character')
         name = character.get('name') if isinstance(character, dict) else None
         if not isinstance(pid, str) or not pid or pid in roster or not isinstance(name, str) or not name:
+            return {}
+        if not pid.strip() or not name.strip() or any(name.strip().casefold() == n.strip().casefold()
+                                                      for n in roster.values()):
             return {}
         roster[pid] = name
     return roster
@@ -396,11 +410,14 @@ class Session:
             started_at, day = game_clock(g, starts)
             if started_at is None:
                 review.warn(Diagnostic.CLOCK)
+            # Resolve both perspectives from this exact final state, in the same streaming pass.
+            left, right = g['teams']
+            ambiguous = _actors(left) & _actors(right)
             for t in g['teams']:
-                if t['id'] != entry.team_id:
-                    continue
                 tid = t['id']
-                roster = _roster(t)
+                primary = tid == entry.team_id
+                team_name = entry.team if primary else entry.opponent_names[session, gid]
+                roster = {} if ambiguous else _roster(t)
                 agents = list(roster.values())
                 results = team_results(g['teams'], rounds, t)
                 mapped = False
@@ -424,7 +441,7 @@ class Session:
                     won, planted = results[rid]
                     if won is None:
                         review.warn(Diagnostic.RESULTS)
-                    if stock == 'unknown' or loadout is None:
+                    if primary and (stock == 'unknown' or loadout is None):
                         review.warn(Diagnostic.BUY)
                     seen = []
                     if valid and roster:
@@ -439,11 +456,11 @@ class Session:
                             seen.append(dict(agent=roster[actor], ability=ability, second=at - times['start'],
                                              quality='ok' if point is not None else None, point=point))
                     casts = points(seen)
-                    if any(cast['point'] is None for cast in casts):
+                    if primary and any(cast['point'] is None for cast in casts):
                         review.warn(Diagnostic.ORIGIN)
                     game_rows.append(dict(
                         key=json.dumps(['val', series, session, gid, rid, tid], separators=(',', ':')),
-                        match=series, game=gid, team=entry.team, teamId=tid,
+                        match=series, game=gid, team=team_name, teamId=tid,
                         date=day, startedAt=started_at, session=session,
                         patch=entry.patch, map=expected_map, number=r['sequenceNumber'], side=side,
                         won=won, planted=planted, loadout=loadout,
@@ -452,7 +469,7 @@ class Session:
                 if not mapped:
                     for row in game_rows:
                         row['issue'] = row['issue'] or SUPPLEMENT
-                review.rounds.extend(game_rows)
+                (review.rounds if primary else review.opponents).extend(game_rows)
 
 
 def _sessions(path, entry, supplement):
@@ -540,8 +557,9 @@ def _load_selected(root: Path, entries: list[Entry]) -> Review:
         included = {(r['session'], r['game']) for r in review.rounds[first:]}
         if entry.games.keys() - included:
             review.warn(Diagnostic.OMITTED)
-    review.rounds.sort(key=lambda r: (r['startedAt'] is None, r['startedAt'], r['match'],
-                                      r['session'], r['game'], r['number']))
+    for perspective in (review.rounds, review.opponents):
+        perspective.sort(key=lambda r: (r['startedAt'] is None, r['startedAt'], r['match'],
+                                        r['session'], r['game'], r['number']))
     return review
 
 

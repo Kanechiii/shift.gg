@@ -144,6 +144,7 @@
         ]
       }
     },
+    "opponents": { "$ref": "#/properties/rounds" },
     "warnings": {
       "type": "array",
       "items": {

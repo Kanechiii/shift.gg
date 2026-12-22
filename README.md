@@ -8,7 +8,7 @@
 
 From a source checkout, run `npm --prefix web ci` and `npm --prefix web run build`. Open `web/dist/index.html` and check for **Demo**. The page runs offline.
 
-Open **Lineups** in Utility. Aster GC and Cinder Club each have five players. Each row pairs a player on the left with their agent on the right. Choose a row to review that agent’s casts. Open the agent beside the map name for larger portraits and coverage in the active period. Choosing the opposing team flips the side for the same rounds. Map, patch and match selections stay in place. Reset returns to the first team. These profiles and illustrations appear only in the independent demo.
+Open **Lineups** in Utility. Aster GC and Cinder Club each have five players. Each row pairs a player on the left with their agent on the right. Choose a row to review that agent’s casts. Open the agent beside the map name for larger portraits and coverage in the active period. Choosing the opposing team flips the side for the same rounds. Map, patch and match selections stay in place. Reset returns to the first team. Only the independent demo pairs portraits with invented player handles.
 
 1. In **Team**, review results across the selected matches. Select **Meridian defense** to open its utility.
 2. In **Review focus**, choose **Open 7 exceptions**. The same area contains 21 of 30 earlier casts and 3 of 10 latest casts. **Could one cast change it?** checks whether the latest share could reach the earlier range.
@@ -25,7 +25,7 @@ The dashboard opens in light mode. Use the sun or moon in the top bar to change 
 
 Hover, focus or tap the team, patch, dates or team totals to see what the numbers cover. The rounded result in each evidence row shows the outcome and team loadout. Open it for context without changing the mark. Press Escape or tap outside to dismiss a preview.
 
-Hover or focus a portrait to identify the player and agent. The tooltip also shows when and where the cast happened. A badge counts nearby casts. The ring shows the share inside the area in coral and the rest in blue. Switch off **Agent portraits** beside Fit map to see exact locations. A group is anchored to one recorded cast. Clicking it places the area on that cast. On touchscreens, tap a portrait to preview it and tap again to place the area. Zoom in and drag the background to pan.
+Hover or focus a portrait to identify the agent. The tooltip also shows when and where the cast happened. A badge counts nearby casts. The ring shows the share inside the area in coral and the rest in blue. Switch off **Agent portraits** beside Fit map to see exact locations. A group is anchored to one recorded cast. Clicking it places the area on that cast. On touchscreens, tap a portrait to preview it and tap again to place the area. Zoom in and drag the background to pan.
 
 Tab enters the map once. Arrow keys cycle through visible casts. Home and End jump to the first and last. Enter or Space moves the area when selection is available. Cast details appear beside the portrait when space allows. On narrow or crowded maps and while zoomed, the readout stays below the map with the visible count and zoom controls. Press Escape on a focused cast to dismiss its details. Fit map restores all points.
 
@@ -33,11 +33,15 @@ Tab enters the map once. Arrow keys cycle through visible casts. Home and End ju
 
 From a configured environment, check the four-match reference with `python -m scout.preflight`. Run `python -m scout.serve` to launch the picker. The picker reads the series and game indexes before opening any compressed match files. Choose one event, team and patch, then one to eight completed matches. The limit keeps the local workload small. Canceling a selection preserves the current review. A failed import never substitutes the fictional example.
 
+In **Utility**, expand **Lineups**. The date selects a lineup to inspect. Select an agent to focus all views on one completed game. The other team shows the opposite side of those same rounds. **Return to sample** restores the wider selection and its draft. A single game supports cast inspection and zoom. Comparing games requires an earlier sample.
+
+Local portraits are original visual keys for agent names within the loaded sample. The dashboard omits player identities. An incomplete roster stays unavailable. The map shows estimated cast origins on a measured grid. Hover or focus for coordinates in metres. The fictional walls and area names stay in Demo.
+
 The local service binds to `127.0.0.1`. Use a trusted computer. Other processes on that computer can access the service. Keep reports and printed copies private. Stop with Ctrl+C. See [the walkthrough](SETUP.md) for access and setup.
 
 ### What the local service checks
 
-The picker and direct review use the same [review schema](schema/review.json). Each review covers one team and patch. A game is identified by match, session and game ID. Keep that identity when comparing rounds. A missing cast origin stays empty, and a confirmed zero loadout stays zero. Warnings cover the loaded sample. Each round’s issue explains its exclusion from utility analysis.
+The picker and direct review use the same [review schema](schema/review.json). The selected team and patch define the sample. The service pairs each row with the other team by match, session, game and round number. Each team has its own utility, economy and outcome observations. Totals count only the active team. A game is identified by match, session and game ID. Keep that identity when comparing rounds. A missing cast origin stays empty, and a confirmed zero loadout stays zero. Warnings cover the loaded sample. Each round’s issue explains its exclusion from utility analysis.
 
 The importer excludes a game if its final score still counts a reversed round. Conflicting buy-end times leave inventory, loadout and cast timing unknown. Independently verified results remain available. A cast can establish coverage only for its own team before buying ends. If two sessions match a single cast record, neither receives its position.
 

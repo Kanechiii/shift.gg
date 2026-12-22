@@ -15,7 +15,7 @@ from jsonschema import Draft7Validator, validators
 from zstandard import ZstdError
 
 from .catalog import BATCH_LIMIT, Catalog
-from .importer import ISSUES, MAX_SAFE_INTEGER, Diagnostic, Review, load
+from .importer import ISSUES, MAX_SAFE_INTEGER, ROSTER, Diagnostic, Review, load
 from .period import in_period
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -71,6 +71,11 @@ def _prepare_schema(schema):
 @cache
 def review_schema():
     schema = json.loads((PROJECT / 'schema' / 'review.json').read_text(encoding='utf-8'))
+    # Both arrays use exactly the same round contract. Inline this single local
+    # alias before preparing validators, leaving any other references to Draft 7.
+    fields = schema['properties']
+    if fields.get('opponents') == {'$ref': '#/properties/rounds'}:
+        fields['opponents'] = fields['rounds']
     return _prepare_schema(schema)
 
 
@@ -80,16 +85,38 @@ def encode_review(review: Review) -> bytes:
     if not review.rounds:
         raise ValueError('No completed rounds for this team. Check the dataset and series.')
     payload = dict(source=review.source, rounds=review.rounds, warnings=review.warnings)
+    if review.opponents:
+        payload['opponents'] = review.opponents
     # Schema exceptions include the offending values. Never surface those details.
     if not review_schema().is_valid(payload):
         raise ValueError('Invalid review structure.')
     if not set(review.warnings).issubset(Diagnostic):
         raise ValueError('Invalid review warning.')
+    paired = bool(review.opponents)
+    if paired and len(review.opponents) != len(review.rounds):
+        raise ValueError('Incomplete game perspectives.')
+    _check_rows(review.rounds, paired)
+    if len({(r['teamId'], r['patch']) for r in review.rounds}) != 1:
+        raise ValueError('Ambiguous review selection.')
+    if paired:
+        _check_rows(review.opponents, True)
+        keys = {r['key'] for r in review.rounds}
+        for home, away in zip(review.rounds, review.opponents, strict=True):
+            if (away['key'] in keys or home['teamId'] == away['teamId'] or home['side'] == away['side']
+                    or home.get('session', 1) != away.get('session', 1)
+                    or any(home.get(k) != away.get(k) for k in
+                           ('match', 'game', 'number', 'patch', 'map', 'date', 'startedAt'))
+                    or (home.get('won') is None) != (away.get('won') is None)
+                    or home.get('won') is not None and home['won'] == away['won']):
+                raise ValueError('Conflicting game perspectives.')
+    return json.dumps(payload, allow_nan=False, separators=(',', ':')).encode()
+
+
+def _check_rows(rows: list[dict], paired: bool):
     keys = set()
     numbers = set()
-    groups = set()
     labels = {}
-    for row in review.rounds:
+    for row in rows:
         if row['issue'] not in ISSUES:
             raise ValueError('Invalid round diagnostic.')
         if row['side'] == 'defender' and row.get('planted') is not None:
@@ -101,17 +128,20 @@ def encode_review(review: Review) -> bytes:
         session = row.get('session', 1)
         if max(session, row['number'], row.get('loadout') or 0) > MAX_SAFE_INTEGER:
             raise ValueError('Integer outside the supported range.')
-        # Mirror gameKey in web/src/analyze.ts, including its default session.
         game = row['match'], session, row['game']
-        label = row['map'], row['date'], row.get('startedAt')
+        label = row['map'], row['date'], row.get('startedAt'), row['teamId'], row['team']
+        if paired:
+            agents = [name.strip().casefold() for name in row['agents']]
+            if (agents and (len(agents) != 5 or len(set(agents)) != 5 or '' in agents)
+                    or not agents and ROSTER not in row['issue']):
+                raise ValueError('Invalid game lineup.')
+            label += (tuple(agents),)
         if labels.setdefault(game, label) != label:
             raise ValueError('Inconsistent game metadata.')
         keys.add(row['key'])
         numbers.add((game, row['number']))
-        groups.add((row['teamId'], row['patch']))
-    if len(groups) != 1 or len(keys) != len(review.rounds) or len(numbers) != len(keys):
+    if len(keys) != len(rows) or len(numbers) != len(keys):
         raise ValueError('Ambiguous review selection.')
-    return json.dumps(payload, allow_nan=False, separators=(',', ':')).encode()
 
 
 def encode_catalog(catalog: Catalog) -> bytes:
@@ -188,8 +218,8 @@ def make_server(review: Review | None, page: Path = PAGE, port: int = 8765, *, c
         meta += b'<meta name="shift-gg-picker" content="enabled">'
     template = page.read_bytes()
     # Reject a stale HTML bundle before it can silently display the fictional source.
-    if b'<head>' not in template or b'<meta name="shift-gg-build" content="1"' not in template:
-        raise ValueError('Rebuild the application to restore its source switch.')
+    if b'<head>' not in template or b'<meta name="shift-gg-build" content="2"' not in template:
+        raise ValueError('Rebuild the application to support paired local lineups.')
     html = template.replace(b'<head>', meta, 1)
     slot = BoundedSemaphore(1)
 

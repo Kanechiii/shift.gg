@@ -12,7 +12,7 @@ from scout.importer import Review
 from scout.serve import encode_review, make_server
 
 
-BUILD_HEAD = '<head><meta name="shift-gg-build" content="1"></head>'
+BUILD_HEAD = '<head><meta name="shift-gg-build" content="2"></head>'
 
 
 def example_cast(*, agent='Vesper', second=0, point=None):
@@ -764,9 +764,25 @@ def test_launcher_rejects_invalid_arguments_without_repeating_them(args, monkeyp
     assert 'fictional-private-marker' not in capsys.readouterr().err
 
 
-def test_incompatible_build_cannot_silently_show_the_fictional_app(tmp_path):
+@pytest.mark.parametrize('head', ['<head></head>', '<head><meta name="shift-gg-build" content="1"></head>'])
+def test_incompatible_build_cannot_silently_show_the_fictional_app(tmp_path, head):
     page = tmp_path / 'index.html'
-    page.write_text('<html><head></head><body>Stale UI</body></html>', encoding='utf-8')
+    page.write_text(f'<html>{head}<body>Stale UI</body></html>', encoding='utf-8')
     with pytest.raises(ValueError, match='Rebuild'):
         with make_server(Review(rounds=[example('example')]), page, 0):
             pass
+
+
+def test_both_teams_share_exactly_one_timeline_and_no_player_fields():
+    left = example()
+    left['agents'].extend(['Mist', 'Lumen', 'Dune', 'Quartz'])
+    right = dict(left, key='rival', teamId='b', team='Skybirds', side='attacker')
+    pair = Review(rounds=[left], opponents=[right])
+    assert json.loads(encode_review(pair))['opponents'] == [right]
+    for patch in [dict(teamId='a'), dict(key='chosen'), dict(side='defender'), dict(map='East'),
+                  dict(session=2), dict(number=2), dict(game='wrong'), dict(player='private-marker'),
+                  dict(agents=['Vesper'] * 5), dict(casts=[example_cast(agent='Unknown')])]:
+        with pytest.raises(ValueError):
+            encode_review(Review(rounds=[left], opponents=[right | patch]))
+    with pytest.raises(ValueError):
+        encode_review(Review(rounds=[left], opponents=[right, right]))

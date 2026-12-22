@@ -82,6 +82,32 @@ function round(v: unknown): v is Round {
   )
 }
 
+// A response is atomic. Never splice a different game or roster into a mounted review.
+function pairedRows(home: Round[], other: unknown, keys: Set<string>) {
+  if (!Array.isArray(other) || other.length !== home.length || !other.every(round)) return false
+  const games = new Map<string, string>()
+  return home.every((a, i) => {
+    const b: Round = other[i]
+    const game = gameKey(a)
+    if (game !== gameKey(b) || a.number !== b.number || a.patch !== b.patch || a.map !== b.map ||
+        a.date !== b.date || (a.startedAt ?? null) !== (b.startedAt ?? null) || a.teamId === b.teamId ||
+        a.side === b.side || keys.has(b.key) || (a.won == null ? b.won != null : b.won !== !a.won)) return false
+    keys.add(b.key)
+    const pair = [a, b]
+    const identity = JSON.stringify(pair.map(r => [r.teamId, r.team, r.agents, r.map, r.date, r.startedAt]))
+    if (games.has(game) && games.get(game) !== identity) return false
+    games.set(game, identity)
+    return pair.every(r => {
+      if (r.side === 'defender' && r.planted != null) return false
+      const agents = r.agents.map(name => name.trim().toLowerCase())
+      if (!agents.length) return !r.casts.length && r.issue.includes('Uncertain roster')
+      return agents.length === 5 && !agents.includes('') && new Set(agents).size === 5 &&
+        r.casts.every(c => r.agents.includes(c.agent)) &&
+        new Set(r.casts.map(c => JSON.stringify([c.agent, c.ability]))).size === r.casts.length
+    })
+  })
+}
+
 // Check the incoming JSON before replacing a mounted review and its unsaved draft.
 // The Python encoder remains responsible for interpreting the match evidence.
 export function isLocalReview(
@@ -102,5 +128,6 @@ export function isLocalReview(
     numbers.add(number)
     matches.add(row.match)
   }
+  if ('opponents' in value && !pairedRows(rounds, value.opponents, keys)) return false
   return !selection || matches.size === selection.count
 }

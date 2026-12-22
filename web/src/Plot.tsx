@@ -1,5 +1,6 @@
 import { memo, useState, useId, useLayoutEffect, useRef } from 'react'
 import { Minus, Plus, Scan, LocateFixed, RotateCcw, ScanFace } from 'lucide-react'
+import { tint } from './Lineups'
 import { teams } from './fictional'
 import portraits from './portraits.webp?inline'
 import type { PointerEvent } from 'react'
@@ -178,6 +179,7 @@ type Props = {
   local: boolean
   map: string
   agent: string
+  portrait?: number
   manual: boolean
   choose?: (xy: XY | null) => void
 }
@@ -281,7 +283,11 @@ function useCamera(left: number, top: number, width: number) {
   return layer
 }
 
-export function Plot({ points, center, all, local, map, agent, manual, choose }: Props) {
+function coordinates(p: Point) {
+  return 'X ' + p.xy[0].toFixed(2) + ' m   Y ' + p.xy[1].toFixed(2) + ' m'
+}
+
+export function Plot({ points, center, all, local, map, agent, portrait, manual, choose }: Props) {
   const [precise, setPrecise] = useState(false)
   const [zoom, changeZoom] = useState(1)
   const [pan, setPan] = useState<XY>([0, 0])
@@ -357,9 +363,9 @@ export function Plot({ points, center, all, local, map, agent, manual, choose }:
   const focus = focusState !== 'none' && entry?.round.key === focusedKey ? entry : null
   const hover = pointer && visible.includes(pointer) ? pointer : focusState !== 'quiet' ? focus : null
   const aimMarker = hover ?? focus
-  // Local samples stay anonymous. Only the demo has illustrated characters.
+  // Only demo markers may show a player handle. Local artwork keys refer to agents.
   const member = local ? undefined : teams.flatMap((team) => team.players).find((p) => p.agent === agent)
-  const face = member?.portrait ?? -1
+  const face = (local ? portrait : member?.portrait) ?? -1
   const size = (3.25 * u) / zoom
   const pins = !precise && face >= 0 ? groupPins(visible, size * 2.55) : null
   const group = hover && pins?.get(hover)
@@ -383,7 +389,7 @@ export function Plot({ points, center, all, local, map, agent, manual, choose }:
         <defs>
           {pins && (
             <pattern id={id + 'face'} patternUnits="userSpaceOnUse" x="-1" y="-1" width="2" height="2">
-              <image href={portraits} x={-2 * (face % 5)} y={-2 * Math.floor(face / 5)} width="10" height="4" />
+              <image href={portraits} x={-2 * (face % 5)} y={-2 * Math.floor((face % 10) / 5)} style={{ filter: tint(face) }} width="10" height="4" />
             </pattern>
           )}
           {['#ff6847', 'var(--cast-halo, #1687fb)'].map((color, i) => (
@@ -394,7 +400,7 @@ export function Plot({ points, center, all, local, map, agent, manual, choose }:
             </radialGradient>
           ))}
           {local && (
-            <pattern id={id + 'grid'} width="10" height="10" patternUnits="userSpaceOnUse">
+            <pattern id={id + 'grid'} y={2 * mid[1]} width="10" height="10" patternUnits="userSpaceOnUse">
               <path
                 d="M0 10V0H10"
                 fill="none"
@@ -451,7 +457,7 @@ export function Plot({ points, center, all, local, map, agent, manual, choose }:
               choose?.(p.xy)
             }
             const label = (interactive ? 'Centre on ' : 'Cast on ') + pointLabel(p, !!center)
-              + (member ? ', ' + member.player + ' as ' + member.agent : '')
+              + (member ? ', ' + member.player + ' as ' + member.agent : local ? ', ' + agent + ', ' + coordinates(p) : '')
               + (count > 1 ? ', ' + count + ' casts' + (center ? ', ' + inside + ' inside' : '') : '')
             return (
               <g
@@ -591,6 +597,7 @@ export function Plot({ points, center, all, local, map, agent, manual, choose }:
                   ? group.inside + ' of ' + group.total + ' inside'
                   : group.total + ' casts'}</strong>}
                 <br />{' '}
+                {local && <span>{coordinates(hover)} </span>}
                 <span>{hover.round.date}{hover.suffix}</span>{' '}<span>round {hover.round.number}</span>{' '}
                 <span>{center && (hover.inside ? 'Inside area' : 'Elsewhere')} +{hover.second.toFixed(1)} s</span>
               </span>

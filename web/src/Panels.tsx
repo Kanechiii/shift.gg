@@ -1,5 +1,5 @@
 import { useId, useState } from 'react'
-import { profileFor } from './Lineups'
+import { profileFor, sprite, tint } from './Lineups'
 import {
   BarChart3,
   ArrowUpRight,
@@ -44,6 +44,7 @@ type Props = {
   s: Summary
   f: Filters
   local: boolean
+  looks?: Map<string, number>
   inspect: (m?: Match, state?: string, inv?: string) => void
 }
 const chartColor = (n: number) => (n === 0 ? '#778495' : 'var(--sg-data-focus)')
@@ -196,6 +197,7 @@ export function Utility({
   s,
   f,
   local,
+  looks,
   inspect,
   choose,
   period,
@@ -215,7 +217,11 @@ export function Utility({
 }) {
   const [showProfile, setShowProfile] = useState(false)
   const profileId = useId()
-  const profile = local ? undefined : profileFor(f)
+  const portrait = looks?.get(f.agent)
+  const profile = !local ? profileFor(f) : portrait === undefined ? undefined : {
+    agent: title(f.agent), player: '', ability: title(f.ability) || 'No recorded ability',
+    team: scope.rows[0]?.round.team, backgroundPosition: sprite(portrait),
+  }
   const count = (key: Period) => (key === 'all' ? s.points.length : (periods?.[key].points.length ?? 0))
   const casts = (n: number) => n + (n === 1 ? ' cast' : ' casts')
   const latest = !!s.center && !s.manual && period !== 'earlier'
@@ -236,13 +242,13 @@ export function Utility({
             {profile ? (
               <button
                 className="profileTrigger"
-                aria-label={profile.player + ' as ' + profile.agent + ' profile'}
+                aria-label={(profile.player ? profile.player + ' as ' : '') + profile.agent + ' profile'}
                 aria-expanded={showProfile}
                 aria-controls={showProfile ? profileId : undefined}
                 onClick={() => setShowProfile((visible) => !visible)}
               >
-                <i className="agentPhoto" style={{ backgroundPosition: profile.backgroundPosition }} />
-                <span>{profile.player} as </span>{profile.agent}
+                <i className="agentPhoto" style={{ backgroundPosition: profile.backgroundPosition, filter: tint(portrait) }} />
+                {profile.player && <span>{profile.player} as </span>}{profile.agent}
                 <ChevronDown size={14} />
               </button>
             ) : 'Estimated cast origin'}
@@ -252,19 +258,19 @@ export function Utility({
           </span>
         </div>
         {profile && showProfile && (
-          <section className="duoProfile" key={profile.agent} id={profileId} aria-label="Player and agent">
+          <section className="duoProfile" key={profile.agent} id={profileId} aria-label={local ? 'Agent profile' : 'Player and agent'}>
             <div>
-              <i className="playerPhoto" style={{ backgroundPosition: profile.backgroundPosition }} />
-              <strong>{profile.player}</strong>
+              {profile.player && <i className="playerPhoto" style={{ backgroundPosition: profile.backgroundPosition, filter: tint(portrait) }} />}
+              <strong>{profile.player || sideNames[f.side]}</strong>
               {profile.team}
             </div>
             <div>
               <b>{periodLabels[period]}</b>
-              <strong>{scope.points.length} of {scope.eligible}</strong>
+              <strong>{scope.eligible ? scope.points.length + ' of ' + scope.eligible : '—'}</strong>
               Rounds located
             </div>
             <div>
-              <i className="agentPhoto" style={{ backgroundPosition: profile.backgroundPosition }} />
+              <i className="agentPhoto" style={{ backgroundPosition: profile.backgroundPosition, filter: tint(portrait) }} />
               <strong>{profile.agent}</strong>
               {profile.ability}
             </div>
@@ -295,11 +301,12 @@ export function Utility({
           </div>
         )}
         <Plot
-          key={JSON.stringify([f.map, f.side, f.matches, f.agent, f.ability, f.patch])}
+          key={JSON.stringify([f.focused?.game, f.team, f.map, f.side, f.matches, f.agent, f.ability, f.patch])}
           points={scope.points}
           all={s.points}
           map={f.map}
           agent={f.agent}
+          portrait={portrait}
           local={local}
           center={s.center}
           choose={choose}
@@ -317,7 +324,7 @@ export function Utility({
             {s.center ? 'Elsewhere' : 'Observed'} <b>{scope.points.length - scope.hits}</b>
           </button>
           <span className="keyHint">
-            {s.center ? 'Select a cast to move the area' : 'Select more games to compare'}
+            {s.center ? 'Select a cast to move the area' : f.focused ? 'Return to sample to compare games' : 'Select more games to compare'}
           </span>
         </div>
       </section>
@@ -561,7 +568,7 @@ export function Operator({
   )
 }
 
-export function Compare({ s, f, local, inspect }: Props) {
+export function Compare({ s, f, local, looks, inspect }: Props) {
   const ok = s.label !== 'Insufficient coverage'
   const flag = (g: Group) =>
     g.dominant && (
@@ -596,10 +603,12 @@ export function Compare({ s, f, local, inspect }: Props) {
                 <strong>{ok ? pct(g.hits, g.qualified) : '—'}</strong>
               </div>
               <Plot
+                key={JSON.stringify([f.focused?.game, f.team, f.map, f.side, f.matches, f.agent, f.ability])}
                 points={s.points.filter((p) => p.round.inventory === inv)}
                 all={s.points}
                 map={f.map}
                 agent={f.agent}
+                portrait={looks?.get(f.agent)}
                 local={local}
                 center={s.center}
                 manual={!!f.manual}

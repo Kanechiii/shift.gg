@@ -100,3 +100,19 @@ test('unknown observations are distinct from malformed positions and unsafe numb
   expect(accepts({ loadout: Number.MAX_SAFE_INTEGER + 1 })).toBe(false)
   expect(accepts({ session: 0 })).toBe(false)
 })
+
+test('paired observations stay on the same game, opposite sides and distinct team keys', () => {
+  const home = { ...row, agents: ['Mist', 'Lumen', 'Vesper', 'Dune', 'Quartz'], casts: [], side: 'attacker', won: true }
+  const away = { ...home, teamId: 'away', team: 'Skybirds', key: 'other', side: 'defender', won: false, planted: null }
+  const paired = { ...local, rounds: [home], opponents: [away] }
+  expect(validate(paired)).toBe(true)
+  expect(isLocalReview(paired)).toBe(true)
+  for (const opponents of [null, [], [home], [away, away], ...[
+    { session: 2 }, { number: 99 }, { map: 'else' }, { patch: 'changed' }, { teamId: home.teamId },
+    { key: home.key }, { side: home.side }, { won: true }, { planted: false }, { agents: [] },
+    { agents: [...away.agents.slice(1), 'quartz'] }, { casts: [{...row.casts[0], agent: 'Absent'}] },
+  ].map(change => [{...away, ...change}])]) expect(isLocalReview({ ...paired, opponents })).toBe(false)
+  expect(isLocalReview({ ...paired, opponents: [{ ...away, agents: [], issue: 'Uncertain roster' }] })).toBe(true)
+  expect(isLocalReview({ ...paired, rounds: [home, { ...home, key: 'h2', number: 2 }],
+    opponents: [away, { ...away, key: 'a2', number: 2, teamId: 'switched' }] })).toBe(false)
+})
