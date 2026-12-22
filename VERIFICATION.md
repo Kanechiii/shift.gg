@@ -71,7 +71,7 @@ In a separate Linux check, Codex started the command-line server with eight gene
 
 Codex reproduced incomplete responses, conflicting game identities and truncated compressed files using fictional inputs. A separate Chromium run at 390 and 1440 px exercised the Python picker, a failed import, a successful retry and draft recovery after canceling a failed change. All requests stayed on loopback.
 
-The importer limits each decompressed line to 1 MiB and retains only fields required to match and locate a cast. This internal limit has not been checked against licensed snapshots. Fictional regressions cover malformed games, missing freeze snapshots, oversized lines and a one-line benchmark exit at the access cutoff.
+The importer allows up to 16 MiB per decompressed event envelope when its opening brace falls within the first MiB. Ability supplements retain their 1 MiB limit. These are internal byte limits. The private reference check must confirm that the selected inputs fit. Generated tests compare both teams before and after expanding full snapshots, split a multibyte character across compressed frames at the limit and check rejection before JSON decoding one byte over the limit. Fictional regressions cover malformed games, missing freeze snapshots, oversized lines and a one-line benchmark exit at the access cutoff.
 
 ## Fictional performance checks
 

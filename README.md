@@ -45,7 +45,7 @@ The picker and direct review use the same [review schema](schema/review.json). T
 
 The importer excludes a game if its final score still counts a reversed round. Conflicting buy-end times leave inventory, loadout and cast timing unknown. Independently verified results remain available. A cast can establish coverage only for its own team before buying ends. If two sessions match a single cast record, neither receives its position.
 
-If a selection fails, check the two indexes and the selected files privately. A damaged final game triggers a warning. Every selected series must still contribute a completed round. Conflicting indexes, incomplete compressed streams and lines over 1 MiB block the import. Retry the selection or cancel to keep the current draft.
+If a selection fails, check the two indexes and the selected files privately. A damaged final game triggers a warning. Every selected series must still contribute a completed round. Conflicting indexes and incomplete compressed streams block the import. The importer accepts up to 16 MiB per decompressed event envelope and 1 MiB per ability supplement line. Oversized lines stop the entire selection. Retry the selection or cancel to keep the current draft.
 
 ## Read the numbers
 

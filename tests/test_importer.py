@@ -832,6 +832,66 @@ def test_line_limit_applies_before_parsing_even_across_frames(tmp_path, ending):
     assert [len(v) if isinstance(v, str) else v for v in stream(path)] == [len(first) - 1, 42]
 
 
+def test_large_full_state_keeps_both_teams_and_next_envelope(tmp_path):
+    from scout.serve import encode_review
+
+    events = scored()
+    save(tmp_path, events)
+    expected = encode_review(load(tmp_path, ['8']))
+    # Extra snapshot fields must not displace the freeze or the later final.
+    for item in (events[1], events[-1]):
+        snapshot_state(item)['unused'] = 'fictional-only-' * 160_000
+    save(tmp_path, events)
+    assert encode_review(load(tmp_path, ['8'])) == expected
+
+
+@pytest.mark.parametrize('ending', [b'', b'\n'])
+def test_event_envelope_byte_boundary_spans_frames_and_utf8(tmp_path, ending):
+    from scout.importer import stream
+
+    path = tmp_path / 'events.zst'
+    compress = zstandard.ZstdCompressor(write_checksum=True).compress
+    start = b' {"marker":"'
+    end = b'"}'
+    limit = 16 * 1024 * 1024
+    prefix = compress(start + b'x' * (limit - len(start) - len(end) - 2) + b'\xc3')
+    exact = prefix + compress(b'\xa9' + end + ending)
+    path.write_bytes(exact)
+    row, = stream(path, event_feed=True)
+    assert row['marker'].endswith('é')
+    del row
+    path.write_bytes(prefix + compress(b'\xa9x' + end + ending))
+    with pytest.raises(ValueError, match='line'):
+        list(stream(path, event_feed=True))
+    path.write_bytes(exact[:-1])
+    with pytest.raises(ValueError, match='Incomplete'):
+        list(stream(path, event_feed=True))
+
+
+def test_oversized_event_never_reaches_json_decoder(tmp_path, monkeypatch):
+    from scout import importer
+
+    save(tmp_path, scored())
+    path = tmp_path / 'val/events_8_grid.jsonl.zst'
+    compress = zstandard.ZstdCompressor().compress
+    # Force the limit crossing in a later frame with otherwise valid JSON.
+    frame = compress(b'x' * (1024 * 1024))
+    path.write_bytes(compress(b'{"unused":"') + frame * 16 + compress(b'"}'))
+    monkeypatch.setattr(importer.json, 'loads', lambda *_: pytest.fail('Parsed oversized event'))
+    with pytest.raises(ValueError, match='^Selected files are missing or unreadable[.]$'):
+        load(tmp_path, ['8'])
+
+
+def test_large_supplement_stays_blocked_and_private(tmp_path):
+    save(tmp_path, scored())
+    folder = tmp_path / 'val-ability-supplements'
+    folder.mkdir()
+    row = json.dumps({'unused': 'fictional-only-' * 90_000}).encode()
+    (folder / '8.jsonl.zst').write_bytes(zstandard.ZstdCompressor().compress(row))
+    with pytest.raises(ValueError, match='^Selected files are missing or unreadable[.]$'):
+        load(tmp_path, ['8'])
+
+
 def test_supplement_retains_only_join_and_observation_fields(tmp_path, monkeypatch):
     from scout import importer
 

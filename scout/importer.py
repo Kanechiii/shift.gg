@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from enum import StrEnum
 import json
 from pathlib import Path
+import re
 
 import zstandard as zstd
 
@@ -23,6 +24,10 @@ class Diagnostic(StrEnum):
 
 
 MAX_LINE_BYTES = 1024 * 1024
+# Full series snapshots can span multiple MiB. Only indexed event feeds
+# get the larger budget, and the object must start within the first MiB.
+MAX_ENVELOPE_BYTES = 16 * MAX_LINE_BYTES
+OBJECT_START = re.compile(rb'[ \t\r]*\{')
 # A few compressed bytes can expand to a full 128 KiB run-length block.
 # Keep individual decoder calls small so the line check runs during expansion.
 COMPRESSED_CHUNK_BYTES = 32
@@ -63,24 +68,37 @@ def iter_blocks(path):
         raise ValueError('Incomplete compressed stream.')
 
 
-def stream(path):
+def _parse_line(pending: bytearray):
+    # Release the bytes before allocating the object graph, including at EOF.
+    text = pending.decode('utf-8')
+    pending.clear()
+    return json.loads(text)
+
+
+def stream(path, *, event_feed=False):
+    limit = MAX_ENVELOPE_BYTES if event_feed else MAX_LINE_BYTES
     pending = bytearray()
     for block in iter_blocks(path):
         start = 0
         while start < len(block):
             newline = block.find(b'\n', start)
             end = len(block) if newline < 0 else newline
-            if len(pending) + (end - start) > MAX_LINE_BYTES:
+            size = len(pending) + (end - start)
+            if size > limit:
                 raise ValueError('Compressed input line exceeds the size limit.')
+            crossing = len(pending) <= MAX_LINE_BYTES < size
             pending.extend(block[start:end])
+            if crossing and not OBJECT_START.match(pending, 0, MAX_LINE_BYTES):
+                raise ValueError('Compressed input line exceeds the size limit.')
             if newline < 0:
                 break
-            if pending.strip():
-                yield json.loads(pending.decode('utf-8'))
-            pending.clear()
+            if pending and not pending.isspace():
+                yield _parse_line(pending)
+            else:
+                pending.clear()
             start = end + 1
-    if pending.strip():
-        yield json.loads(pending.decode('utf-8'))
+    if pending and not pending.isspace():
+        yield _parse_line(pending)
 
 
 def timestamp(value: object) -> float:
@@ -475,7 +493,7 @@ class Session:
 def _sessions(path, entry, supplement):
     session = Session(entry, 1, supplement)
     last = 0
-    for envelope in stream(path):
+    for envelope in stream(path, event_feed=True):
         if str(envelope['seriesId']) != entry.series:
             raise ValueError('Series ID mismatch')
         at = timestamp(envelope['occurredAt'])
