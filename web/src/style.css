@@ -179,7 +179,7 @@ h3 {
   margin: auto;
 }
 
-/* Application bar: identity and provenance, the four views, then guide, jump menu and brief. */
+/* Application bar: identity and provenance, the four views, then guide, theme, jump menu and brief. */
 header {
   position: sticky;
   top: 0;
@@ -189,8 +189,8 @@ header {
 }
 .top {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;
-  grid-template-areas: 'brand source nav help jump brief';
+  grid-template-columns: auto auto minmax(0, 1fr) repeat(4, auto);
+  grid-template-areas: 'brand source nav help theme jump brief';
   align-items: center;
   column-gap: var(--sg-space-3);
   height: var(--sg-header-h);
@@ -1393,15 +1393,15 @@ article {
   /* Two-row bar: identity with provenance beside review actions, then four equal view tabs. */
   .top {
     height: auto;
-    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    grid-template-columns: minmax(0, 1fr) repeat(4, auto);
     grid-template-areas:
-      'brand help jump brief'
-      'source help jump brief'
-      'nav nav nav nav';
+      'brand help theme jump brief'
+      'source help theme jump brief'
+      'nav nav nav nav nav';
     column-gap: 8px;
     padding-top: 10px;
   }
-  .brand {
+  header .brand {
     align-self: end;
   }
   header .source {

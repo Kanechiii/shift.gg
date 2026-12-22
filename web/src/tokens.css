@@ -74,3 +74,49 @@
   --sg-duration-base: 200ms;
   --sg-duration-dialog: 220ms;
 }
+
+/* Printing always uses the light palette. The page starts light even on dark systems. */
+@media screen {
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --sg-bg: #0c1119;
+    --sg-surface-0: #101721;
+    --sg-surface-1: #151e2a;
+    --sg-surface-2: #1c2837;
+    --sg-surface-3: #263649;
+    --sg-surface-inset: #101823;
+    --sg-border-deco: #29394d;
+    --sg-border-structure: #293849;
+    --sg-border-strong: #41536b;
+    --sg-border-control: #8297b3;
+    --sg-text: #f2f6fd;
+    --sg-text-secondary: #c3d1e3;
+    --sg-text-muted: #a5b8cf;
+    --sg-interactive: #82caff;
+    --sg-interactive-hover: #bbe2ff;
+    --sg-interactive-strong: #9bd4ff;
+    --sg-on-interactive: #091728;
+    --sg-focus: #8fe0ff;
+    --sg-data-focus: #ff957c;
+    --sg-data-other: #73d3ff;
+    --sg-data-unknown: #93a8bd;
+    --sg-success: #72deb7;
+    --sg-warning: #ffcc88;
+    --sg-error: #ff98ac;
+    --sg-hover: #8abfff12;
+    --sg-selected: #193450;
+    --sg-selected-strong: #224565;
+    --sg-warning-surface: #372c20;
+    --sg-warning-text: #ffda9c;
+    --sg-error-surface: #442130;
+    --sg-error-text: #ffb5c6;
+    --sg-unavailable: #a3b5ca;
+    --sg-shadow-panel: 0 3px 16px #02081533, 0 1px 3px #02081529;
+    --sg-glass: #192636f2;
+    --sg-shadow-pop: 0 12px 42px #01091580, 0 2px 6px #01091552;
+    --sg-trace-haze: #41c4ff29;
+    --sg-trace-light: #77d8ff;
+    --sg-rim-light: #56ceff40;
+    --sg-shadow-cyan: 0 2px 7px #020b1a3d, 0 1px 2px #020b1a2b;
+  }
+}

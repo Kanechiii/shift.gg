@@ -1,3 +1,4 @@
+import { ThemeToggle } from './ThemeToggle'
 import { CoverArt } from './CoverArt'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowRight, CalendarDays, Database, RotateCcw } from 'lucide-react'
@@ -23,6 +24,7 @@ function PickerFrame({ children, loading = false }: { children: ReactNode; loadi
         ) : (
           <span className="source">Local data</span>
         )}
+        {loading ? <span className="themeToggle shimmer" aria-hidden="true" /> : <ThemeToggle />}
       </div>
       <section className="card indexCard" aria-busy={loading}>
         <div className="cover titleRow">

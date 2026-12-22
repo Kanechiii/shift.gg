@@ -1,0 +1,89 @@
+.themeToggle {
+  grid-area: theme;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--sg-radius-control);
+  background: var(--sg-surface-2);
+  color: var(--sg-interactive);
+}
+.themeToggle:hover, .themeToggle:focus-visible {
+  color: var(--sg-interactive-hover);
+  background: var(--sg-selected-strong);
+}
+.pickerTop .themeToggle { margin-left: auto; }
+@media (max-width: 520px) {
+  .indexCard .coverArt {
+    mask-image: linear-gradient(90deg, transparent 10%, #0002 40%, #0005 56%, #000 83%);
+  }
+}
+.themeToggle .orb, .themeToggle .rays { transform-origin: 12px 12px; }
+.themeToggle[aria-checked=false] .orb { transform: scale(.59); }
+.themeToggle[aria-checked=false] .eclipse { transform: translate(8px, -8px); }
+.themeToggle[aria-checked=true] .rays { opacity: 0; transform: rotate(45deg) scale(.6); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .themeToggle :is(.orb, .rays, .eclipse) {
+    transition: transform 380ms var(--sg-ease-glide), opacity var(--sg-duration-base) var(--sg-ease);
+  }
+}
+.themeWave {
+  position: fixed;
+  z-index: 30;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: var(--sg-interactive);
+  pointer-events: none;
+}
+/* Avoid reblurring the page and interpolating every control during the wave. */
+body:has(> .themeWave) header { backdrop-filter: none; background: var(--sg-surface-0); }
+body:has(> .themeWave) button { transition: none; }
+@media print { .themeWave { display: none; } }
+@media (forced-colors: active) {
+  .themeToggle { border: 1px solid ButtonText; color: ButtonText; }
+  .themeToggle mask { forced-color-adjust: none; }
+}
+
+@media screen {
+  :root[data-theme='dark'] .cover {
+    background: linear-gradient(108deg, #121e2d 5%, #172f44 54%, #264967);
+  }
+  :root[data-theme='dark'] .coverArt::before {
+    background: linear-gradient(90deg, #172f44, #172f448c 22%, transparent 61%);
+  }
+  :root[data-theme='dark'] .reviewCover .detail:not(:hover, [aria-describedby]) {
+    background: var(--sg-surface-2);
+    box-shadow: var(--sg-shadow-cyan);
+  }
+  :root[data-theme='dark'] .shimmer::after { opacity: .25; }
+  :root[data-theme='dark'] dialog::backdrop { background: #02081399; }
+  :root[data-theme='dark'] .plot {
+    background-color: var(--sg-surface-inset);
+    background-image:
+      linear-gradient(#8aa5cb0c 1px, transparent 1px),
+      linear-gradient(90deg, #8aa5cb0c 1px, transparent 1px),
+      radial-gradient(ellipse at 50% 47%, #1b2b3d, #101923 76%);
+  }
+  :root[data-theme='dark'] .metricGrid {
+    background: radial-gradient(ellipse at 50% 47%, #192838, var(--sg-surface-inset));
+  }
+  :root[data-theme='dark'] .arena {
+    --lane-shadow: #101823;
+    --lane-outline: #64788f;
+    --lane: #354659;
+    --floor: #35475c;
+    --room-outline: #7a8ba0;
+    --site: #9ebcde;
+    --site-outline: #adc4df;
+    --wall-shadow: #101927;
+    --wall: #1c293b;
+    --wall-outline: #8195ab;
+    --crate: #223247;
+    --crate-outline: #8599af;
+    --steps: #bbcee2;
+    --cast-halo: #4fcaff;
+    --area-stroke: var(--sg-data-focus);
+  }
+  :root[data-theme='dark'] .areaName { fill: #d1dfef; stroke: #1b293c; }
+  :root[data-theme='dark'] .areaName[data-site] { fill: #fff; }
+}

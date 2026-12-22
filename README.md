@@ -21,7 +21,9 @@ Open **Jump to** with the search icon, Ctrl+K or ⌘K. Type part of a destinatio
 
 In the view selector, use Left and Right to move focus or Home and End to jump to either end. Enter or Space opens the focused view. Selecting the current view returns to the top and keeps the evidence filters. The interface follows your system’s reduced motion preference.
 
-The dashboard opens in light mode. Hover, focus or tap the team, patch, dates or team totals to see what the numbers cover. The rounded result in each evidence row shows the outcome and team loadout. Open it for context without changing the mark. Press Escape or tap outside to dismiss a preview.
+The dashboard opens in light mode. Use the sun or moon in the top bar to change themes in the picker or review. The setting lasts until reload. Printed briefs stay light.
+
+Hover, focus or tap the team, patch, dates or team totals to see what the numbers cover. The rounded result in each evidence row shows the outcome and team loadout. Open it for context without changing the mark. Press Escape or tap outside to dismiss a preview.
 
 Hover or focus a portrait to identify the player and agent. The tooltip also shows when and where the cast happened. A badge counts nearby casts. The ring shows the share inside the area in coral and the rest in blue. Switch off **Agent portraits** beside Fit map to see exact locations. A group is anchored to one recorded cast. Clicking it places the area on that cast. On touchscreens, tap a portrait to preview it and tap again to place the area. Zoom in and drag the background to pan.
 

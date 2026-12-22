@@ -116,7 +116,7 @@ const Arena = memo(function Arena({ name, all }: { name: string; all: Point[] })
   return (
     <g className="floorPlan" aria-hidden="true">
       <g transform={transform}>
-        {['#d4dfeb', '#7d94ae', '#f6faff'].map((color, i) => (
+        {['var(--lane-shadow, #d4dfeb)', 'var(--lane-outline, #7d94ae)', 'var(--lane, #f6faff)'].map((color, i) => (
           <g key={color} fill="none" stroke={color} strokeWidth={[8.1, 6.6, 6.1][i]}>
             {lanes.map((d) => (
               <path key={d} d={d} />
@@ -124,10 +124,10 @@ const Arena = memo(function Arena({ name, all }: { name: string; all: Point[] })
           </g>
         ))}
         {rooms.map((d) => (
-          <path key={d} d={d} fill="#f9fcff" stroke="#90a6be" strokeWidth=".21" />
+          <path key={d} d={d} fill="var(--floor, #f9fcff)" stroke="var(--room-outline, #90a6be)" strokeWidth=".21" />
         ))}
         {lanes.map((d) => (
-          <path key={d} d={d} stroke="#f9fcff" strokeWidth="5.85" fill="none" />
+          <path key={d} d={d} stroke="var(--floor, #f9fcff)" strokeWidth="5.85" fill="none" />
         ))}
         {[
           [13, 16, 18, 14],
@@ -140,17 +140,17 @@ const Arena = memo(function Arena({ name, all }: { name: string; all: Point[] })
             y={y}
             width={w}
             height={h}
-            fill="#709ed8"
+            fill="var(--site, #709ed8)"
             fillOpacity=".085"
-            stroke="#6990b4"
+            stroke="var(--site-outline, #6990b4)"
             strokeWidth=".16"
             strokeDasharray=".7 .52"
           />
         ))}
-        <path d={walls} transform="translate(.45 .7)" fill="#b0c1d3" />
-        <path d={walls} fill="#d4e1ee" stroke="#7894b2" strokeWidth=".2" />
-        <path d={boxes} fill="#d0deee" stroke="#7790a9" strokeWidth=".14" />
-        <path d={stairs} fill="none" stroke="#738ea6" opacity=".5" strokeWidth=".18" />
+        <path d={walls} transform="translate(.45 .7)" fill="var(--wall-shadow, #b0c1d3)" />
+        <path d={walls} fill="var(--wall, #d4e1ee)" stroke="var(--wall-outline, #7894b2)" strokeWidth=".2" />
+        <path d={boxes} fill="var(--crate, #d0deee)" stroke="var(--crate-outline, #7790a9)" strokeWidth=".14" />
+        <path d={stairs} fill="none" stroke="var(--steps, #738ea6)" opacity=".5" strokeWidth=".18" />
       </g>
       {areas(name, all).map(([x, y, t], i) => (
         <text
@@ -386,7 +386,7 @@ export function Plot({ points, center, all, local, map, agent, manual, choose }:
               <image href={portraits} x={-2 * (face % 5)} y={-2 * Math.floor(face / 5)} width="10" height="4" />
             </pattern>
           )}
-          {['#ff6847', '#1687fb'].map((color, i) => (
+          {['#ff6847', 'var(--cast-halo, #1687fb)'].map((color, i) => (
             <radialGradient key={color} id={id + i}>
               <stop stopColor={color} stopOpacity=".85" />
               <stop offset=".34" stopColor={color} stopOpacity=".47" />
@@ -432,7 +432,7 @@ export function Plot({ points, center, all, local, map, agent, manual, choose }:
             <g
               transform={'translate(' + active.join(' ') + ')'}
               fill="none"
-              stroke="#c63e21"
+              stroke="var(--area-stroke, #c63e21)"
               strokeWidth={0.22 * u}
             >
               <circle r="5" strokeDasharray={0.7 * u + ' ' + 0.48 * u} />
@@ -516,7 +516,7 @@ export function Plot({ points, center, all, local, map, agent, manual, choose }:
                     transform={'scale(' + size + ')'}
                   >
                     <g className="portraitFace">
-                      <circle r="1.12" fill="white" stroke="var(--sg-data-other)" strokeWidth=".09" />
+                      <circle r="1.12" fill="var(--sg-surface-1)" stroke="var(--sg-data-other)" strokeWidth=".09" />
                       {inside > 0 && (
                         <circle r="1.12" fill="none" stroke="var(--sg-data-focus)" strokeWidth=".1" pathLength={count}
                           strokeDasharray={inside + ' ' + (count - inside)} transform="rotate(-90)" />
@@ -524,7 +524,7 @@ export function Plot({ points, center, all, local, map, agent, manual, choose }:
                       <circle r="1" fill={'url(#' + id + 'face)'} />
                       {count > 1 && (
                         <g className="pinTotal">
-                          <circle cx=".88" cy="-.86" r=".55" stroke="white" strokeWidth=".055" />
+                          <circle cx=".88" cy="-.86" r=".55" stroke="var(--sg-surface-1)" strokeWidth=".055" />
                           <text x=".88" y="-.86" dy=".34em" textAnchor="middle" fontSize=".68" fontWeight="750">
                             {count}
                           </text>

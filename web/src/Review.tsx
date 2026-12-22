@@ -1,3 +1,4 @@
+import { ThemeToggle } from './ThemeToggle'
 import { Detail } from './Detail'
 import { useReflow } from './reflow'
 import { Lineups } from './Lineups'
@@ -861,6 +862,7 @@ export function ReviewPage({
           >
             <HelpCircle />
           </button>
+          <ThemeToggle />
           <JumpMenu
             items={[
               ...(mode === 'Team' ? [] : [

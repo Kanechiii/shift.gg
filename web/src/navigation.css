@@ -45,7 +45,7 @@
   nav button { font-size: var(--sg-type-meta); }
 }
 .briefShort { display: none; }
-@media (max-width: 380px) {
+@media (max-width: 460px) {
   .top { column-gap: 5px; }
   .brief > svg { display: none; }
   .briefShort { display: inline; }
