@@ -21,7 +21,7 @@ function PickerFrame({ children, loading = false }: { children: ReactNode; loadi
         {loading ? (
           <span className="source" role="status">Loading matches…</span>
         ) : (
-          <span className="source"><i />Local data</span>
+          <span className="source">Local data</span>
         )}
       </div>
       <section className="card indexCard" aria-busy={loading}>
@@ -164,7 +164,7 @@ function Picker({
               .map(([id, name]) => (
                 <option key={id} value={id}>
                   {name}
-                  {[...teams.values()].filter((v) => v === name).length > 1 ? ' · ' + id : ''}
+                  {[...teams.values()].filter((v) => v === name).length > 1 ? ', ' + id : ''}
                 </option>
               ))}
           </select>
@@ -212,7 +212,7 @@ function Picker({
               {date(item.date, true)}
             </span>
             <span>{item.stage || 'Completed'}</span>
-            <strong>{item.maps.map(title).join(' · ')}</strong>
+            <strong>{item.maps.map(title).join(', ')}</strong>
           </label>
         ))}
       </div>

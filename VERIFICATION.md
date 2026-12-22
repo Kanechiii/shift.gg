@@ -51,6 +51,10 @@ The test allows only the page, catalog and selection requests. It checks for bro
 
 On Linux, Playwright also passed 98 tests each in Firefox and WebKit. The six tests that generate PDF files ran in Chromium only. A separate axe-core 4.14.1 scan found no violations in the four offline views and the brief dialog at 390 and 1440 px using WCAG A and AA rules through 2.2. Hands-on checks remain open below.
 
+### Reading the dashboard
+
+Open the demo with a dark system preference and check that the dashboard still starts in light mode. Hover or focus a team total, then press Escape. Open a round result and confirm that its checkbox stays unchanged. On a phone, tap a portrait once to inspect the cast and again to place a manual area. Restore the automatic area before comparing periods.
+
 ## Coaching checks
 
 The fictional Meridian case links nine earlier exceptions and three latest repeats. The 320 px browser test opens those rounds after changing filters. A separate test checks the order of six suggested rounds and clears the suggestions after manual placement.

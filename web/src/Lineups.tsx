@@ -36,7 +36,7 @@ export function Lineups({ filters, change }: { filters: Filters; change: (patch:
       <details ref={panel}>
         <summary ref={trigger}>
           <strong>Lineups</strong>
-          <span>{selected?.player} · {selected?.agent}</span>
+          <span>{selected?.player} as {selected?.agent}</span>
           <b>5v5</b>
           <ChevronDown size={15} />
         </summary>
@@ -60,7 +60,7 @@ export function Lineups({ filters, change }: { filters: Filters; change: (patch:
                     aria-pressed={active}
                     data-player={player}
                     data-agent={agent}
-                    title={player + ' · ' + agent + ' · ' + ability}
+                    title={player + ' as ' + agent + ' using ' + ability}
                     onClick={() => {
                       if (!active) change({ team: team.id, side, agent, ability })
                       if (!matchMedia(wide).matches && panel.current) {

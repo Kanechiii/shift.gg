@@ -4,8 +4,8 @@
   gap: var(--sg-space-4);
   padding: 12px var(--sg-panel-inset);
   margin-bottom: 16px;
-  background: linear-gradient(105deg, #152630, var(--card) 45%);
-  border-color: #2a414d;
+  background: linear-gradient(105deg, var(--sg-selected), var(--card) 45%);
+  border-color: var(--sg-border-structure);
 }
 .focusLabel,
 .coachFocus button {
@@ -39,12 +39,12 @@
 .coachFocus button {
   min-height: 40px;
   padding: 0 14px;
-  background: #1c303b;
-  border: 1px solid #345665;
+  background: var(--sg-selected);
+  border: 1px solid var(--sg-border-strong);
   border-radius: var(--sg-radius-surface);
 }
 .coachFocus button:hover {
-  background: #254354;
+  background: var(--sg-selected-strong);
   box-shadow: var(--sg-shadow-cyan);
 }
 @media (max-width: 880px) {
@@ -94,15 +94,15 @@
   gap: 12px;
   text-align: left;
   padding: 14px 18px;
-  border: 1px solid #303743;
+  border: 1px solid var(--sg-border-structure);
   border-radius: var(--sg-radius-surface);
   margin-top: 8px;
-  background: #1a2029;
+  background: var(--sg-surface-1);
 }
 .loadoutRow:hover,
 .loadoutRow[aria-pressed='true'] {
   border-color: var(--aqua);
-  background: #192834;
+  background: var(--sg-selected-strong);
 }
 .loadoutRow small,
 .loadoutRate > span {
@@ -117,7 +117,7 @@
 }
 .loadoutRate {
   font-size: 13px;
-  color: #c8d2de;
+  color: var(--sg-text-secondary);
 }
 .loadoutRate strong {
   font-size: 18px;

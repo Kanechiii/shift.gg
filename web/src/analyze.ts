@@ -163,7 +163,7 @@ function gameOrder(rounds: Round[], review: Review, { team, patch }: Filters) {
     for (const [date, games] of days) {
       const known = knownOrder(date, games)
       const keys = known ? [...games.values()].sort(compareGames).map(gameKey) : [...games.keys()].sort()
-      keys.forEach((key, i) => labels.set(key, known ? ' · G' + (i + 1) : ' · Game ' + alias(i)))
+      keys.forEach((key, i) => labels.set(key, known ? ' G' + (i + 1) : ' Game ' + alias(i)))
     }
   }
   return { labels, ordered }

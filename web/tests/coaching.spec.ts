@@ -5,9 +5,9 @@ test('the automatic focus opens exactly its latest evidence and respects manual 
 }) => {
   await page.goto('/')
   const focus = page.getByRole('region', { name: 'Review focus' })
-  await expect(focus).toContainText('3/10')
+  await expect(focus).toContainText('3 of 10')
   await expect(focus).toContainText('60–80%')
-  await expect(focus).toContainText('40/44')
+  await expect(focus).toContainText('40 of 44')
   await page.getByRole('button', { name: 'Earlier games, 30 casts' }).click()
   await focus.getByRole('button', { name: 'Open 7 exceptions' }).press('Enter')
   await expect(page.getByTestId('evidence-count')).toHaveText('7 rounds')
@@ -59,9 +59,9 @@ test('Operator loadout groups link to all contributing rounds and clear with the
   await expect(bands).toContainText('13,800')
   const lower = bands.getByRole('button', { name: /Below median/ })
   const upper = bands.getByRole('button', { name: /At or above median/ })
-  await expect(lower).toContainText('12/21')
-  await expect(lower).toContainText('6/12')
-  await expect(upper).toContainText('2/21')
+  await expect(lower).toContainText('12 of 21')
+  await expect(lower).toContainText('6 of 12')
+  await expect(upper).toContainText('2 of 21')
   await expect(upper).toContainText('2 unknown inventory')
   await expect(upper).toContainText('0 unknown results')
   await expect(upper).toContainText('Small sample')
@@ -118,9 +118,9 @@ test('coaches can trace the supporting and contrary casts on a narrow screen wit
   await page.getByRole('button', { name: 'Latest game, 10 casts' }).click()
   await page.getByLabel('Inventory', { exact: true }).selectOption('unknown')
   for (const [topic, summary, action, total] of [
-    ['How strong is the evidence?', '4/4 games', 'Check coverage', 40],
+    ['How strong is the evidence?', '4 of 4 games', 'Check coverage', 40],
     ['Across other matches?', '3 higher, 0 tied, 0 lower', 'Check other matches', 30],
-    ['What challenges the change?', '9/30 earlier', 'Review counterexamples', 12],
+    ['What challenges the change?', '9 of 30 earlier', 'Review counterexamples', 12],
   ] as const) {
     await q.getByRole('button', { name: topic }).press('Enter')
     await expect(q).toContainText(summary)
@@ -143,7 +143,7 @@ test('ranked examples preserve pair order and all automatic advice clears on a m
   await q.getByRole('button', { name: 'Open ranked pairs' }).click()
   const rows = page.locator('.eRow.row')
   await expect(rows).toHaveCount(6)
-  await expect(rows.locator('span:nth-child(3)')).toHaveText(['R04', 'R20', 'R15', 'R17', 'R19', 'R15'])
+  await expect(rows.locator('.roundCode')).toHaveText(['R04', 'R20', 'R15', 'R17', 'R19', 'R15'])
   await expect(page.getByTestId('print')).toContainText('2026-11-02 R4')
   await page.locator('svg.arena g[aria-label]').first().press('Enter')
   await expect(page.getByRole('button', { name: 'Clear evidence group' })).toHaveCount(0)
@@ -191,18 +191,18 @@ test('review brief separates suggested examples, marked rounds and notes on a si
   for (const view of [page.getByRole('dialog'), paper]) {
     for (const text of [
       'Review focus',
-      '3/10 inside',
+      '3 of 10 inside',
       '60–80%',
       '20–40%',
       'Timing spread',
       'Median distance',
-      'Practice topic · Suggested examples',
-      'Nov 2, 2026 · R4',
-      'Nov 16, 2026 · R20',
+      'Suggested practice examples',
+      'Nov 2, 2026, R4',
+      'Nov 16, 2026, R20',
       '13,800',
-      '12/21',
-      '2/21',
-      '6/12',
+      '12 of 21',
+      '2 of 21',
+      '6 of 12',
       'Small sample',
       'Marked rounds (2)',
     ]) {
@@ -225,9 +225,9 @@ test('brief drops suggested practice and automatic comparisons for a manual area
   await page.locator('svg.arena g[aria-label]').first().press('Enter')
   await page.getByRole('button', { name: 'How consistent were casts?' }).click()
   const paper = page.getByTestId('print')
-  await expect(paper).toContainText('Review focus · Exploratory selection', { timeout: 1500 })
+  await expect(paper).toContainText('Review focus. Exploratory selection', { timeout: 1500 })
   await expect(paper).not.toContainText(/Practice topic|Median distance|range comparison unchanged/)
-  await expect(paper).toContainText('Manual area · Exploratory')
+  await expect(paper).toContainText('Manual area (Exploratory)')
   await expect(paper).toContainText('13,800')
 })
 
@@ -257,11 +257,11 @@ test('tied timing leaders open both bands and clear the previous evidence filter
   await page.goto('/')
   await page.getByLabel('Map', { exact: true }).selectOption('Forge')
   await page.getByLabel('Side', { exact: true }).selectOption('attacker')
-  await page.getByLabel('Ability', { exact: true }).selectOption({ label: 'Orbit · Smoke' })
+  await page.getByLabel('Ability', { exact: true }).selectOption({ label: 'Orbit (Smoke)' })
   await page.getByLabel('Inventory', { exact: true }).selectOption('unknown')
   const q = page.getByRole('region', { name: 'Review questions' })
   await q.getByRole('button', { name: 'When were casts recorded?' }).click()
-  await expect(q).toContainText('tied at 12/24')
+  await expect(q).toContainText('tied at 12 of 24')
   await q.getByRole('button', { name: 'Review timing' }).press('Enter')
   await expect(page.getByTestId('evidence-count')).toHaveText('24 rounds')
   await expect(page.getByLabel('Inventory', { exact: true })).toHaveValue('All')
@@ -284,11 +284,11 @@ test('return to saved selection survives multiple empty selections and targets t
   await page.keyboard.press('Escape')
   await side.selectOption('attacker')
   await expect(back).toBeVisible()
-  await ability.selectOption({ label: 'Orbit · Smoke' })
+  await ability.selectOption({ label: 'Orbit (Smoke)' })
   await expect(back).toBeVisible()
   await back.click()
   await expect(side).toHaveValue('defender')
-  await expect(ability.locator('option:checked')).toHaveText('Vesper · Tripwire')
+  await expect(ability.locator('option:checked')).toHaveText('Vesper (Tripwire)')
   await expect(marked).toBeChecked()
   await expect(back).toHaveCount(0)
   await brief.click()
@@ -300,7 +300,7 @@ test('return to saved selection survives multiple empty selections and targets t
   await brief.click()
   await page.getByLabel('Coach note').fill('More recent note')
   await page.keyboard.press('Escape')
-  await ability.selectOption({ label: 'Orbit · Smoke' })
+  await ability.selectOption({ label: 'Orbit (Smoke)' })
   await side.selectOption('defender')
   await back.click()
   await expect(side).toHaveValue('attacker')

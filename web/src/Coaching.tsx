@@ -27,7 +27,7 @@ export function ReviewFocus({
             <p>{reason}</p>
           </details>
         ) : (
-          <p>{coverage} · {reason}</p>
+          <p>{coverage}. {reason}</p>
         )}
       </div>
       {link && (
@@ -53,9 +53,9 @@ function Rate({
     <span className="loadoutRate">
       <span>{label}</span>
       <strong>{pct(value.yes, value.known)}</strong>
-      {value.known ? ' ' + value.yes + '/' + value.known : ' Unavailable'}
+      {value.known ? ' ' + value.yes + ' of ' + value.known : ' Unavailable'}
       <small>
-        {value.known > 0 && value.known < 10 && 'Small sample · '}
+        {value.known > 0 && value.known < 10 && 'Small sample, '}
         {value.total - value.known} unknown {unknown}
       </small>
     </span>
@@ -108,7 +108,7 @@ export function Loadouts({
 }
 
 export function example(e: Evidence) {
-  return `${date(e.round.date, true)}${e.suffix} · R${e.round.number} · +${e.cast!.second.toFixed(1)} s`
+  return `${date(e.round.date, true)}${e.suffix}, R${e.round.number} at +${e.cast!.second.toFixed(1)} s`
 }
 
 export function PracticeTopic({ plan, open }: { plan: Practice; open: (group: EvidenceGroup) => void }) {
@@ -143,7 +143,7 @@ export function PracticeTopic({ plan, open }: { plan: Practice; open: (group: Ev
 
 function fraction(value: Count) {
   if (!value.known) return 'unavailable'
-  return value.yes + '/' + value.known + (value.known < 10 ? '*' : '')
+  return value.yes + ' of ' + value.known + (value.known < 10 ? '*' : '')
 }
 
 export function LoadoutBrief({ economy }: { economy: Economy }) {
@@ -155,15 +155,15 @@ export function LoadoutBrief({ economy }: { economy: Economy }) {
   return (
     <>
       <p>
-        <b>Team loadout · median {cutoff.toLocaleString('en-US')}</b>
-        {small && ' · * Small sample (under 10 known rounds)'}
+        <b>Team loadout median {cutoff.toLocaleString('en-US')}</b>
+        {small && '. * Small sample (under 10 known rounds)'}
       </p>
       {groups.map(({ label, possession, outcomes }) => (
         <p key={label}>
-          {label} · Operator present {fraction(possession)} · Wins with {fraction(outcomes.with)} · Wins
+          {label} had Operator present {fraction(possession)}, wins with {fraction(outcomes.with)}, wins
           without {fraction(outcomes.without)}
           {possession.total > possession.known &&
-            ' · ' + (possession.total - possession.known) + ' unknown inventory'}
+            ', ' + (possession.total - possession.known) + ' unknown inventory'}
         </p>
       ))}
     </>
@@ -173,9 +173,9 @@ export function LoadoutBrief({ economy }: { economy: Economy }) {
 export function PracticeBrief({ plan }: { plan: Practice }) {
   return (
     <section className="practiceBrief">
-      <h3>Practice topic · Suggested examples</h3>
+      <h3>Suggested practice examples</h3>
       <p>{plan.prompt}</p>
-      <p>{plan.rows.map((row) => example(row) + ' (' + row.state + ')').join(' / ')}</p>
+      <p>{plan.rows.map((row) => example(row) + ' (' + row.state + ')').join('. ')}</p>
     </section>
   )
 }

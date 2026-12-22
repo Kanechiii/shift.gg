@@ -1,3 +1,4 @@
+import { Detail } from './Detail'
 import { useReflow } from './reflow'
 import { Lineups } from './Lineups'
 import { CoverArt } from './CoverArt'
@@ -33,8 +34,8 @@ import type { Filters, Match } from './analyze'
 import { Compare, Operator, Utility, PeriodReport, date, title, takeaway, sideNames } from './Panels'
 import { periodLabels, splitGames, type Period } from './periods'
 import { contrast, practice } from './contrast'
-import type { Review, Side } from './model'
-import { overview, timing, profile, facts, type EvidenceGroup } from './scouting'
+import type { Review, Round, Side } from './model'
+import { overview, timing, profile, facts, roundFacts, type EvidenceGroup } from './scouting'
 import { Loadouts, LoadoutBrief, PracticeTopic, PracticeBrief, ReviewFocus } from './Coaching'
 import { consistencyText, questions, reviewFocus, topics, type Topic } from './questions'
 import { CastTiming, Possession, ReviewQuestions } from './Insights'
@@ -109,7 +110,7 @@ function Select({
 }) {
   const t = options.find((x) => x[0] === value)?.[1] ?? 'Unavailable'
   return (
-    <label className="select" title={name + ' · ' + t}>
+    <label className="select" title={name + ', ' + t}>
       {icon}
       {showName && (
         <span className="selectName" aria-hidden="true">
@@ -136,6 +137,26 @@ export function Mark() {
     </svg>
   )
 }
+function RoundFacts({ round }: { round: Round }) {
+  const { result, plant, loadout } = roundFacts(round)
+  return (
+    <Detail className="roundFacts" detail={
+      <>
+        <b>Round {round.number} on {title(round.map)}</b>
+        <span>{sideNames[round.side]} on {date(round.date, true)}</span>
+        <span>{round.loadout == null ? 'Team loadout unavailable' : 'Team loadout at buy end'}
+          {round.loadout != null && <strong>{round.loadout.toLocaleString('en-US')}</strong>}
+        </span>
+        <span>{labels[round.inventory]}</span>
+      </>
+    }>
+      <b data-result={round.won ?? undefined}>{result}</b>
+      {plant && <span>{plant}</span>}
+      <span>{loadout}</span>
+    </Detail>
+  )
+}
+
 function Team() {
   return (
     <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
@@ -198,6 +219,7 @@ export function ReviewPage({
 }) {
   const local = review.source === 'local',
     source = local ? 'Local data' : 'Demo'
+  const warningText = uniq(review.warnings).join(', ').replaceAll(' · ', ', ')
   const [mode, setMode] = useState<Mode>('Utility')
   const [f, setF] = useState(() => defaults(review))
   const [dialog, setDialog] = useState<'' | 'help' | 'brief' | 'matches'>('')
@@ -336,43 +358,43 @@ export function ReviewPage({
   const briefSummary = useMemo(() => (
     <>
       <div className="sourceLine">
-        {local ? 'Local data · Keep private' : 'Fictional data'} · {event && event + ' · '}
-        {team} · Patch {f.patch} · {f.matches.length} {f.matches.length === 1 ? 'match' : 'matches'}
+        {local ? 'Local data. Keep private' : 'Fictional data'}, {event && event + ', '}
+        {team}, Patch {f.patch}, {f.matches.length} {f.matches.length === 1 ? 'match' : 'matches'}
       </div>
       <h3>Team summary</h3>
       <p>
         {totals.games} {totals.games === 1 ? 'game' : 'games'} across {totals.maps.length}{' '}
-        {totals.maps.length === 1 ? 'map' : 'maps'} · {totals.results.total} rounds. Round wins ·{' '}
-        {totals.results.known ? totals.results.yes + '/' + totals.results.known : 'Unavailable'}. Attack
-        plants · {totals.plants.known ? totals.plants.yes + '/' + totals.plants.known : 'Unavailable'}. Mean
-        team loadout · {totals.loadout.mean?.toLocaleString('en-US') ?? 'Unavailable'} ({totals.loadout.known}{' '}
+        {totals.maps.length === 1 ? 'map' : 'maps'}, {totals.results.total} rounds. Round wins,{' '}
+        {totals.results.known ? totals.results.yes + ' of ' + totals.results.known : 'Unavailable'}. Attack
+        plants {totals.plants.known ? totals.plants.yes + ' of ' + totals.plants.known : 'Unavailable'}. Mean
+        team loadout {totals.loadout.mean?.toLocaleString('en-US') ?? 'Unavailable'} ({totals.loadout.known}{' '}
         observed).
       </p>
-      {review.warnings.length > 0 && <p>{uniq(review.warnings).join(' · ')}</p>}
+      {review.warnings.length > 0 && <p>{warningText}</p>}
       <h3>
-        {title(f.map)} · {sideNames[f.side]} ·{' '}
+        {title(f.map)} on {sideNames[f.side]},{' '}
         {f.ability ? title(f.agent) + ' ' + title(f.ability) : 'No ability selected'}
       </h3>
       <p>
-        <b>Review focus · {focus.headline}.</b>{' '}
+        <b>Review focus. {focus.headline}.</b>{' '}
         {!s.center || (!s.manual && !s.heldOut) ? takeaway(s) : focus.reason}{' '}
         {topic !== 'quality' && findings.quality.answer}
       </p>
       <p>
         {periods
-          ? (f.manual ? 'Manual area · Exploratory' : 'Automatic area') +
-            ' · 5 m radius · ' +
+          ? (f.manual ? 'Manual area (Exploratory)' : 'Automatic area') +
+            ', 5 m radius, ' +
             s.hits +
-            '/' +
+            ' of ' +
             s.points.length +
             ' qualifying rounds inside across all selected games. '
           : ''}
         {s.points.length > 0 &&
-          'Cast timing · ' + bands.map((b) => b.label + ' (' + b.rows.length + ')').join(' · ')}
+          'Cast timing, ' + bands.map((b) => b.label + ' (' + b.rows.length + ')').join(', ')}
       </p>
       {periods && <PeriodReport periods={periods} manual={s.manual} />}
       {periods && !s.manual && topic !== 'consistency' && (
-        <p>Earlier → latest · {consistencyText(periods)}</p>
+        <p>Earlier → latest, {consistencyText(periods)}</p>
       )}
       <div className="briefRows">
         {s.matches.map((m) => (
@@ -383,9 +405,9 @@ export function ReviewPage({
             </b>
             <span>
               {s.center && m.qualified
-                ? m.hits + '/' + m.qualified + ' inside'
+                ? m.hits + ' of ' + m.qualified + ' inside'
                 : m.eligible
-                  ? m.qualified + '/' + m.eligible + ' reliable'
+                  ? m.qualified + ' of ' + m.eligible + ' reliable'
                   : 'No eligible rounds'}
             </span>
           </div>
@@ -401,7 +423,7 @@ export function ReviewPage({
         {stats.possession.known
           ? 'Operator present in ' +
             stats.possession.yes +
-            '/' +
+            ' of ' +
             stats.possession.known +
             ' known rounds at buy end.'
           : 'Possession unavailable.'}{' '}
@@ -412,10 +434,10 @@ export function ReviewPage({
         const wins = stats.outcomes[key as keyof typeof labels]
         return (
           <p key={key}>
-            {text} · {g.total} rounds ·{' '}
-            {wins.known ? wins.yes + '/' + wins.known + ' won' : 'results unavailable'} ·{' '}
-            {g.eligible ? g.qualified + '/' + g.eligible + ' coverage' : 'no eligible casts'}
-            {s.center && g.qualified ? ' · ' + g.hits + '/' + g.qualified + ' inside' : ''}
+            {text}, {g.total} rounds,{' '}
+            {wins.known ? wins.yes + ' of ' + wins.known + ' won' : 'results unavailable'},{' '}
+            {g.eligible ? g.qualified + ' of ' + g.eligible + ' coverage' : 'no eligible casts'}
+            {s.center && g.qualified ? ', ' + g.hits + ' of ' + g.qualified + ' inside' : ''}
           </p>
         )
       })}
@@ -424,7 +446,7 @@ export function ReviewPage({
         return (
           g.dominant && (
             <p key={k}>
-              {labels[k]} · {date(g.dominant.date)}
+              {labels[k]}, {date(g.dominant.date)}
               {g.dominant.suffix} supplied {g.dominant.hits} of {g.hits} in-area casts.
             </p>
           )
@@ -435,12 +457,12 @@ export function ReviewPage({
         {s.label === 'Insufficient coverage'
           ? 'Operator comparison unavailable. '
           : s.warning
-            ? 'Operator comparison · ' + s.warning + '. '
+            ? 'Operator comparison, ' + s.warning + '. '
             : ''}
         Estimated cast origins only. Unknown inventory is separate. These counts cannot establish cause.
       </p>
     </>
-  ), [local, source, event, team, f, totals, review.warnings, focus, s, topic, findings, periods, bands, plan, stats])
+  ), [local, source, event, team, f, totals, review.warnings, warningText, focus, s, topic, findings, periods, bands, plan, stats])
   const brief = (editable: boolean) => (
     <>
       {briefSummary}
@@ -473,8 +495,8 @@ export function ReviewPage({
             </button>
           )}
           {date(e.round.date)}
-          {e.suffix} · Round {e.round.number} · {e.state} · {labels[e.round.inventory]} · {facts(e.round)}
-          {e.cast?.point && ' · +' + e.cast.second.toFixed(1) + 's'}
+          {e.suffix}, Round {e.round.number}, {e.state}, {labels[e.round.inventory]}, {facts(e.round)}
+          {e.cast?.point && ' at +' + e.cast.second.toFixed(1) + 's'}
         </p>
       ))}
     </>
@@ -541,7 +563,7 @@ export function ReviewPage({
                   ? [['', options.length ? 'Select ability' : 'No abilities'] as [string, string]]
                   : []),
                 ...options.map(
-                  (c) => [abilityKey(c), title(c.agent) + ' · ' + title(c.ability)] as [string, string],
+                  (c) => [abilityKey(c), title(c.agent) + ' (' + title(c.ability) + ')'] as [string, string],
                 ),
               ]}
             />
@@ -633,8 +655,8 @@ export function ReviewPage({
               </small>
             </h2>
             <p className="evHint">
-              {title(f.map)} · {sideNames[f.side]} ·{' '}
-              {marked.length ? marked.length + ' marked in brief' : 'Mark rounds to add them to the brief'}
+              {sideNames[f.side]} on {title(f.map)}.{' '}
+              {marked.length ? marked.length + ' marked in brief' : 'Mark rounds to add them to the brief.'}
             </p>
           </div>
           <div className="filters">
@@ -647,7 +669,7 @@ export function ReviewPage({
             {group && (
               <button
                 className="matches"
-                aria-label={'Clear evidence group · ' + group.label}
+                aria-label={'Clear evidence group, ' + group.label}
                 onClick={() => setGroup(null)}
               >
                 {group.label} <X size={15} />
@@ -715,7 +737,7 @@ export function ReviewPage({
         </div>
         {excluded.length > 0 && (
           <div className="exclusions">
-            Excluded from coverage · {excluded.map(([k, v]) => k + ' (' + v + ')').join(' · ')}
+            Excluded from coverage, {excluded.map(([k, v]) => k.replaceAll(' · ', ', ') + ' (' + v + ')').join(', ')}
           </div>
         )}
         <div className="eRow eHead">
@@ -728,10 +750,19 @@ export function ReviewPage({
           <span>Evidence</span>
         </div>
         {filtered.slice(0, limit).map(({ round: r, suffix, cast, state: what, reason }) => (
-          <label className={'eRow row ' + (selectedKeys.includes(r.key) ? 'marked' : '')} key={r.key}>
+          <div
+            className={'eRow row ' + (selectedKeys.includes(r.key) ? 'marked' : '')}
+            key={r.key}
+            onClick={(e) => {
+              // React also bubbles clicks from the preview portalled to the document body.
+              const target = e.target
+              if (!(target instanceof Element) || !e.currentTarget.contains(target) || target.closest('button,input')) return
+              e.currentTarget.querySelector('input')?.click()
+            }}
+          >
             <input
               type="checkbox"
-              aria-label={`Mark round ${r.number} ${r.date}${suffix} · Side ${sideNames[r.side]} · Inventory ${labels[r.inventory]} · Cast origin ${what}`}
+              aria-label={`Mark round ${r.number} ${r.date}${suffix}, Side ${sideNames[r.side]}, Inventory ${labels[r.inventory]}, Cast origin ${what}`}
               checked={selectedKeys.includes(r.key)}
               onChange={() => {
                 toggle(r.key)
@@ -754,14 +785,14 @@ export function ReviewPage({
               {what}
             </span>
             <small>
-              <span className="roundFacts">{facts(r)}</span>
-              {reason}
-              {cast?.point ? ' · +' + cast.second.toFixed(1) + 's' : ''}
-              {cast?.point &&
-                s.center &&
-                ' · ' + distance(cast.point, s.center).toFixed(1) + ' m from centre'}
+              <RoundFacts round={r} />
+              <span className="castFacts">
+                {reason && !(cast?.point && s.center) && <span>{reason.replaceAll(' · ', ', ')}</span>}
+                {cast?.point && <span>+{cast.second.toFixed(1)}s</span>}
+                {cast?.point && s.center && <span>{distance(cast.point, s.center).toFixed(1)} m from centre</span>}
+              </span>
             </small>
-          </label>
+          </div>
         ))}
         {!filtered.length && (
           <p className="blank" role="status">
@@ -800,7 +831,6 @@ export function ReviewPage({
             shift.gg
           </div>
           <span className={local ? 'source local' : 'source'}>
-            <i aria-hidden="true" />
             {source}
           </span>
           <nav
@@ -870,17 +900,34 @@ export function ReviewPage({
           <CoverArt duel={!local} />
           <Trace key={'trace-' + mode} mode={mode} />
           <div className="eyebrow">
-            <span className="line" />{' '}
             {event || (local ? 'Completed matches' : 'Aster Invitational')}
           </div>
           <h1 key={mode}>{headings[mode]}</h1>
           <div className="scope">
-            <span className="team">
+            <Detail className="team" detail={
+              <>
+                <b>{team}</b>
+                <span>{totals.results.total} rounds across {totals.games} {totals.games === 1 ? 'game' : 'games'}</span>
+                <span>Rounds won<strong>{totals.results.known
+                  ? totals.results.yes + ' of ' + totals.results.known
+                  : 'Unknown'}</strong></span>
+              </>
+            }>
               {!local && <Team />}
               {team}
-            </span>
-            <span className="patch">Patch {f.patch}</span>
-            {range && <span className="range">{range}</span>}
+            </Detail>
+            <Detail className="patch" detail={
+              <><b>Maps on patch {f.patch}</b><span>{mapOptions.map(title).join(', ')}</span></>
+            }>Patch {f.patch}</Detail>
+            {range && (
+              <Detail className="range" detail={
+                <>
+                  <b>Selected dates</b>
+                  <span>{range}</span>
+                  <span>Matches selected<strong>{f.matches.length} of {matchIds.length}</strong></span>
+                </>
+              }>{range}</Detail>
+            )}
             <button className="matches" onClick={() => setDialog('matches')}>
               <CalendarDays size={16} />
               {f.matches.length} {f.matches.length === 1 ? 'match' : 'matches'}
@@ -902,7 +949,7 @@ export function ReviewPage({
         {review.warnings.length > 0 && (
           <div className="message">
             <TriangleAlert size={16} aria-hidden="true" />
-            <span>{uniq(review.warnings).join(' · ')}</span>
+            <span>{warningText}</span>
           </div>
         )}
         {mode === 'Team' && (
@@ -930,7 +977,7 @@ export function ReviewPage({
               <>
                 <span className="footNote">
                   {marked.length} marked {marked.length === 1 ? 'round' : 'rounds'}
-                  {note ? ' · Note added' : ''}
+                  {note ? ', Note added' : ''}
                 </span>
                 <button
                   className="action"
@@ -964,7 +1011,7 @@ export function ReviewPage({
           {dialog === 'matches' ? (
             <>
               <p>
-                {team} · {source}
+                {team}, {source}
               </p>
               <Select
                 name="Patch"
@@ -1014,9 +1061,10 @@ export function ReviewPage({
               </p>
               <h3>Start with a location</h3>
               <p>
-                Each dot is the estimated origin of the first reliable pre-round cast. It does not show where
-                an ability landed. Tab to the map and use arrow keys to browse visible dots. Home and End jump
-                to the first and last. Select a dot with Enter, Space or a click to move the five-metre area.
+                Markers estimate where a cast started. They do not show where an ability landed.
+                Tab to the map and use the arrow keys to browse casts. Home and End jump to the first and last.
+                Press Enter or Space, or click a cast to move the five-metre area.
+                {!local && ' On touchscreens, tap a portrait to preview it and tap again to move the area.'}
               </p>
               <h3>Check what repeats</h3>
               <p>
@@ -1081,14 +1129,14 @@ export function ReviewPage({
                 />
               </label>
               <p className="noteHint" id="noteHint">
-                Prints with the brief · Kept in memory for this selection only · {note.length}/700
+                Printed with the brief. Saved in memory for this selection only. {note.length} of 700 characters
               </p>
             </>
           )}
         </Modal>
       )}
       <article data-testid="print">
-        <h1>shift.gg · Review brief</h1>
+        <h1>shift.gg review brief</h1>
         {brief(false)}
         {note && (
           <>

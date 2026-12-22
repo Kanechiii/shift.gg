@@ -9,13 +9,13 @@ const readText = (path: string) => readFileSync(path, 'utf8').replaceAll('\r\n',
 test('chart buttons announce the visible results as well as their context', async ({ page }) => {
   await page.goto('/')
   const button = (name: string) => page.getByRole('button', { name })
-  await expect.soft(button('Inspect Nov 2')).toHaveAccessibleName(/Inspect Nov 2 7\/10.*S1/)
+  await expect.soft(button('Inspect Nov 2')).toHaveAccessibleName(/Inspect Nov 2 7 of 10.*S1/)
   await page.getByRole('button', { name: 'Team', exact: true }).click()
-  await expect.soft(button('Review Basin attack')).toHaveAccessibleName(/14\/33 0 unknown/)
+  await expect.soft(button('Review Basin attack')).toHaveAccessibleName(/14 of 33 0 unknown/)
   await page.getByRole('button', { name: 'Operator', exact: true }).click()
-  await expect.soft(button('Meridian defense')).toHaveAccessibleName(/14\/42 2 unknown/)
-  await expect.soft(button('Show rounds with Operator')).toHaveAccessibleName(/50% won · 7\/14/)
-  await expect(button('Review possession on Nov 2')).toHaveAccessibleName(/Nov 2 3\/10/)
+  await expect.soft(button('Meridian defense')).toHaveAccessibleName(/14 of 42 2 unknown/)
+  await expect.soft(button('Show rounds with Operator')).toHaveAccessibleName(/50% won 7 of 14/)
+  await expect(button('Review possession on Nov 2')).toHaveAccessibleName(/Nov 2 3 of 10/)
 })
 
 test('standalone file runs offline with a fictional label on screen and paper', async ({ page, context }) => {

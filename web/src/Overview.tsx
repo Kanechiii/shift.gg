@@ -1,3 +1,4 @@
+import { Detail } from './Detail'
 import { ArrowUpRight, CalendarDays, ChartNoAxesCombined, Shield, Swords } from 'lucide-react'
 import { gameKey } from './analyze'
 import { title, date, pct, sideNames } from './Panels'
@@ -15,32 +16,51 @@ export function TeamOverview({
   return (
     <>
       <section className="teamTotals card" aria-label="Team totals">
-        <div>
+        <Detail className="total" detail={
+          <>
+            <b>Games by map</b>
+            {maps.map((m) => <span key={m.map}>{title(m.map)}<strong>{m.games}</strong></span>)}
+          </>
+        }>
           Games played<strong>{games}</strong>
-          <small>
-            {maps.length} {maps.length === 1 ? 'map' : 'maps'} · {results.total} rounds
-          </small>
-        </div>
-        <div>
+          <small>{maps.length} {maps.length === 1 ? 'map' : 'maps'} with {results.total} rounds</small>
+        </Detail>
+        <Detail className="total" detail={
+          <>
+            <b>Round results</b>
+            <span>{results.yes} won</span>
+            <span>{results.known - results.yes} lost</span>
+            <span>{results.total - results.known} unknown</span>
+          </>
+        }>
           Rounds won<strong>{pct(results.yes, results.known)}</strong>
-          <small>
-            {results.known ? results.yes + '/' + results.known + ' known' : 'No results'} ·{' '}
-            {results.total - results.known} unknown
+          <small>{results.known ? results.yes + ' of ' + results.known + ' known' : 'No results'}
+            {results.total > results.known && ', ' + (results.total - results.known) + ' unknown'}
           </small>
-        </div>
-        <div>
+        </Detail>
+        <Detail className="total" detail={
+          <>
+            <b>{plants.total} attacking rounds</b>
+            <span>{plants.yes} with a plant</span>
+            <span>{plants.known - plants.yes} without a plant</span>
+            <span>{plants.total - plants.known} unknown</span>
+          </>
+        }>
           Plants on attack<strong>{pct(plants.yes, plants.known)}</strong>
-          <small>
-            {plants.known ? plants.yes + '/' + plants.known + ' known' : 'No results'} ·{' '}
-            {plants.total - plants.known} unknown
+          <small>{plants.known ? plants.yes + ' of ' + plants.known + ' known' : 'No results'}
+            {plants.total > plants.known && ', ' + (plants.total - plants.known) + ' unknown'}
           </small>
-        </div>
-        <div>
+        </Detail>
+        <Detail className="total" detail={
+          <>
+            <b>Loadout at buy end</b>
+            <span>Average team value including equipped items.</span>
+            <span>Rounds without a value<strong>{results.total - loadout.known}</strong></span>
+          </>
+        }>
           Mean team loadout<strong>{loadout.mean?.toLocaleString('en-US') ?? '—'}</strong>
-          <small>
-            {loadout.known}/{results.total} rounds at buy end
-          </small>
-        </div>
+          <small>{loadout.known} of {results.total} rounds at buy end</small>
+        </Detail>
       </section>
       <div className="teamGrid">
         <section className="card op">
@@ -82,14 +102,14 @@ export function TeamOverview({
                   >
                     <span>
                       <span className="srOnly">Review {title(m.map)} {sideNames[side].toLowerCase()} </span>
-                      <b>{pct(t.yes, t.known)}</b> {t.known ? t.yes + '/' + t.known : ''}{' '}
+                      <b>{pct(t.yes, t.known)}</b> {t.known ? t.yes + ' of ' + t.known : ''}{' '}
                       <ArrowUpRight size={14} />
                     </span>
                     <span className="bar">
                       <i style={{ width: t.known ? pct(t.yes, t.known) : 0 }} />
                     </span>
                     <small>
-                      {t.known && t.known < 10 ? 'Small sample · ' : ''}
+                      {t.known && t.known < 10 ? 'Small sample, ' : ''}
                       {t.total - t.known} unknown
                     </small>
                   </button>
@@ -116,10 +136,10 @@ export function TeamOverview({
               <div className="historyGame" key={gameKey(first)}>
                 <div>
                   <span>
-                    {date(first.date)} · Game {i + 1}
+                    {date(first.date)}, Game {i + 1}
                   </span>
                   <b>{title(first.map)}</b>
-                  <strong>{wins.known ? wins.yes + '/' + wins.known + ' won' : 'Unknown'}</strong>
+                  <strong>{wins.known ? wins.yes + ' of ' + wins.known + ' won' : 'Unknown'}</strong>
                 </div>
                 <div
                   className="strip"
@@ -137,9 +157,9 @@ export function TeamOverview({
                       title={
                         'R' +
                         r.number +
-                        ' · ' +
+                        ', ' +
                         sideNames[r.side] +
-                        ' · ' +
+                        ', ' +
                         (r.won == null ? 'Unknown' : r.won ? 'Won' : 'Lost')
                       }
                     />
@@ -152,7 +172,7 @@ export function TeamOverview({
                       <button key={side} onClick={() => open(first.map, side, gameKey(first))}>
                         {sideNames[side]} <b>{n}</b>
                         <span className="srOnly">
-                          {n === 1 ? 'round' : 'rounds'} · Game {i + 1} · {title(first.map)}
+                          {n === 1 ? 'round' : 'rounds'}, Game {i + 1}, {title(first.map)}
                         </span>
                         <ArrowUpRight size={14} aria-hidden="true" />
                       </button>

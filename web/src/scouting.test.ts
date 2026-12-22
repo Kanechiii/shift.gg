@@ -169,13 +169,13 @@ test('no inventory readings give an unknown denominator', () => {
 test('review questions identify exceptions, show the sample and link to real evidence in the example', () => {
   const s = analyze(fictional, defaults(fictional))
   const q = questions(s)
-  expect(q.area.answer).toContain('21/30')
-  expect(q.area.answer).toContain('3/10')
+  expect(q.area.answer).toContain('21 of 30')
+  expect(q.area.answer).toContain('3 of 10')
   expect(q.area.link?.game).toEqual(s.matches.at(-1))
   expect(q.area.link?.state).toBe('Elsewhere')
   expect(q.timing.link?.band).toBe(0)
   expect(q.inventory.answer).toContain('unknown')
-  expect(q.quality.answer).toContain('40/44')
+  expect(q.quality.answer).toContain('40 of 44')
 })
 
 test('sparse and single-game prompts withhold a comparison and never substitute an invented cast', () => {

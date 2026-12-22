@@ -60,3 +60,5 @@ AI helped us design the shortcut and find counterexamples. The dashboard calcula
 ## Offline lineup review
 
 Codex helped implement the synthetic second team, responsive map and checks for disagreement between the fixture and build. OpenAI image generation produced two original portrait sheets and a matchup illustration. These depict invented characters. They have no connection to match participants. Only the standalone demo associates the illustrations with player handles. A human reviewer still needs to approve artwork and any release.
+
+Codex also helped adapt the dashboard for a white background and add keyboard and touch previews. The browser tests use the fictional fixture to check that opening a result keeps its mark unchanged and that a portrait preview leaves other casts visible.

@@ -58,6 +58,7 @@ web/package.json
 web/playwright.config.ts
 web/src/Coaching.tsx
 web/src/CoverArt.tsx
+web/src/Detail.tsx
 web/src/Insights.tsx
 web/src/JumpMenu.tsx
 web/src/Lineups.tsx
@@ -104,6 +105,7 @@ web/src/tokens.css
 web/src/zero.woff
 web/tests/access.spec.ts
 web/tests/coaching.spec.ts
+web/tests/details.spec.ts
 web/tests/historical-review.spec.ts
 web/tests/integration.spec.ts
 web/tests/layout.spec.ts

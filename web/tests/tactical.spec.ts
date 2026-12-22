@@ -209,14 +209,14 @@ test('site names remain readable around portraits and their count badges', async
 
 test('expanded player and agent artwork follows the active lineup and period', async ({ page }) => {
   await page.goto('/')
-  const toggle = page.getByRole('button', { name: /Lumi · Vesper profile/ })
+  const toggle = page.getByRole('button', { name: /Lumi as Vesper profile/ })
   const profile = page.getByRole('region', { name: 'Player and agent' })
   await expect(profile).toHaveCount(0)
   await toggle.click()
   await expect(profile).toContainText('Tripwire')
-  await expect(profile).toContainText('40/44')
+  await expect(profile).toContainText('40 of 44')
   await page.getByRole('button', { name: /^Latest game, / }).click()
-  await expect(profile).toContainText('10/11')
+  await expect(profile).toContainText('10 of 11')
   await page.locator('.squad [data-player="Roan"]').click()
   await expect(profile).toContainText('Cinder Club')
   await expect(profile).toContainText('Ember')
@@ -231,6 +231,6 @@ test('expanded player and agent artwork follows the active lineup and period', a
     }
     expect(await profile.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
   }
-  await page.getByRole('button', { name: /Roan · Ember profile/ }).click()
+  await page.getByRole('button', { name: /Roan as Ember profile/ }).click()
   await expect(profile).toHaveCount(0)
 })

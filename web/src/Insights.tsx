@@ -43,7 +43,7 @@ export function CastTiming({
         ))}
       </div>
       <p className="flowFoot">
-        {s.eligible} eligible · {absent} without an observed cast · {missing} unreliable positions ·{' '}
+        {s.eligible} eligible, {absent} without an observed cast, {missing} unreliable positions,{' '}
         {s.rows.length - s.eligible} excluded
       </p>
     </section>
@@ -67,13 +67,12 @@ export function Possession({
       <div>
         <h2>
           <ChartColumn />
-          {title(f.map)} · {sideNames[f.side]}
+          {title(f.map)} on {sideNames[f.side]}
         </h2>
         <p>
           {group.known
-            ? 'Operator present in ' + group.yes + '/' + group.known + ' known rounds'
-            : 'Possession unavailable'}{' '}
-          · {group.total - group.known} unknown
+            ? 'Operator present in ' + group.yes + ' of ' + group.known + ' known rounds'
+            : 'Possession unavailable'}, {group.total - group.known} unknown
         </p>
       </div>
       <div className="flowButtons">
@@ -88,10 +87,10 @@ export function Possession({
               </span>
               <strong>
                 {pct(results.yes, results.known)}{' '}
-                <small>{results.known ? 'won · ' + results.yes + '/' + results.known : 'No results'}</small>
+                <small>{results.known ? 'won ' + results.yes + ' of ' + results.known : 'No results'}</small>
               </strong>
               <small>
-                {results.known > 0 && results.known < 10 ? 'Small sample · ' : ''}
+                {results.known > 0 && results.known < 10 ? 'Small sample, ' : ''}
                 {results.total - results.known} unknown results
               </small>
             </button>
@@ -113,7 +112,7 @@ export function Possession({
             <span className="bar">
               <i style={{ width: p.known ? pct(p.yes, p.known) : 0 }} />
             </span>
-            <strong>{p.known ? p.yes + '/' + p.known : '—'}</strong>
+            <strong>{p.known ? p.yes + ' of ' + p.known : '—'}</strong>
             <ArrowUpRight size={14} />
           </button>
         ))}

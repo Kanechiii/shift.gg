@@ -1,20 +1,26 @@
 /* The illustrated layer groups casts at their recorded coordinates. Exact points remain selectable. */
 .areaName {
-  fill: #c3d1e0;
-  stroke: #1b2430;
+  fill: #405670;
+  stroke: #ffffff;
   stroke-width: .7;
   paint-order: stroke;
   stroke-linejoin: round;
   letter-spacing: .02em;
 }
-.areaName[data-site] { fill: white; }
+.areaName[data-site] { fill: #142947; }
 .portrait { cursor: pointer; }
 .portraitFace { transform-origin: 0 0; }
 .pinTotal { fill: var(--sg-text); }
 .pinTotal text { fill: var(--sg-on-interactive); }
-.reticle { pointer-events: none; color: white; }
-.castTarget:focus-visible { outline-offset: 3px; }
-.castTarget:focus-visible .portraitFace > circle { stroke: white; stroke-width: .14; }
+.reticle { pointer-events: none; color: var(--sg-focus); }
+/* The circular reticle follows the focused cast, including after Escape. */
+.castTarget.illustrated:focus-visible { outline: none; }
+.mapGuide .tooltip {
+  background: var(--sg-selected);
+  border-radius: var(--sg-radius-control);
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+.mapGuide .tooltip strong { margin-inline-start: 4px; }
 .mapGuide .tooltip b, .zoom [aria-pressed="true"] { color: var(--aqua); }
 .zoom [aria-pressed="true"] { background: var(--sg-selected); }
 .mapGuide > :is(span[id]:not(.srOnly), .tooltip) { min-height: 2lh; align-content: center; }
@@ -32,7 +38,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .portraitFace { transition: transform var(--sg-duration-base) var(--sg-ease-glide); }
-  .portrait:hover .portraitFace { transform: scale(1.12); }
+  .portrait:hover .portraitFace { transform: scale(1.055); }
   .mapGuide .tooltip { animation: sg-settle var(--sg-duration-base) var(--sg-ease-glide); }
 }
 .arena[data-pannable] { cursor: grab; touch-action: none; user-select: none; }
@@ -97,7 +103,7 @@ summary:focus-visible { outline: 2px solid var(--sg-focus); outline-offset: 2px;
 @media (prefers-reduced-motion: no-preference) {
   .lineups summary svg, .agentPhoto, .playerPhoto { transition: transform 220ms var(--sg-ease-glide); }
   .lineups [open] .squad { animation: sg-settle var(--sg-duration-glide) var(--sg-ease-glide); }
-  .squad button:is(:hover, :focus-visible) .agentPhoto { transform: translateX(-1px) scale(1.12); }
+  .squad button:is(:hover, :focus-visible) .agentPhoto { transform: translateX(-1px) scale(1.055); }
 }
 
 /* The selected pair follows the same filtered period as the map. */
@@ -321,12 +327,21 @@ summary::marker { color: var(--aqua); }
 }
 @media (max-width: 520px) {
   .loadingFocus { min-height: 130px; }
+  .reviewSkeleton .cover { min-height: 144px; }
   .mapCard .cardHead { padding-block: 5px; }
-  .reviewCover .coverArt { width: 67%; --art-position: 68% 30%; }
-  .reviewCover .scope { background: #0b111ce6; }
+  .reviewCover .coverArt {
+    width: 61%;
+    height: 80px;
+    --art-position: 74% 31%;
+    mask-image: linear-gradient(90deg, transparent 10%, #0003 34%, black 82%);
+  }
+  .reviewCover .scope { background: var(--sg-surface-inset); }
   .focusText summary { font-size: 12px; }
   .lineups summary { gap: 6px; }
   .mapCard .muted { gap: 2px; }
+}
+@media (max-width: 345px) {
+  .loadingFocus { min-height: 166px; }
 }
 @media (max-width: 365px) {
   .guidance .topics button { font-size: 12px; padding-inline: 5px; }
@@ -348,4 +363,115 @@ summary::marker { color: var(--aqua); }
 @keyframes sg-arrive {
   from { transform: translateY(9px); }
   to { transform: translateY(0); }
+}
+
+/* Shared contextual controls. Keep the evidence readable without opening a preview. */
+.detail, .reviewCover .detail {
+  max-width: 100%;
+  border: 0;
+  padding: 6px 10px;
+  border-radius: var(--sg-radius-control);
+  background: var(--sg-surface-2);
+  color: var(--sg-text);
+  font-weight: 560;
+  min-height: 32px;
+  overflow-wrap: anywhere;
+}
+.detail:hover, .detail[aria-describedby] {
+  color: var(--sg-interactive-hover);
+  background: var(--sg-selected-strong);
+  box-shadow: var(--sg-shadow-cyan);
+}
+.detailPopover {
+  position: fixed;
+  z-index: 50;
+  display: grid;
+  gap: 5px;
+  max-width: min(320px, 100vw - 20px);
+  min-width: min(210px, 100vw - 20px);
+  padding: 12px 16px;
+  border-radius: var(--sg-radius-surface);
+  box-shadow: var(--sg-shadow-pop);
+  color: var(--sg-text-secondary);
+  background: var(--sg-surface-1);
+  font-size: var(--sg-type-evidence);
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums slashed-zero;
+  overflow-wrap: anywhere;
+}
+.detailPopover span { display: flex; justify-content: space-between; gap: 14px; }
+.detailPopover b, .detailPopover strong { color: var(--sg-text); font-weight: 650; }
+.detailPopover b { font-size: var(--sg-type-body); }
+.roundFacts, .castFacts {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  text-align: left;
+}
+.roundFacts { margin-bottom: 4px; padding: 5px 8px; }
+.roundFacts b[data-result] { font-weight: 700; color: var(--sg-success); }
+.roundFacts b[data-result="false"] { color: var(--sg-error); }
+@media (prefers-reduced-motion: no-preference) {
+  .detailPopover { animation: sg-settle var(--sg-duration-base) var(--sg-ease-glide); }
+}
+@media print {
+  .detailPopover { display: none; }
+}
+
+/* Translucency is confined to the layers above the reading surfaces. */
+header { box-shadow: 0 1px 12px #25436806; }
+@supports (backdrop-filter: blur(1px)) {
+  @media screen and (prefers-reduced-transparency: no-preference) and (forced-colors: none) and (prefers-contrast: no-preference) {
+    header, .detailPopover {
+      background: var(--sg-glass);
+      backdrop-filter: saturate(150%) blur(18px);
+    }
+  }
+}
+.reviewCover .detail { background: #ffffffcf; box-shadow: 0 1px 4px #28558512; }
+.reviewCover .detail:is(:hover, [aria-describedby]) {
+  color: var(--sg-interactive-hover);
+  background: var(--sg-surface-1);
+  box-shadow: var(--sg-shadow-cyan);
+}
+.reviewCover .matches { color: var(--sg-interactive-hover); }
+@media (max-width: 720px) {
+  .reviewCover .scope { gap: 4px; padding: 4px; }
+  .reviewCover .detail { padding: 3px 6px; min-height: 30px; font-size: var(--sg-type-meta); }
+  .reviewCover .matches { padding-inline: 8px; }
+}
+@media (max-width: 360px) {
+  .reviewCover .detail { padding-inline: 3px; }
+}
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  .reviewCover .scope, .reviewCover .detail, .cover .matches, .emptyMap { background: var(--sg-surface-1); }
+}
+
+.mapFrame { position: relative; }
+.mapGuide:has(.tooltip:not([data-floating])) .mapHint {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.mapGuide .tooltip span { display: inline-block; margin-inline-end: 4px; }
+.mapGuide .tooltip[data-floating] {
+  position: absolute;
+  pointer-events: none;
+  width: max-content;
+  padding: 10px 14px;
+  font-size: var(--sg-type-evidence);
+  line-height: 1.7;
+  background: var(--sg-surface-1);
+  box-shadow: var(--sg-shadow-pop);
+  border-radius: var(--sg-radius-surface);
+  text-align: left;
+}
+.mapGuide .tooltip[data-floating] strong {
+  background: var(--sg-selected);
+  padding: 3px 7px;
+  border-radius: var(--sg-radius-compact);
 }

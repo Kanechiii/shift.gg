@@ -144,16 +144,20 @@ export function profile(s: Summary) {
   }
 }
 
-export function facts(r: Round) {
+export function roundFacts(r: Round) {
   const result = r.won == null ? 'Result unknown' : r.won ? 'Won' : 'Lost'
   const plant =
     r.side === 'defender'
       ? ''
       : r.planted == null
-        ? ' · Plant unknown'
+        ? 'Plant unknown'
         : r.planted
-          ? ' · Plant'
-          : ' · No plant'
+          ? 'Plant'
+          : 'No plant'
   const loadout = r.loadout == null ? 'Unknown loadout' : r.loadout.toLocaleString('en-US') + ' loadout'
-  return result + plant + ' · ' + loadout
+  return { result, plant, loadout }
+}
+
+export function facts(r: Round) {
+  return Object.values(roundFacts(r)).filter(Boolean).join(', ')
 }

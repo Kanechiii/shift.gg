@@ -145,9 +145,9 @@ test('a deselected game no longer contributes a same-day suffix', () => {
 })
 
 test.each([
-  { starts: [100, 200, 300], labels: [' · G1', ' · G3'], ordered: true },
-  { starts: [null, null, null], labels: [' · Game A', ' · Game C'], ordered: false },
-  { starts: [100, null, 300], labels: [' · Game A', ' · Game C'], ordered: true },
+  { starts: [100, 200, 300], labels: [' G1', ' G3'], ordered: true },
+  { starts: [null, null, null], labels: [' Game A', ' Game C'], ordered: false },
+  { starts: [100, null, 300], labels: [' Game A', ' Game C'], ordered: true },
 ])(
   'same-day labels survive filtering, with analysis scoped to the selected starts $starts',
   ({ starts, labels, ordered }) => {
@@ -178,7 +178,7 @@ test('daily numbering spans the team’s other maps but excludes other teams', (
       ...extra,
     })
   const s = run([game(1), game(2, { teamId: 'unrelated' }), game(3, { map: 'Other map' }), game(4)])
-  expect(s.matches.map((m) => m.suffix)).toEqual([' · G1', ' · G3'])
+  expect(s.matches.map((m) => m.suffix)).toEqual([' G1', ' G3'])
 })
 
 test('an unselected patch cannot change game labels, evidence or the held-out comparison', () => {

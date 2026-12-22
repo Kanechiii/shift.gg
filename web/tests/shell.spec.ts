@@ -122,9 +122,9 @@ test('the brief keeps its title, close and print action in reach while reading o
       await expect(control, 'scrolled to ' + at * 100 + '%').toBeInViewport({ ratio: 1 })
   }
   const note = dialog.getByLabel('Coach note')
-  await expect(note).toHaveAccessibleDescription(/0\/700/)
+  await expect(note).toHaveAccessibleDescription(/0 of 700/)
   await note.fill('Fictional note')
-  await expect(note).toHaveAccessibleDescription(/14\/700/)
+  await expect(note).toHaveAccessibleDescription(/14 of 700/)
 })
 
 // WCAG 2.2 target size (minimum) for every visible HTML button in each view and the brief.
@@ -211,7 +211,7 @@ test('the first phone screen includes the finding and most of the map', async ({
 test('view changes animate the artwork, keep the controls stable and honour reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.goto('/')
-  await expect(page).toHaveTitle('shift.gg · Match review')
+  await expect(page).toHaveTitle('shift.gg — Match review')
   await expect(page.locator('.brand')).toHaveText('shift.gg')
   await show(page, 'Team')
   const art = page.locator('.contours svg')

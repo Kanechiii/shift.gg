@@ -68,7 +68,7 @@ export function splitGames(s: Summary) {
 export type Periods = NonNullable<ReturnType<typeof splitGames>>
 
 export function distanceLabel({ earlier, latest }: Periods) {
-  return `Earlier (placed area) ${earlier.distance.toFixed(1)} m · Latest ${latest.distance.toFixed(1)} m`
+  return `Earlier (placed area) ${earlier.distance.toFixed(1)} m, Latest ${latest.distance.toFixed(1)} m`
 }
 
 export function spreadLabel(value: number | null) {
@@ -114,7 +114,7 @@ export function assess(s: Summary, periods = splitGames(s)): Assessment {
   if (s.manual)
     return {
       level: 'manual',
-      reason: 'Manual area · Exploratory. Restore the automatic area to compare games.',
+      reason: 'Manual area (Exploratory). Restore the automatic area to compare games.',
       check: null,
     }
   if (!periods?.range) {

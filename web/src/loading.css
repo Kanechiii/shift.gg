@@ -9,7 +9,7 @@
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(105deg, transparent 30%, #aeefff08 42%, #aeefff19 50%, #aeefff08 58%, transparent 70%);
+    background: linear-gradient(105deg, transparent 30%, #ffffff33 42%, #ffffffad 50%, #ffffff33 58%, transparent 70%);
     transform: translateX(-100%);
     animation: sg-shimmer 1450ms ease-in-out 180ms 3;
     pointer-events: none;

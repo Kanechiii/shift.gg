@@ -63,7 +63,7 @@ test('authorized local review supports contrasting marked rounds and an unavaila
     await page.emulateMedia({ media: 'print' })
     const paper = page.getByTestId('print')
     await expect(paper).toBeVisible()
-    await expect(paper).toContainText('Local data · Keep private')
+    await expect(paper).toContainText('Local data. Keep private')
     await expect(paper.locator('.periodReport tbody tr')).toHaveCount(2)
     await expect(paper).toContainText('Team summary')
     await expect(paper).toContainText('When were casts recorded?')

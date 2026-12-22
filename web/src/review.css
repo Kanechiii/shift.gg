@@ -10,8 +10,8 @@
   justify-content: center;
   gap: 10px;
   border-radius: var(--sg-radius-surface);
-  border: 1px solid #333d49;
-  background: linear-gradient(92deg, #151d27, #0b1621 49%, #131723);
+  border: 1px solid var(--sg-border-structure);
+  background: linear-gradient(92deg, #ffffff, #edf5ff 49%, #d9eaff);
 }
 .cover .coverArt {
   position: absolute;
@@ -27,7 +27,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, #0f1823 0%, #0f182371 21%, transparent 51%);
+  background: linear-gradient(90deg, #e7f1ff 0%, #e7f1ff91 21%, transparent 61%);
 }
 .coverArt img {
   width: 100%;
@@ -41,7 +41,6 @@
   font-size: clamp(28px, 2.5vw, 38px);
   font-weight: 660;
   letter-spacing: -0.045em;
-  text-shadow: 0 1px 12px #071222;
 }
 .eyebrow {
   display: flex;
@@ -51,7 +50,7 @@
   font-weight: 625;
   letter-spacing: 0.085em;
   text-transform: uppercase;
-  color: #ff977f;
+  color: var(--sg-interactive);
   max-width: 59%;
   overflow-wrap: anywhere;
   line-height: 1.38;
@@ -73,21 +72,21 @@
   min-width: 0;
 }
 .cover .matches {
-  background: #151e29e6;
-  border-color: #495262;
-  color: #f5f7fb;
+  background: var(--sg-glass);
+  border-color: var(--sg-border-strong);
+  color: var(--sg-text);
   margin: 0;
 }
 .cover .matches:hover {
-  background: #343d4a;
+  background: var(--sg-surface-3);
 }
 .cover .patch,
 .cover .range {
-  color: #bfcbd9;
+  color: var(--sg-text-secondary);
 }
 .cover .changeSample {
-  border-color: #547082;
-  background: #1d3344;
+  border-color: var(--sg-border-strong);
+  background: var(--sg-selected);
 }
 .reviewActions {
   display: flex;
@@ -134,7 +133,7 @@
   min-height: 184px;
 }
 .cover p {
-  color: #c0cbd8;
+  color: var(--sg-text-secondary);
   max-width: 55%;
   font-size: 13px;
 }
@@ -178,7 +177,7 @@
   padding-bottom: 12px;
 }
 .chooseBar button {
-  color: #83d9ec;
+  color: var(--sg-interactive);
   font-size: 12px;
 }
 .catalogList {
@@ -193,7 +192,7 @@
   display: grid;
   grid-template-columns: auto 134px 1fr 1.35fr;
   min-height: 56px;
-  color: #c4cfdb;
+  color: var(--sg-text-secondary);
   font-size: 13px;
   padding: 11px 15px;
   cursor: pointer;
@@ -390,7 +389,7 @@
   margin: var(--sg-space-4) 0;
   padding: 14px var(--sg-panel-inset);
   gap: var(--sg-space-1);
-  background: linear-gradient(110deg, #111d29, #132738 56%, var(--sg-surface-inset));
+  background: linear-gradient(110deg, #ffffff 6%, #e7f1ff 54%, #d9eaff);
 }
 .reviewCover .coverArt {
   width: min(61%, 720px);
@@ -408,7 +407,7 @@
 }
 .reviewCover .scope {
   max-width: 68%;
-  gap: 6px 12px;
+  gap: 6px;
   font-weight: 500;
 }
 .reviewCover .patch,
@@ -423,7 +422,7 @@
   z-index: -1;
   pointer-events: none;
   color: var(--sg-interactive);
-  opacity: 0.62;
+  opacity: 0.32;
   mask-image: linear-gradient(90deg, transparent, #0004 25%, black 64%, transparent);
 }
 .contours svg {
@@ -453,7 +452,7 @@
   }
   .reviewCover .scope {
     max-width: 100%;
-    background: #0c141ee6;
+    background: var(--sg-glass);
     padding: 2px 6px;
     margin-inline: -6px;
     border-radius: var(--sg-radius-control);
@@ -471,7 +470,7 @@
   .reviewCover .coverArt {
     width: 72%;
     --art-position: 64% 35%;
-    mask-image: linear-gradient(90deg, transparent 15%, #0003 40%, black 82%);
+    mask-image: linear-gradient(90deg, transparent 18%, #0003 44%, black 86%);
   }
   .reviewCover .scope {
     margin-top: 4px;
@@ -498,7 +497,6 @@
   .reviewCover .eyebrow {
     max-width: 85%;
     letter-spacing: 0;
-    text-shadow: 0 1px 3px #071222;
   }
   .reviewCover .scope {
     display: grid;
