@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { finishReflow } from './reflow'
 
 test('the backdrop holds the review in place for all four dialogs', async ({ page }) => {
   await page.goto('/')
@@ -38,6 +39,7 @@ test('zoom and point details never cover a visible cast or move the map', async 
   await page.goto('/')
   for (const width of [320, 901, 1440]) {
     await page.setViewportSize({ width, height: 844 })
+    await finishReflow(page)
     const map = page.locator('svg.arena')
     for (let level = 1; level <= 3; level++) {
       await page.getByRole('button', { name: 'Zoom in' }).click()
@@ -148,7 +150,7 @@ for (const [width, height] of [[390, 844], [1440, 940]]) {
     await page.setViewportSize({ width, height })
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await page.goto('/')
-    await expect(page.locator('header .source')).toHaveText('Demo')
+    await expect(page.locator('header .source')).toHaveCount(0)
     const sample = await page.evaluate(async () => {
       const frame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve))
       // Scroll progress has no end time and does no work when stationary.

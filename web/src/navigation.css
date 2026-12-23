@@ -136,7 +136,7 @@
 
 /* The edge follows reading position without a scroll handler. It occupies no layout space. */
 @supports (animation-timeline: scroll(root)) {
-  @media screen and (prefers-reduced-motion: no-preference) and (min-height: 481px) {
+  @media screen and (min-height: 481px) {
     header::after {
       content: '';
       position: absolute;
@@ -154,7 +154,7 @@
   from { transform: scaleX(0); }
   to { transform: scaleX(1); }
 }
-@media screen and (prefers-reduced-motion: no-preference) {
+@media screen {
   .jumpResults {
     animation: sg-settle var(--sg-duration-dialog) var(--sg-ease-glide);
   }
@@ -167,7 +167,9 @@
   .jumpTrigger:is(:hover, :focus-visible) svg {
     transform: scale(1.12);
   }
-  nav button:is(:focus-visible, :hover) svg { transform: translateY(-2px); }
+  @media (max-width: 760px) {
+    nav button:is(:focus-visible, :hover) svg { transform: translateY(-2px); }
+  }
   .row.marked .roundCode {
     animation: sg-count var(--sg-duration-glide) var(--sg-ease-glide);
   }

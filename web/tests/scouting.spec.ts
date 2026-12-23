@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { finishReflow } from './reflow'
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
@@ -210,15 +211,16 @@ test('inventory mix distinguishes unknown inventory and links the selected side 
   await expect(page.getByLabel('Inventory', { exact: true })).toHaveValue('All')
 })
 
-test('compact controls keep reset and the clear icon visible with reduced motion', async ({ page }) => {
+test('compact controls keep reset and the clear icon visible while changing views', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.getByRole('button', { name: 'Latest game, 10 casts' }).click()
   await expect.soft(page.getByRole('button', { name: 'Clear game period' }).locator('svg')).toBeVisible()
   const tab = page.getByRole('button', { name: 'Operator', exact: true })
   await tab.click()
-  expect.soft(await tab.evaluate((el) => getComputedStyle(el, '::after').transitionDuration)).toBe('0s')
+  expect.soft(await tab.evaluate((el) => getComputedStyle(el, '::after').transitionDuration)).not.toBe('0s')
   const reset = page.getByRole('button', { name: 'Reset filters' })
   const side = page.getByLabel('Side', { exact: true })
+  await finishReflow(page)
   expect(Math.abs((await reset.boundingBox())!.y - (await side.boundingBox())!.y)).toBeLessThan(2)
 })

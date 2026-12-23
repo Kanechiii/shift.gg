@@ -1270,7 +1270,7 @@ textarea::placeholder {
 article {
   display: none;
 }
-@media (prefers-reduced-motion: no-preference) {
+@media screen {
   dialog[open] {
     animation: sg-rise var(--sg-duration-dialog) var(--sg-ease);
   }
@@ -1703,15 +1703,6 @@ article {
   header + main *,
   .evidence {
     scroll-margin-top: var(--sg-space-4);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    transition: none !important;
-    animation: none !important;
-    scroll-behavior: auto !important;
   }
 }
 /* High-contrast modes replace backgrounds, so selection and data marks need explicit treatment. */

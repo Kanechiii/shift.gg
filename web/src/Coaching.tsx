@@ -54,7 +54,7 @@ function Rate({
       <span>{label}</span>
       <strong>{pct(value.yes, value.known)}</strong>
       {value.known ? ' ' + value.yes + ' of ' + value.known : ' Unavailable'}
-      <small>
+      <small className={value.known === value.total && value.known >= 10 ? 'srOnly' : undefined}>
         {value.known > 0 && value.known < 10 && 'Small sample, '}
         {value.total - value.known} unknown {unknown}
       </small>
@@ -78,8 +78,7 @@ export function Loadouts({
       <p>
         {cutoff == null
           ? 'Loadout unavailable.'
-          : `Median ${cutoff.toLocaleString('en-US')} across ${known} observed ${known === 1 ? 'round' : 'rounds'}.`}{' '}
-        Select a group to inspect every round on this map and side.
+          : `Median ${cutoff.toLocaleString('en-US')} across ${known} observed ${known === 1 ? 'round' : 'rounds'}.`}
       </p>
       {groups.map((group) => (
         <button

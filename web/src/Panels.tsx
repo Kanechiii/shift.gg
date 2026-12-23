@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useState, type CSSProperties } from 'react'
 import { profileFor, sprite, tint } from './Lineups'
 import {
   BarChart3,
@@ -47,7 +47,18 @@ type Props = {
   looks?: Map<string, number>
   inspect: (m?: Match, state?: string, inv?: string) => void
 }
-const chartColor = (n: number) => (n === 0 ? '#778495' : 'var(--sg-data-focus)')
+export function ShareRing({ part, total }: { part: number; total: number }) {
+  // Keep the actual proportion fixed through the entrance. Unknown is an empty track.
+  const share = total ? 100 * part / total : 0
+  return (
+    <svg className="shareRing" viewBox="0 0 100 100" aria-hidden="true" fill="none" strokeWidth="11">
+      <circle cx="50" cy="50" r="43" stroke="var(--sg-border-deco)" />
+      {total > 0 && <circle className="shareArc" cx="50" cy="50" r="43" stroke="currentColor"
+        transform="rotate(-90 50 50)" pathLength="100" strokeDasharray={share + ' 100'} />}
+    </svg>
+  )
+}
+
 function Breakdown({
   matches,
   inspect,
@@ -61,7 +72,8 @@ function Breakdown({
 }) {
   const max = Math.max(1, ...matches.map((m) => m.qualified))
   return (
-    <div className="bars">
+    <div className="bars" data-columns={!inv && matches.length >= 2 && matches.length <= 5 &&
+      matches.every((m) => !m.suffix && m.date !== 'Undated') || undefined}>
       {matches.map((m) => (
         <button key={gameKey(m)} onClick={() => inspect(m, 'All', inv)}>
           <span>
@@ -70,16 +82,7 @@ function Breakdown({
             {m.suffix}
           </span>
           <span className="bar">
-            <i
-              style={{
-                background: chartColor(m.hits),
-                width: area
-                  ? pct(m.hits, m.qualified) === '—'
-                    ? '0'
-                    : pct(m.hits, m.qualified)
-                  : pct(m.qualified, max),
-              }}
-            />
+            <i style={{ '--portion': (area ? (m.qualified ? m.hits / m.qualified : 0) : m.qualified / max) * 100 + '%' } as CSSProperties} />
           </span>
           <strong>{area ? (m.qualified ? m.hits + ' of ' + m.qualified : '—') : m.qualified}</strong>
           <span className="srOnly">Match {m.match}</span>
@@ -346,7 +349,10 @@ export function Utility({
             </button>
           </div>
           <div className="metric" key={period}>
-            <strong>{metric ? pct(metric.hits, metric.qualified) : '—'}</strong>
+            <div className="ringValue">
+              <ShareRing part={metric?.hits ?? 0} total={metric?.qualified ?? 0} />
+              <strong>{metric ? pct(metric.hits, metric.qualified) : '—'}</strong>
+            </div>
             <span>
               {metric ? (
                 <>
@@ -519,7 +525,7 @@ export function Operator({
             <Crosshair />
             Possession by map
           </h2>
-          <p>Inventory when buying ends. Select a cell to compare utility.</p>
+          <p>Select a side to compare utility.</p>
         </div>
         <span>
           <strong>{known ? positive + ' of ' + known : '—'}</strong> known rounds, {unknown} unknown
@@ -600,7 +606,10 @@ export function Compare({ s, f, local, looks, inspect }: Props) {
             <section className="card group" key={inv}>
               <div className="cardHead">
                 <h2>{title(inv)} Operator</h2>
-                <strong>{ok ? pct(g.hits, g.qualified) : '—'}</strong>
+                <div className="shareValue">
+                  {ok && <ShareRing part={g.hits} total={g.qualified} />}
+                  <strong>{ok ? pct(g.hits, g.qualified) : '—'}</strong>
+                </div>
               </div>
               <Plot
                 key={JSON.stringify([f.focused?.game, f.team, f.map, f.side, f.matches, f.agent, f.ability])}

@@ -398,3 +398,36 @@ test('an empty zoom window announces the selected total and how to recover', asy
   await expect(plot).toHaveAccessibleDescription(/arrow keys/i)
   await expect(plot.locator('g[tabindex="0"]')).toHaveCount(1)
 })
+
+test('the date chart pools rounds and leaves missing results as gaps', async ({ page }) => {
+  const source = demo.rounds[0]
+  await showRounds(page, [true, null, false, true].map((won, i) => ({
+    ...source, won, match: 'm' + i, key: 'partial-' + i, date: '2026-11-0' + (i + 1),
+  })))
+  await page.locator('nav').getByRole('button', { name: 'Team' }).click()
+  await page.getByLabel('Group win rates').selectOption('date')
+  await expect(page.locator('.dailyArea path[stroke]')).toHaveCount(1)
+  const points = page.locator('.gamePoint')
+  await points.nth(1).click()
+  await expect(page.locator('.chartReading')).toContainText('No known results')
+  await expect(page.locator('.chartReading')).not.toContainText('0%')
+  await points.nth(2).press('Enter')
+  await expect(page.locator('.chartReading')).toContainText('0%')
+  await expect(page.locator('.chartReading')).toContainText('0 of 1 won')
+})
+
+test('longer selections page through game bars on phones without inventing dates', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 750 })
+  await showRounds(page, Array.from({ length: 12 }, (_, i) => ({
+    ...demo.rounds[0], date: 'Undated', match: 'm' + i, key: 'game-' + i,
+  })))
+  await page.locator('nav').getByRole('button', { name: 'Team' }).click()
+  await expect(page.getByLabel('Group win rates')).toHaveCount(0)
+  await expect(page.locator('.gamePoint')).toHaveCount(10)
+  await page.getByRole('button', { name: 'Next data points' }).click()
+  await expect(page.locator('.gamePoint')).toHaveCount(2)
+  await expect(page.locator('.gamePoint').last()).toContainText('G12')
+  await page.getByRole('button', { name: 'Previous data points' }).click()
+  await expect(page.locator('.gamePoint').first()).toContainText('G1')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+})

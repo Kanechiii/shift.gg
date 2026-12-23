@@ -22,6 +22,8 @@ import {
   Layers3,
   Map as MapIcon,
   MessagesSquare,
+  PanelLeftClose,
+  PanelLeftOpen,
   Printer,
   RotateCcw,
   Shield,
@@ -51,8 +53,8 @@ function navigateViews(event: KeyboardEvent<HTMLButtonElement>, index: number) {
   if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return
   const count = modes.length
   let next: number
-  if (event.key === 'ArrowRight') next = (index + 1) % count
-  else if (event.key === 'ArrowLeft') next = (index + count - 1) % count
+  if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (index + 1) % count
+  else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (index + count - 1) % count
   else if (event.key === 'Home') next = 0
   else if (event.key === 'End') next = count - 1
   else return
@@ -222,8 +224,9 @@ export function ReviewPage({
   const review = useMemo(() => perspective(input, f.focused?.game), [input, f.focused?.game])
   const looks = useMemo(() => illustrations(input), [input])
   const local = review.source === 'local',
-    source = local ? 'Local data' : 'Demo'
+    source = local ? 'Local data' : 'Fictional data'
   const warningText = uniq(review.warnings).join(', ').replaceAll(' · ', ', ')
+  const [pinned, setPinned] = useState(false)
   const [mode, setMode] = useState<Mode>('Utility')
   const [dialog, setDialog] = useState<'' | 'help' | 'brief' | 'matches'>('')
   const [selectedKeys, mark] = useState<string[]>([])
@@ -240,7 +243,7 @@ export function ReviewPage({
   const [limit, setLimit] = useState(10)
   const [markedOnly, setMarkedOnly] = useState(false)
   const workspace = useRef<HTMLElement>(null)
-  useReflow(workspace, mode)
+  useReflow(workspace, mode + (pinned ? '-pinned' : ''))
   const views = useRef<HTMLElement>(null)
   function jump(selector: string) {
     requestAnimationFrame(() => {
@@ -840,38 +843,56 @@ export function ReviewPage({
             <Mark />
             shift.gg
           </div>
-          <span className={local ? 'source local' : 'source'}>
-            {source}
-          </span>
-          <nav
-            ref={views}
-            aria-label="Review views"
-            style={{ '--view': modes.indexOf(mode), '--views': modes.length } as CSSProperties}
+          {local && <span className="source local">{source}</span>}
+          <div
+            className="viewRail"
+            data-pinned={pinned}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                setPinned(false)
+                event.currentTarget.closest('header')?.querySelector<HTMLButtonElement>('.help')?.focus()
+              }
+            }}
           >
-            {modes.map((name, i) => {
-              const Icon = viewIcons[name]
-              return (
-                <button
-                  key={name}
-                  aria-pressed={name === mode}
-                  onKeyDown={(event) => navigateViews(event, i)}
-                  onClick={() => selectView(name)}
-                >
-                  <Icon />
-                  {name}
-                </button>
-              )
-            })}
-          </nav>
-          <button
-            className="ghost help"
-            aria-label="Review guide"
-            title="Review guide"
-            onClick={() => setDialog('help')}
-          >
-            <HelpCircle />
-          </button>
-          <ThemeToggle />
+            <button
+              type="button"
+              className="pinRail"
+              aria-pressed={pinned}
+              aria-label={pinned ? 'Unpin sidebar' : 'Pin sidebar'}
+              onClick={() => setPinned(!pinned)}
+            >
+              {pinned ? <PanelLeftClose /> : <PanelLeftOpen />}
+              <span>{pinned ? 'Unpin' : 'Pin sidebar'}</span>
+            </button>
+            <nav
+              ref={views}
+              aria-label="Review views"
+              style={{ '--view': modes.indexOf(mode), '--views': modes.length } as CSSProperties}
+            >
+              {modes.map((name, i) => {
+                const Icon = viewIcons[name]
+                return (
+                  <button
+                    key={name}
+                    aria-pressed={name === mode}
+                    onKeyDown={(event) => navigateViews(event, i)}
+                    onClick={() => selectView(name)}
+                  >
+                    <Icon />
+                    <span>{name}</span>
+                  </button>
+                )
+              })}
+            </nav>
+          </div>
+          <div data-hint="Review guide">
+            <button className="ghost help" aria-label="Review guide" onClick={() => setDialog('help')}>
+              <HelpCircle />
+            </button>
+          </div>
+          <div data-hint="Switch theme">
+            <ThemeToggle hint={false} />
+          </div>
           <JumpMenu
             items={[
               ...(mode === 'Team' ? [] : [

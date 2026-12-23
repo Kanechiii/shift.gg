@@ -82,7 +82,7 @@ test('each view has a distinct decorative trace and the moving parts leave text 
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await trigger(page).click()
   await expect(panel(page)).toBeVisible()
-  await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0)
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.timeline === document.timeline).length)).toBe(0)
 })
 
 test('reading progress tracks the page without covering the target of a jump', async ({ page }) => {
@@ -103,6 +103,8 @@ test('reading progress tracks the page without covering the target of a jump', a
   const bar = await page.locator('header').boundingBox()
   expect(top!.y).toBeGreaterThanOrEqual(bar!.height)
   await page.emulateMedia({ reducedMotion: 'reduce' })
+  if (supported) await expect.poll(progress).toBeGreaterThan(0)
+  await page.evaluate(() => scrollTo(0, 0))
   await expect.poll(progress).toBe(0)
 })
 

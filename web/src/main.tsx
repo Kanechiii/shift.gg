@@ -15,6 +15,7 @@ import './navigation.css'
 import './loading.css'
 import './tactical.css'
 import './theme.css'
+import './glass.css'
 
 const root = createRoot(document.getElementById('root')!)
 async function fetchLocal(path: string): Promise<unknown> {

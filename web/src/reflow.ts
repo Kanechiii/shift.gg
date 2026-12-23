@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, type RefObject } from 'react'
 // even during an interrupted transform. Read every position before starting any writes.
 const groups = [
   '.scope', '.toolbar > .select', '.reset', '.lineups', '.jumpLinks', '.coachFocus',
-  '.mapCard', '.insight', '.teamTotals', '.op', '.group', '.flowButtons', '.practiceTopic',
+  '.mapCard', '.insight', '.teamTotals', '.winChart', '.history', '.op', '.group', '.flowButtons', '.practiceTopic',
   '.topics', '.finding', '.evidenceActions',
 ].join(',')
 type Position = { left: number; top: number; width: number; height: number }
@@ -22,8 +22,7 @@ export function useReflow(container: RefObject<HTMLElement | null>, view: string
   const last = useRef(new Map<HTMLElement, Position>())
   useLayoutEffect(() => {
     const root = container.current
-    if (!root) return
-    const quiet = matchMedia('(prefers-reduced-motion: reduce)')
+    if (!root || !Element.prototype.animate) return
     const running = new Map<HTMLElement, Animation>()
     function stop() {
       running.forEach((motion) => motion.cancel())
@@ -34,7 +33,6 @@ export function useReflow(container: RefObject<HTMLElement | null>, view: string
       const measured = new Map(Array.from(elements, (el) => [el, position(el)]))
       const from = last.current
       last.current = measured
-      if (quiet.matches) return
       const currentY = window.scrollY
       for (const [el, next] of measured) {
         const prev = from.get(el)
@@ -62,10 +60,8 @@ export function useReflow(container: RefObject<HTMLElement | null>, view: string
     layout()
     // Browser resize events are coalesced before paint. No animation loop while idle.
     window.addEventListener('resize', layout)
-    quiet.addEventListener('change', stop)
     return () => {
       window.removeEventListener('resize', layout)
-      quiet.removeEventListener('change', stop)
       stop()
     }
   }, [container, view])

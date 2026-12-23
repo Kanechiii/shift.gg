@@ -61,7 +61,9 @@ test('the direct review reserves a responsive map and summary until data arrives
     expect(Number(animation[1])).toBeGreaterThan(0)
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await expect(layout).toBeVisible()
-    expect(await page.evaluate(() => document.getAnimations().length)).toBe(0)
+    const cycles = await layout.locator('.shimmer').first().evaluate((el) =>
+      getComputedStyle(el, '::after').animationIterationCount)
+    expect(Number(cycles)).toBe(3)
   } finally {
     pending.release()
   }

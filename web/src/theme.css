@@ -21,7 +21,7 @@
 .themeToggle[aria-checked=false] .eclipse { transform: translate(8px, -8px); }
 .themeToggle[aria-checked=true] .rays { opacity: 0; transform: rotate(45deg) scale(.6); }
 
-@media (prefers-reduced-motion: no-preference) {
+@media screen {
   .themeToggle :is(.orb, .rays, .eclipse) {
     transition: transform 380ms var(--sg-ease-glide), opacity var(--sg-duration-base) var(--sg-ease);
   }

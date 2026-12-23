@@ -69,6 +69,7 @@ web/src/Plot.tsx
 web/src/Review.tsx
 web/src/Samples.tsx
 web/src/ThemeToggle.tsx
+web/src/WinChart.tsx
 web/src/analyze.test.ts
 web/src/analyze.ts
 web/src/coaching.css
@@ -81,6 +82,7 @@ web/src/duel.json
 web/src/duel.test.ts
 web/src/evidence.ts
 web/src/fictional.ts
+web/src/glass.css
 web/src/loading.css
 web/src/local.ts
 web/src/main.tsx
@@ -108,6 +110,7 @@ web/src/zero.woff
 web/tests/access.spec.ts
 web/tests/coaching.spec.ts
 web/tests/details.spec.ts
+web/tests/glass.spec.ts
 web/tests/historical-review.spec.ts
 web/tests/integration.spec.ts
 web/tests/layout.spec.ts
@@ -117,6 +120,7 @@ web/tests/navigation.spec.ts
 web/tests/periods.spec.ts
 web/tests/plots.spec.ts
 web/tests/reference.ts
+web/tests/reflow.ts
 web/tests/rendering.spec.ts
 web/tests/review.spec.ts
 web/tests/scouting.spec.ts

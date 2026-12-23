@@ -271,7 +271,7 @@ function useCamera(left: number, top: number, width: number) {
     const start = previous.current
     previous.current = { left, top, width }
     const k = width / start.width
-    if (k === 1 || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (k === 1 || !layer.current?.animate) return
     const dx = (left - start.left) * k
     const dy = (top - start.top) * k
     const motion = layer.current?.animate(

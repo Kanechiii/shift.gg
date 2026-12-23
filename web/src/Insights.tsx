@@ -1,6 +1,6 @@
 import { topics, type Topic, type Finding, type Link } from './questions'
 import { Timer, ArrowUpRight, MessagesSquare, ChartColumn } from 'lucide-react'
-import { pct, date, title, sideNames } from './Panels'
+import { pct, date, title, sideNames, ShareRing } from './Panels'
 import { gameKey, type Summary, type Match, type Filters } from './analyze'
 import type { timing, profile } from './scouting'
 
@@ -80,6 +80,7 @@ export function Possession({
           const results = stats.outcomes[key]
           return (
             <button key={key} disabled={!results.total} onClick={() => inspect(undefined, 'All', key)}>
+              <ShareRing part={results.yes} total={results.known} />
               <span>
                 <span className="srOnly">{key === 'unknown' ? 'Show rounds with ' : 'Show rounds '}</span>
                 {stockLabels[key]}
@@ -89,7 +90,7 @@ export function Possession({
                 {pct(results.yes, results.known)}{' '}
                 <small>{results.known ? 'won ' + results.yes + ' of ' + results.known : 'No results'}</small>
               </strong>
-              <small>
+              <small className={results.known === results.total && results.known >= 10 ? 'srOnly' : undefined}>
                 {results.known > 0 && results.known < 10 ? 'Small sample, ' : ''}
                 {results.total - results.known} unknown results
               </small>

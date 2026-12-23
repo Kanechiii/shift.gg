@@ -36,7 +36,7 @@
   .plotTag { gap: var(--sg-space-1); }
   .plotTag > svg { display: none; }
 }
-@media (prefers-reduced-motion: no-preference) {
+@media screen {
   .portraitFace { transition: transform var(--sg-duration-base) var(--sg-ease-glide); }
   .portrait:hover .portraitFace { transform: scale(1.055); }
   .mapGuide .tooltip { animation: sg-settle var(--sg-duration-base) var(--sg-ease-glide); }
@@ -100,7 +100,7 @@ summary:focus-visible { outline: 2px solid var(--sg-focus); outline-offset: 2px;
   .lineups summary span { display: none; }
   .lineups summary { padding-inline: 7px; min-height: 30px; }
 }
-@media (prefers-reduced-motion: no-preference) {
+@media screen {
   .lineups summary svg, .agentPhoto, .playerPhoto { transition: transform 220ms var(--sg-ease-glide); }
   .lineups [open] .squad { animation: sg-settle var(--sg-duration-glide) var(--sg-ease-glide); }
   .squad button:is(:hover, :focus-visible) .agentPhoto { transform: translateX(-1px) scale(1.055); }
@@ -147,7 +147,7 @@ summary:focus-visible { outline: 2px solid var(--sg-focus); outline-offset: 2px;
   .profileTrigger span { display: none; }
   .duoProfile { font-size: 12px; }
 }
-@media (prefers-reduced-motion: no-preference) {
+@media screen {
   .profileTrigger svg { transition: transform var(--sg-duration-base) var(--sg-ease-glide); }
 }
 
@@ -349,7 +349,7 @@ summary::marker { color: var(--aqua); }
 }
 
 /* A single entrance per group keeps chart lengths accurate and stops after navigation. */
-@media screen and (prefers-reduced-motion: no-preference) {
+@media screen {
   .teamTotals, .op, .comparisonInfo, .mapCard .cardHead, .insight, .lineups, .pair .cardHead, .duoProfile,
   details[open] > p, .trendDetails[open] > div {
     animation: sg-arrive var(--sg-duration-glide) var(--sg-ease-glide);
@@ -413,7 +413,7 @@ summary::marker { color: var(--aqua); }
 .roundFacts { margin-bottom: 4px; padding: 5px 8px; }
 .roundFacts b[data-result] { font-weight: 700; color: var(--sg-success); }
 .roundFacts b[data-result="false"] { color: var(--sg-error); }
-@media (prefers-reduced-motion: no-preference) {
+@media screen {
   .detailPopover { animation: sg-settle var(--sg-duration-base) var(--sg-ease-glide); }
 }
 @media print {
@@ -424,7 +424,7 @@ summary::marker { color: var(--aqua); }
 header { box-shadow: 0 1px 12px #25436806; }
 @supports (backdrop-filter: blur(1px)) {
   @media screen and (prefers-reduced-transparency: no-preference) and (forced-colors: none) and (prefers-contrast: no-preference) {
-    header, .detailPopover {
+    .detailPopover {
       background: var(--sg-glass);
       backdrop-filter: saturate(150%) blur(18px);
     }

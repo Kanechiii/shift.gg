@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { finishReflow } from './reflow'
 
 test('the dashboard uses slashed zeroes in controls, metrics and evidence', async ({ page }) => {
   await page.goto('/')
@@ -58,7 +59,7 @@ test('desktop controls flank the map, with one action per row and compact questi
   const [a, b, c] = await Promise.all([rail.boundingBox(), map.boundingBox(), page.locator('.insight').boundingBox()])
   expect(a!.x + a!.width).toBeLessThan(b!.x)
   expect(b!.x + b!.width).toBeLessThan(c!.x)
-  await expect(page.locator('header .source')).toHaveText('Demo')
+  await expect(page.locator('header .source')).toHaveCount(0)
   await expect(page.locator('.reviewCover')).not.toContainText(/Fictional|Original concept art/)
   for (const width of [1440, 960, 390, 320]) {
     await page.setViewportSize({ width, height: 860 })
@@ -81,14 +82,8 @@ test('resizing across a layout breakpoint animates controls and settles without 
     await Promise.allSettled(document.getAnimations().filter((a) => a.timeline === document.timeline).map((a) => a.finished))
   })
   await page.setViewportSize({ width: 900, height: 830 })
-  const reflow = await page.evaluate(async () => {
-    await new Promise(requestAnimationFrame)
-    const animations = document.getAnimations().filter((a) => a.id === 'reflow')
-    await Promise.allSettled(animations.map((a) => a.finished))
-    return { count: animations.length, fits: document.body.scrollWidth <= innerWidth }
-  })
-  expect(reflow.count).toBeGreaterThan(0)
-  expect(reflow.fits).toBe(true)
+  expect(await finishReflow(page)).toBeGreaterThan(0)
+  expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
 })
 
 test('both lineups change team, side, portraits and round evidence together', async ({ page }) => {

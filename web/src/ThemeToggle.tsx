@@ -11,7 +11,7 @@ const isDark = () => document.documentElement.dataset.theme === 'dark'
 // Animate one translucent layer. Keep the dashboard live and the chart geometry fixed.
 function waveFrom(button: HTMLButtonElement) {
   document.querySelector('.themeWave')?.remove()
-  if (!button.animate || matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)').matches) return
+  if (!button.animate || matchMedia('(forced-colors: active)').matches) return
 
   const bounds = button.getBoundingClientRect()
   const x = bounds.left + bounds.width / 2
@@ -40,7 +40,7 @@ function switchTheme(button: HTMLButtonElement) {
   listeners.forEach((notify) => notify())
 }
 
-export function ThemeToggle() {
+export function ThemeToggle({ hint = true }: { hint?: boolean }) {
   const dark = useSyncExternalStore(subscribe, isDark)
   const mask = useId()
   return (
@@ -50,7 +50,7 @@ export function ThemeToggle() {
       role="switch"
       aria-label="Dark mode"
       aria-checked={dark}
-      title={dark ? 'Switch to light mode' : 'Switch to dark mode'}
+      title={!hint ? undefined : dark ? 'Switch to light mode' : 'Switch to dark mode'}
       onClick={(event) => switchTheme(event.currentTarget)}
     >
       <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true">

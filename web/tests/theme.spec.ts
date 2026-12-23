@@ -67,13 +67,13 @@ test('the reveal starts at the switch and repeated taps settle on the last choic
   expect(errors).toEqual([])
 })
 
-test('the switch honors the system motion setting', async ({ page }) => {
+test('the switch morphs and settles with either motion preference', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   const toggle = page.getByRole('switch', { name: 'Dark mode' })
   await toggle.click()
   await expect(toggle).toBeChecked()
-  await expect(toggle.locator('.eclipse')).toHaveCSS('transition-duration', '0s')
+  await expect(toggle.locator('.eclipse')).toHaveCSS('transition-duration', '0.38s, 0.2s')
   await expect(page.locator('.themeWave')).toHaveCount(0)
 })
 

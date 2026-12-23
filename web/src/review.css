@@ -759,7 +759,7 @@ dialog .markedRound {
 }
 
 /* Finite transitions, no idle rendering loop. Keep data marks and focus targets in place. */
-@media screen and (prefers-reduced-motion: no-preference) {
+@media screen {
   /* Isolate the moving artwork from the map and surrounding text. */
   .reviewCover {
     contain: layout paint;

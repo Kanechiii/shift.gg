@@ -6,7 +6,7 @@
 
 ## Try the fictional case
 
-From a source checkout, run `npm --prefix web ci` and `npm --prefix web run build`. Open `web/dist/index.html` and check for **Demo**. The page runs offline.
+From a source checkout, run `npm --prefix web ci` and `npm --prefix web run build`. Open `web/dist/index.html` and select **4 matches** to confirm **Fictional data**. The page runs offline.
 
 Open **Lineups** in Utility. Aster GC and Cinder Club each have five players. Each row pairs a player on the left with their agent on the right. Choose a row to review that agent’s casts. Open the agent beside the map name for larger portraits and coverage in the active period. Choosing the opposing team flips the side for the same rounds. Map, patch and match selections stay in place. Reset returns to the first team. Only the independent demo pairs portraits with invented player handles.
 
@@ -19,7 +19,9 @@ Open **Lineups** in Utility. Aster GC and Cinder Club each have five players. Ea
 
 Open **Jump to** with the search icon, Ctrl+K or ⌘K. Type part of a destination, move with Up or Down and press Enter. Escape closes the menu. Choosing **Round evidence** keeps your period and marks. Search stays on this device and matches navigation labels only.
 
-In the view selector, use Left and Right to move focus or Home and End to jump to either end. Enter or Space opens the focused view. Selecting the current view returns to the top and keeps the evidence filters. The interface follows your system’s reduced motion preference.
+Hover or focus the sidebar to reveal its labels. Pin it to keep it open. On phones the views sit below the top bar. Use the arrow keys to move focus or Home and End to jump to either end. Enter or Space opens the focused view. Selecting the current view returns to the top and keeps the evidence filters. Transitions run with either system motion setting.
+
+In **Team**, point to a bar, focus it or tap it to read the round counts. Expand the chart for a closer look. Choose **Date** to pool known round results by date. Points are spaced by observation, and missing results break the line. Game numbers match **Game history**. Same-day games may have no known play order.
 
 The dashboard opens in light mode. Use the sun or moon in the top bar to change themes in the picker or review. The setting lasts until reload. Printed briefs stay light.
 
