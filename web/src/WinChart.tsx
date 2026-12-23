@@ -1,5 +1,5 @@
-import { useId, useMemo, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Maximize2, X } from 'lucide-react'
+import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ChevronLeft, ChevronRight, Maximize2, Minimize2 } from 'lucide-react'
 import { date, pct, title } from './Panels'
 import { count, type Overview } from './scouting'
 
@@ -68,7 +68,26 @@ export function WinChart({ history }: { history: History }) {
   const [daily, setDaily] = useState(false)
   const [selected, select] = useState(0)
   const [expanded, expand] = useState(false)
-  const dialog = useRef<HTMLDialogElement>(null)
+  const toggle = useRef<HTMLButtonElement>(null)
+  const chart = useRef<HTMLElement>(null)
+  const previous = useRef<DOMRect | null>(null)
+  function resize(next: boolean) {
+    previous.current = chart.current?.getBoundingClientRect() ?? null
+    expand(next)
+  }
+  useLayoutEffect(() => {
+    const el = chart.current, before = previous.current
+    if (!el || !before) return
+    previous.current = null
+    const after = el.getBoundingClientRect()
+    if (!after.width || !after.height || !el.animate) return
+    const x = before.left - after.left, y = before.top - after.top
+    const motion = el.animate([
+      { transform: 'translate(' + x + 'px,' + y + 'px) scale(' + before.width / after.width + ',' + before.height / after.height + ')', opacity: .6 },
+      { transform: 'none', opacity: 1 },
+    ], { duration: 340, easing: 'cubic-bezier(.2,.78,.2,1)' })
+    return () => motion.cancel()
+  }, [expanded])
   const dated = history.every(([r]) => /^\d{4}-\d{2}-\d{2}$/.test(r.date) && Number.isFinite(Date.parse(r.date)))
   const byDate = dated && daily
   const series = useMemo(() => rates(history, byDate), [history, byDate])
@@ -78,8 +97,14 @@ export function WinChart({ history }: { history: History }) {
   const visible = series.slice(start, start + pageSize)
   const current = series[active]
   const heading = byDate ? 'Win rate by date' : 'Win rate by game'
-  const chart = (large: boolean) => (
-    <>
+  return (
+    <section ref={chart} className="card winChart" aria-label={heading} data-expanded={expanded}
+      onKeyDown={event => {
+        if (expanded && event.key === 'Escape') {
+          resize(false)
+          toggle.current?.focus()
+        }
+      }}>
       <div className="chartControls">
         <h2>{heading}</h2>
         {dated && (
@@ -95,12 +120,10 @@ export function WinChart({ history }: { history: History }) {
             <option value="date">Date</option>
           </select>
         )}
-        {large
-          ? <button className="ghost" aria-label="Close chart" onClick={() => dialog.current?.close()}><X size={18} /></button>
-          : <button className="ghost chartExpand" aria-label="Expand chart" aria-haspopup="dialog" onClick={() => {
-              expand(true)
-              dialog.current?.showModal()
-            }}><Maximize2 size={17} /></button>}
+        <button ref={toggle} className="ghost chartExpand" aria-expanded={expanded}
+          aria-label={expanded ? 'Collapse chart' : 'Expand chart'} onClick={() => resize(!expanded)}>
+          {expanded ? <Minimize2 size={17} /> : <Maximize2 size={17} />}
+        </button>
       </div>
       <div className="chartReading" aria-live="polite" aria-atomic="true">
         <strong>{pct(current.yes, current.known)}</strong>
@@ -142,15 +165,6 @@ export function WinChart({ history }: { history: History }) {
           )
         })}
       </div>
-    </>
-  )
-  return (
-    <section className="card winChart" aria-label={heading}>
-      {chart(false)}
-      <dialog ref={dialog} className="chartDialog" aria-label={heading} onClose={() => expand(false)}
-        onClick={(e) => { if (e.target === dialog.current) dialog.current.close() }}>
-        {expanded && <div>{chart(true)}</div>}
-      </dialog>
     </section>
   )
 }

@@ -74,7 +74,8 @@ export function Detail({ className, children, detail }: Props) {
         className={'detail ' + className}
         ref={anchor}
         aria-describedby={open ? id : undefined}
-        onPointerEnter={(e) => { if (e.pointerType === 'mouse') reveal() }}
+        onPointerEnter={() => window.clearTimeout(timer.current)}
+        onPointerMove={(e) => { if (e.pointerType === 'mouse' && !open) reveal() }}
         onPointerLeave={leave}
         onFocus={() => reveal()}
         onBlur={() => setMode('closed')}

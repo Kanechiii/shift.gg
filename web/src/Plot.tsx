@@ -1,9 +1,11 @@
-import { memo, useState, useId, useLayoutEffect, useRef } from 'react'
-import { Minus, Plus, Scan, LocateFixed, RotateCcw, ScanFace } from 'lucide-react'
+import { memo, useEffect, useState, useId, useLayoutEffect, useRef } from 'react'
+import { Minus, Plus, Scan, Play, Pause, SkipBack, SkipForward, LocateFixed, RotateCcw, ScanFace } from 'lucide-react'
 import { tint } from './Lineups'
+import { callout, sites } from './zones'
 import { teams } from './fictional'
 import portraits from './portraits.webp?inline'
-import type { PointerEvent } from 'react'
+import { createPortal } from 'react-dom'
+import type { PointerEvent, ReactNode, RefObject } from 'react'
 import type { Point } from './analyze'
 import type { XY } from './model'
 
@@ -130,11 +132,7 @@ const Arena = memo(function Arena({ name, all }: { name: string; all: Point[] })
         {lanes.map((d) => (
           <path key={d} d={d} stroke="var(--floor, #f9fcff)" strokeWidth="5.85" fill="none" />
         ))}
-        {[
-          [13, 16, 18, 14],
-          [41, 30, 15, 12],
-          [65, 15, 18, 14],
-        ].map(([x, y, w, h]) => (
+        {sites.map(([x, y, w, h]) => (
           <rect
             key={x}
             x={x}
@@ -287,12 +285,96 @@ function coordinates(p: Point) {
   return 'X ' + p.xy[0].toFixed(2) + ' m   Y ' + p.xy[1].toFixed(2) + ' m'
 }
 
+// Step through recorded origins in evidence order. This is an event index, not a clock.
+// Remount on a camera or period change to discard both the old cursor and its timer.
+function CastTrack({ points, map, local, overlay, marker }: {
+  points: Point[]
+  map: string
+  local: boolean
+  overlay: RefObject<SVGGElement | null>
+  marker: (point: Point, playing: boolean) => ReactNode
+}) {
+  const [index, seek] = useState<number | null>(null)
+  const [playing, play] = useState(false)
+  const current = index ?? 0
+  const last = points.length - 1
+  const p = points[current]
+  const place = local ? coordinates(p) : callout(map, p.xy)
+  const stamp = p.round.date + p.suffix + ', round ' + p.round.number + ', +' + p.second.toFixed(1) + ' s'
+  // Only the cursor and controls need to render while scrubbing through dense point clouds.
+  const [target, setTarget] = useState<SVGGElement | null>(null)
+  useLayoutEffect(() => { setTarget(overlay.current) }, [overlay])
+  useEffect(() => {
+    if (!playing) return
+    const timer = window.setTimeout(() => {
+      if (current === last) play(false)
+      else seek(current + 1)
+    }, 1100)
+    const pause = () => { if (document.hidden) play(false) }
+    document.addEventListener('visibilitychange', pause)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', pause)
+    }
+  }, [playing, current, last])
+  function step(i: number) {
+    play(false)
+    seek(i)
+  }
+  return (
+    <div className="castTrack" role="group" aria-label="Cast playback"
+      onKeyDown={event => { if (event.key === 'Escape') { play(false); seek(null) } }}>
+      {target && index != null && createPortal(marker(p, playing), target)}
+      <div className="playTools">
+        <button aria-label="Previous cast" title="Previous cast" disabled={current === 0} onClick={() => step(current - 1)}>
+          <SkipBack size={16} />
+        </button>
+        <button className="playToggle" title={playing ? 'Pause casts' : 'Play casts'} aria-label={playing ? 'Pause casts' : 'Play casts'}
+          onClick={() => {
+            if (!playing && (index === null || index === last)) seek(0)
+            play(!playing)
+          }}>
+          {playing ? <Pause size={16} /> : <Play size={16} />}
+        </button>
+        <button aria-label="Next cast" title="Next cast" disabled={current === last} onClick={() => step(current + 1)}>
+          <SkipForward size={16} />
+        </button>
+        <button className="clearPlay" disabled={index == null} aria-label="Clear playback" title="Clear playback"
+          onClick={() => { play(false); seek(null) }}><RotateCcw size={14} /></button>
+      </div>
+      <div className="trackBody">
+        <div className="playStamp">
+          {index == null ? <b>Cast timeline</b> : <>
+            <b>{place}</b>
+            <span>{p.round.date}{p.suffix}</span>
+            <span>R{p.round.number}</span>
+            <span>+{p.second.toFixed(1)} s</span>
+          </>}
+        </div>
+        <input type="range" min={1} max={points.length} value={current + 1}
+          aria-label="Cast timeline" aria-valuetext={stamp + (place ? ', ' + place : '')}
+          onPointerDown={() => step(current)}
+          onFocus={() => { if (index == null) step(0) }}
+          onKeyDown={e => { if (e.key === 'Home' || e.key === 'End') play(false) }}
+          onChange={e => step(e.currentTarget.valueAsNumber - 1)} />
+      </div>
+    </div>
+  )
+}
+
 export function Plot({ points, center, all, local, map, agent, portrait, manual, choose }: Props) {
   const [precise, setPrecise] = useState(false)
   const [zoom, changeZoom] = useState(1)
   const [pan, setPan] = useState<XY>([0, 0])
   const drag = useRef<{ x: number; y: number; scale: number; id: number } | null>(null)
+  const frame = useRef<HTMLDivElement>(null)
   function setZoom(next: number) {
+    // Keep the diagram and its controls together when the sticky bar clips a scrolled map.
+    const bounds = frame.current?.getBoundingClientRect()
+    const headerHeight = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0
+    if (bounds && bounds.top < headerHeight && bounds.height + headerHeight < window.innerHeight) {
+      frame.current?.scrollIntoView({ block: 'center', behavior: 'instant' })
+    }
     if (next === 1) setPan([0, 0])
     changeZoom(next)
   }
@@ -359,6 +441,7 @@ export function Plot({ points, center, all, local, map, agent, portrait, manual,
     const [x, y] = view(xy)
     return x >= left && x <= left + vb[2] && y >= top && y <= top + vb[3]
   })
+  const overlay = useRef<SVGGElement>(null)
   const entry = visible.find((p) => p.round.key === focusedKey) ?? visible[0]
   const focus = focusState !== 'none' && entry?.round.key === focusedKey ? entry : null
   const hover = pointer && visible.includes(pointer) ? pointer : focusState !== 'quiet' ? focus : null
@@ -445,7 +528,7 @@ export function Plot({ points, center, all, local, map, agent, portrait, manual,
               <path d="M-6 0H-4.5M6 0H4.5M0 -6V-4.5M0 6V4.5" />
             </g>
           )}
-          {visible.map((p, index) => {
+          <g className="castLayer">{visible.map((p, index) => {
             const [x, y] = view(p.xy)
             const cluster = pins?.get(p)
             const count = cluster?.total ?? 0
@@ -457,6 +540,7 @@ export function Plot({ points, center, all, local, map, agent, portrait, manual,
               choose?.(p.xy)
             }
             const label = (interactive ? 'Centre on ' : 'Cast on ') + pointLabel(p, !!center)
+              + (!local && callout(map, p.xy) ? ', ' + callout(map, p.xy) : '')
               + (member ? ', ' + member.player + ' as ' + member.agent : local ? ', ' + agent + ', ' + coordinates(p) : '')
               + (count > 1 ? ', ' + count + ' casts' + (center ? ', ' + inside + ' inside' : '') : '')
             return (
@@ -522,15 +606,15 @@ export function Plot({ points, center, all, local, map, agent, portrait, manual,
                     transform={'scale(' + size + ')'}
                   >
                     <g className="portraitFace">
-                      <circle r="1.12" fill="var(--sg-surface-1)" stroke="var(--sg-data-other)" strokeWidth=".09" />
+                      <circle r="1.04" fill="none" stroke="var(--sg-data-other)" strokeWidth=".09" />
                       {inside > 0 && (
-                        <circle r="1.12" fill="none" stroke="var(--sg-data-focus)" strokeWidth=".1" pathLength={count}
+                        <circle r="1.04" fill="none" stroke="var(--sg-data-focus)" strokeWidth=".1" pathLength={count}
                           strokeDasharray={inside + ' ' + (count - inside)} transform="rotate(-90)" />
                       )}
                       <circle r="1" fill={'url(#' + id + 'face)'} />
                       {count > 1 && (
                         <g className="pinTotal">
-                          <circle cx=".88" cy="-.86" r=".55" stroke="var(--sg-surface-1)" strokeWidth=".055" />
+                          <circle cx=".88" cy="-.86" r=".56" />
                           <text x=".88" y="-.86" dy=".34em" textAnchor="middle" fontSize=".68" fontWeight="750">
                             {count}
                           </text>
@@ -551,7 +635,8 @@ export function Plot({ points, center, all, local, map, agent, portrait, manual,
                 ) : <circle r={size} fill="none" pointerEvents="none" />}
               </g>
             )
-          })}
+          })}</g>
+          <g ref={overlay} className="playLayer" />
           {aimMarker && pins && (
             <g className="reticle" transform={'translate(' + view(aimMarker.xy).join(' ') + ') scale(' + size + ')'}>
               <path d="M1.31 0A1.31 1.31 0 1 1 0 -1.31" fill="none" stroke="currentColor" strokeWidth=".085" />
@@ -568,7 +653,7 @@ export function Plot({ points, center, all, local, map, agent, portrait, manual,
     </div>
   )
   return (
-    <div className="mapFrame" data-plot="">
+    <div ref={frame} className="mapFrame" data-plot="">
       {plot}
       <div className="mapBar">
         <div className="mapLegend">
@@ -576,7 +661,7 @@ export function Plot({ points, center, all, local, map, agent, portrait, manual,
             <LocateFixed size={15} />
             <span>{manual ? 'Manual area' : center ? '5 m radius' : 'Distribution'}</span>
             {manual && choose && (
-              <button aria-label="Restore automatic area" onClick={() => { setPan([0, 0]); choose(null) }}>
+              <button aria-label="Restore automatic area" title="Restore automatic area" onClick={() => { setPan([0, 0]); choose(null) }}>
                 <RotateCcw size={14} />
               </button>
             )}
@@ -599,7 +684,7 @@ export function Plot({ points, center, all, local, map, agent, portrait, manual,
                 <br />{' '}
                 {local && <span>{coordinates(hover)} </span>}
                 <span>{hover.round.date}{hover.suffix}</span>{' '}<span>round {hover.round.number}</span>{' '}
-                <span>{center && (hover.inside ? 'Inside area' : 'Elsewhere')} +{hover.second.toFixed(1)} s</span>
+                <span>{!local && callout(map, hover.xy)} +{hover.second.toFixed(1)} s</span>
               </span>
             )}
             {choose && (
@@ -613,16 +698,16 @@ export function Plot({ points, center, all, local, map, agent, portrait, manual,
         {choose && (
           <div className="zoom">
             <button
-              aria-label="Zoom in"
+              aria-label="Zoom in" title="Zoom in"
               disabled={!points.length || zoom >= 2.5}
               onClick={() => setZoom(zoom + 0.5)}
             >
               <Plus />
             </button>
-            <button aria-label="Zoom out" disabled={zoom === 1} onClick={() => setZoom(zoom - 0.5)}>
+            <button aria-label="Zoom out" title="Zoom out" disabled={zoom === 1} onClick={() => setZoom(zoom - 0.5)}>
               <Minus />
             </button>
-            <button aria-label="Fit map" disabled={!points.length} onClick={() => setZoom(1)}>
+            <button aria-label="Fit map" title="Fit map" disabled={!points.length} onClick={() => setZoom(1)}>
               <Scan />
             </button>
             {face >= 0 && (
@@ -638,6 +723,18 @@ export function Plot({ points, center, all, local, map, agent, portrait, manual,
           </div>
         )}
       </div>
+      {choose && visible.length > 1 && (
+        <CastTrack key={[left, top, zoom, points.length, points[0].round.key].join(':')}
+          points={visible} local={local} map={map} overlay={overlay} marker={(event, playing) => (
+            <g className="playHead" aria-hidden="true" pointerEvents="none"
+              transform={'translate(' + view(event.xy).join(' ') + ') scale(' + size + ')'}>
+              {/* Pulse only the ring on automatic steps. Keep the image mounted through scrubbing. */}
+              <circle className="playFace" key={playing ? event.round.key : 'scrub'}
+                r="1.28" fill="none" stroke="var(--sg-interactive)" strokeWidth=".08" />
+              <circle r={pins ? 1 : .28} fill={pins ? 'url(#' + id + 'face)' : 'var(--sg-interactive)'} />
+            </g>
+          )} />
+      )}
     </div>
   )
 }

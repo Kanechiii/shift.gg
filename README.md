@@ -21,11 +21,17 @@ Open **Jump to** with the search icon, Ctrl+K or ⌘K. Type part of a destinatio
 
 Hover or focus the sidebar to reveal its labels. Pin it to keep it open. On phones the views sit below the top bar. Use the arrow keys to move focus or Home and End to jump to either end. Enter or Space opens the focused view. Selecting the current view returns to the top and keeps the evidence filters. Transitions run with either system motion setting.
 
-In **Team**, point to a bar, focus it or tap it to read the round counts. Expand the chart for a closer look. Choose **Date** to pool known round results by date. Points are spaced by observation, and missing results break the line. Game numbers match **Game history**. Same-day games may have no known play order.
+In **Team**, point to a bar, focus it or tap it to read the round counts. Expand the chart in place for a closer look. Press Escape or use Collapse chart to return. Choose **Date** to pool known round results by date. Points are spaced by observation, and missing results break the line. Game numbers match **Game history**. Same-day games may have no known play order.
 
 The dashboard opens in light mode. Use the sun or moon in the top bar to change themes in the picker or review. The setting lasts until reload. Printed briefs stay light.
 
 Hover, focus or tap the team, patch, dates or team totals to see what the numbers cover. The rounded result in each evidence row shows the outcome and team loadout. Open it for context without changing the mark. Press Escape or tap outside to dismiss a preview.
+
+The **Cast timeline** steps through visible first casts in review order. Play, pause or drag to inspect the round, recorded time and estimated origin. Steps are evenly spaced. They do not measure elapsed time between casts or reconstruct a route. Escape in the controls clears playback. A period change or a new camera view resets it.
+
+In Demo, **By area** counts the painted sites and surrounding lanes for the selected period. Choose an area to read its rounds. The 5 m test is independent and may cross a site boundary. Each lineup shows the first observed cast of its listed skill per round, including events without a reliable location. Open the agent profile for the fictional skill effect and starting charges. Available charges do not establish actual use.
+
+**Riot notice** is beside the review guide. Switching away from a marked or annotated selection makes **Return to saved selection** available in the top bar when the new selection has no draft. The artwork and controls resist accidental text selection. This does not prevent copying or screen capture.
 
 Hover or focus a portrait to identify the agent. The tooltip also shows when and where the cast happened. A badge counts nearby casts. The ring shows the share inside the area in coral and the rest in blue. Switch off **Agent portraits** beside Fit map to see exact locations. A group is anchored to one recorded cast. Clicking it places the area on that cast. On touchscreens, tap a portrait to preview it and tap again to place the area. Zoom in and drag the background to pan.
 
@@ -77,7 +83,7 @@ If a selection fails, check the two indexes and the selected files privately. A 
 
 ## Tools and rights
 
-PyCharm Community formatted and inspected Python code. OpenAI Codex assisted with planning, code, testing and review. The app performs deterministic calculations and sends no requests to AI services. OpenAI image generation produced the original player and agent portraits, match artwork, character and energy prop. The slashed zero is a custom single-digit typeface. The demo map is an original diagram. No official models, player photos, map artwork, logos or footage are bundled.
+PyCharm Community formatted and inspected Python code. OpenAI Codex assisted with planning, code, testing and review. The app performs deterministic calculations and sends no requests to AI services. OpenAI image generation produced the original player and agent portraits, match artwork, character, energy prop and concepts for the two team crests. The interface draws the crests as vectors. The slashed zero is a custom single-digit typeface. The demo map is an original diagram. No official models, player photos, map artwork, logos or footage are bundled.
 
 The [MIT license](LICENSE) covers original code and fictional fixtures. [Dependency notices](THIRD_PARTY_NOTICES.txt) apply separately. [Starter instructions](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/AGENTS.md), [data license](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md), [event rules](https://cloud9.devpost.com/rules) and [Riot policies](https://developer.riotgames.com/docs/valorant) govern their respective uses. This is a private development build. Release and rights checks remain open.
 

@@ -106,7 +106,6 @@
   min-height: 46px;
 }
 .jumpResults svg { color: var(--sg-text-secondary); }
-.jumpResults svg:last-child { margin-left: auto; }
 .jumpResults [aria-selected=true] {
   background: var(--sg-selected-strong);
   box-shadow: inset 3px 0 var(--sg-interactive);

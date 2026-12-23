@@ -100,9 +100,6 @@
   gap: 7px;
   padding: 0 5px;
 }
-.insight .reviewActions .action svg:last-child {
-  position: static;
-}
 .picker {
   max-width: 960px;
   padding: 0 22px 24px;
@@ -637,11 +634,6 @@
   }
   .toolbar.operatorToolbar .select:nth-child(2) {
     grid-column: 2 / 3;
-  }
-}
-@media (max-width: 380px) {
-  .operatorToolbar .selectName {
-    display: none;
   }
 }
 

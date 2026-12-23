@@ -116,7 +116,7 @@ test('switching views and periods only animates transforms and opacity', async (
 test('returning to the active view keeps the current evidence selection', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Latest game, 10 casts' }).click()
-  await page.getByRole('button', { name: 'Inside area 3', exact: true }).click()
+  await page.getByRole('button', { name: 'Within 5 m 3', exact: true }).click()
   await expect(page.getByTestId('evidence-count')).toHaveText('3 rounds')
   await page.getByRole('button', { name: 'Utility', exact: true }).click()
   await expect(page.getByTestId('evidence-count')).toHaveText('3 rounds')

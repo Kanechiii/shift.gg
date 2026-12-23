@@ -1,6 +1,6 @@
 import { WinChart } from './WinChart'
 import { Detail } from './Detail'
-import { ArrowUpRight, CalendarDays, ChartNoAxesCombined, Shield, Swords, Flag, Trophy, Wallet, Layers3, ChevronDown } from 'lucide-react'
+import { CalendarDays, ChartNoAxesCombined, Shield, Swords, Flag, Trophy, Wallet, Layers3, ChevronDown } from 'lucide-react'
 import { gameKey } from './analyze'
 import { title, date, pct, sideNames } from './Panels'
 import type { Side } from './model'
@@ -111,7 +111,6 @@ export function TeamOverview({
                     <span>
                       <span className="srOnly">Review {title(m.map)} {sideNames[side].toLowerCase()} </span>
                       <b>{pct(t.yes, t.known)}</b> {t.known ? t.yes + ' of ' + t.known : ''}{' '}
-                      <ArrowUpRight size={14} />
                     </span>
                     <span className="bar">
                       <i style={{ width: t.known ? pct(t.yes, t.known) : 0 }} />
@@ -181,7 +180,6 @@ export function TeamOverview({
                         <span className="srOnly">
                           {n === 1 ? 'round' : 'rounds'}, Game {i + 1}, {title(first.map)}
                         </span>
-                        <ArrowUpRight size={14} aria-hidden="true" />
                       </button>
                     )
                   })}

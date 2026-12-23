@@ -32,3 +32,33 @@ const opponents: Round[] = fixture.rounds.map((r) => ({
   issue: '',
 }))
 export const matchReview: Review = { ...fictional, rounds: [...fictional.rounds, ...opponents] }
+
+// Fictional starting charges describe a kit, never a measurement of purchases or use.
+export const kit: Record<string, { effect: string; charges: number }> = {
+  Vesper: { effect: 'Detect crossings', charges: 2 },
+  Orbit: { effect: 'Screen a lane', charges: 2 },
+  Reef: { effect: 'Mark an approach', charges: 1 },
+  Echo: { effect: 'Scan a corridor', charges: 1 },
+  Wisp: { effect: 'Cut a sightline', charges: 1 },
+  Ember: { effect: 'Blind an entry', charges: 2 },
+  Sable: { effect: 'Conceal a crossing', charges: 2 },
+  Cairn: { effect: 'Guard a flank', charges: 1 },
+  Prism: { effect: 'Disrupt vision', charges: 2 },
+  Rill: { effect: 'Slow a push', charges: 1 },
+}
+
+const byKey = new Map(matchReview.rounds.map(r => [r.key, r]))
+export function skillCounts(rows: { round: Round }[], member: { agent: string; ability: string }) {
+  const home = teams[0].players.some(p => p.agent === member.agent)
+  let observed = 0, located = 0
+  for (const { round } of rows) {
+    const base = round.teamId === rival.id ? round.key.slice(rival.id.length + 1) : round.key
+    const key = home ? base : rival.id + ':' + base
+    const source = byKey.get(key)
+    if (!source || source.issue) continue
+    const cast = source.casts.find(c => c.agent === member.agent && c.ability === member.ability)
+    if (cast) observed++
+    if (cast?.point) located++
+  }
+  return { observed, located }
+}

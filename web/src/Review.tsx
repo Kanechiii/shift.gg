@@ -1,7 +1,8 @@
 import { ThemeToggle } from './ThemeToggle'
 import { Detail } from './Detail'
 import { useReflow } from './reflow'
-import { illustrations, Lineups } from './Lineups'
+import { callout } from './zones'
+import { Crest, illustrations, Lineups } from './Lineups'
 import { CoverArt } from './CoverArt'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
@@ -10,7 +11,6 @@ import {
   ArrowUp,
   Bookmark,
   ChartNoAxesCombined,
-  ArrowUpRight,
   CalendarDays,
   Check,
   ChevronDown,
@@ -19,6 +19,8 @@ import {
   FileText,
   GitCompareArrows,
   HelpCircle,
+  History,
+  Info,
   Layers3,
   Map as MapIcon,
   MessagesSquare,
@@ -102,24 +104,17 @@ function Select({
   options,
   onChange,
   icon,
-  showName,
 }: {
   name: string
   value: string
   options: [string, string][]
   onChange: (s: string) => void
   icon?: ReactNode
-  showName?: boolean
 }) {
   const t = options.find((x) => x[0] === value)?.[1] ?? 'Unavailable'
   return (
-    <label className="select" title={name + ', ' + t}>
+    <label className="select" data-name={name}>
       {icon}
-      {showName && (
-        <span className="selectName" aria-hidden="true">
-          {name}
-        </span>
-      )}
       <span>{t}</span>
       <ChevronDown className="chevron" size={14} />
       <select aria-label={name} value={value} onChange={(e) => onChange(e.currentTarget.value)}>
@@ -160,14 +155,6 @@ function RoundFacts({ round }: { round: Round }) {
   )
 }
 
-function Team() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-      <path fill="#ff795e" d="M2 3L12 7 22 3 19 14 12 21 5 14Z" />
-      <path fill="#27252b" d="M6 8L12 10 18 8 12 16Z" />
-    </svg>
-  )
-}
 // The title bar and action footer stay fixed while only the body scrolls, so Close and the primary
 // action remain reachable in long content and focused body content is never covered.
 function Modal({
@@ -228,7 +215,7 @@ export function ReviewPage({
   const warningText = uniq(review.warnings).join(', ').replaceAll(' · ', ', ')
   const [pinned, setPinned] = useState(false)
   const [mode, setMode] = useState<Mode>('Utility')
-  const [dialog, setDialog] = useState<'' | 'help' | 'brief' | 'matches'>('')
+  const [dialog, setDialog] = useState<'' | 'help' | 'notice' | 'brief' | 'matches'>('')
   const [selectedKeys, mark] = useState<string[]>([])
   const [note, setNote] = useState('')
   const drafts = useRef(new Map<string, { keys: string[]; note: string }>())
@@ -540,7 +527,6 @@ export function ReviewPage({
         >
           <Select
             name="Map"
-            showName
             icon={<MapIcon />}
             value={f.map}
             onChange={(map) => change({ map })}
@@ -548,7 +534,6 @@ export function ReviewPage({
           />
           <Select
             name="Side"
-            showName
             icon={f.side === 'defender' ? <Shield /> : <Swords />}
             value={f.side}
             onChange={(side) => change({ side: side as Side })}
@@ -560,7 +545,6 @@ export function ReviewPage({
           {mode !== 'Operator' && (
             <Select
               name="Ability"
-              showName
               icon={<Activity />}
               value={f.ability ? abilityKey(f) : ''}
               onChange={(v) => {
@@ -581,7 +565,7 @@ export function ReviewPage({
           )}
           <button className="reset" onClick={() => change({ ...defaults(input), focused: undefined })} aria-label="Reset filters">
             <RotateCcw size={15} />
-            <span>Reset</span>
+            <span className="resetLabel">Reset</span>
           </button>
           {mode === 'Utility' && (!local || looks) && (
             <Lineups filters={f} change={change} rows={scope.rows} input={input} looks={looks} />
@@ -607,6 +591,10 @@ export function ReviewPage({
             scope={scope}
             periods={periods}
             inspectPeriod={inspectPeriod}
+            inspectZone={label => {
+              inspectPeriod(period, 'All', true)
+              setGroup({ label, rows: scope.rows.filter(e => e.cast?.point && callout(f.map, e.cast.point) === label) })
+            }}
             pair={pair ? addPair : undefined}
             choose={(manual) => change({ manual })}
             help={() => setDialog('help')}
@@ -643,7 +631,7 @@ export function ReviewPage({
           }}
         />
       )}
-      {mode === 'Utility' && plan && <PracticeTopic plan={plan} open={inspectGroup} />}
+      {mode === 'Utility' && plan && <PracticeTopic local={local} plan={plan} open={inspectGroup} />}
       {(mode === 'Utility' || mode === 'Compare') && (
         <ReviewQuestions
           topic={topic}
@@ -674,7 +662,7 @@ export function ReviewPage({
           </div>
           <div className="filters">
             {period !== 'all' && (
-              <button className="matches" aria-label="Clear game period" onClick={() => setPeriod('all')}>
+              <button className="matches" aria-label="Clear game period" onClick={() => { setPeriod('all'); setGroup(null) }}>
                 {periodLabels[period]}
                 <X size={15} />
               </button>
@@ -709,7 +697,7 @@ export function ReviewPage({
                   visible
                     .map((e) => e.state)
                     .concat(state === 'All' ? [] : [state as (typeof s.rows)[number]['state']]),
-                ).map((x) => [x, x] as [string, string]),
+                ).map((x) => [x, x === 'Inside area' ? 'Within 5 m' : x === 'Elsewhere' ? 'Beyond 5 m' : x] as [string, string]),
               ]}
               onChange={(v) => {
                 setState(v)
@@ -795,7 +783,9 @@ export function ReviewPage({
                   'dot ' + (what === 'Inside area' ? 'warm' : what === 'Elsewhere' ? 'cool' : 'neutral')
                 }
               />
-              {what}
+              {!local && cast?.point ? (
+                <><span className="srOnly">{what}, </span>{callout(r.map, cast.point) ?? what}</>
+              ) : what}
             </span>
             <small>
               <RoundFacts round={r} />
@@ -885,9 +875,24 @@ export function ReviewPage({
               })}
             </nav>
           </div>
-          <div data-hint="Review guide">
-            <button className="ghost help" aria-label="Review guide" onClick={() => setDialog('help')}>
-              <HelpCircle />
+          <div className="reviewTools">
+            <div data-hint="Review guide">
+              <button className="ghost help" aria-label="Review guide" onClick={() => setDialog('help')}>
+                <HelpCircle />
+              </button>
+            </div>
+            {previous && !selectedKeys.length && !note && (
+              <div data-hint="Return to saved selection">
+                <button className="ghost restore" aria-label="Return to saved selection"
+                  title="Restore notes and marks for the previous sample"
+                  onClick={() => change({ focused: undefined, ...previous })}>
+                  <History size={18} />
+                </button>
+              </div>
+            )}
+            <button className="ghost policy" aria-label="Riot notice" aria-haspopup="dialog"
+              onClick={() => setDialog('notice')}>
+              <Info size={16} />Riot notice
             </button>
           </div>
           <div data-hint="Switch theme">
@@ -916,14 +921,14 @@ export function ReviewPage({
             ]}
           />
           {/* The count slot keeps a fixed width so marking rounds never moves the header controls. */}
-          <button className="brief" onClick={() => setDialog('brief')}>
+          <button className="brief" onClick={() => setDialog('brief')}
+            aria-label={'Review brief ' + selectedKeys.length + (selectedKeys.length === 1 ? ' marked round' : ' marked rounds')}>
             <ClipboardList size={16} />
             <span className="briefName">Review brief</span>
             <span className="briefShort" aria-hidden="true">Brief</span>
             <b key={selectedKeys.length} className={selectedKeys.length ? undefined : 'empty'}>
               {selectedKeys.length}
             </b>
-            <span className="srOnly">{selectedKeys.length === 1 ? 'marked round' : 'marked rounds'}</span>
           </button>
         </div>
       </header>
@@ -945,7 +950,7 @@ export function ReviewPage({
                   : 'Unknown'}</strong></span>
               </>
             }>
-              {!local && <Team />}
+              {!local && <Crest team={f.team} />}
               {team}
             </Detail>
             <Detail className="patch" detail={
@@ -978,12 +983,6 @@ export function ReviewPage({
             <button onClick={() => change({ ...f.focused!.back, focused: undefined })}>Return to sample</button>
           </div>
         )}
-        {previous && !selectedKeys.length && !note && (
-          <div className="message draftNotice" role="status">
-            Previous notes and marks saved in memory for this sample.
-            <button onClick={() => change({ focused: undefined, ...previous })}>Return to saved selection</button>
-          </div>
-        )}
         {review.warnings.length > 0 && (
           <div className="message">
             <TriangleAlert size={16} aria-hidden="true" />
@@ -1004,11 +1003,10 @@ export function ReviewPage({
           />
         )}
         {detail}
-        <Disclaimer />
       </main>
       {dialog && (
         <Modal
-          title={{ brief: 'Review brief', help: 'Review guide', matches: 'Select matches' }[dialog]}
+          title={{ notice: 'Riot notice', brief: 'Review brief', help: 'Review guide', matches: 'Select matches' }[dialog]}
           onClose={() => setDialog('')}
           footer={
             dialog === 'brief' ? (
@@ -1041,12 +1039,11 @@ export function ReviewPage({
             ) : (
               <button className="action" onClick={() => setDialog('')}>
                 Back to review
-                <ArrowUpRight size={16} />
               </button>
             )
           }
         >
-          {dialog === 'matches' ? (
+          {dialog === 'notice' ? <Disclaimer /> : dialog === 'matches' ? (
             <>
               <p>
                 {team}, {source}
@@ -1101,7 +1098,10 @@ export function ReviewPage({
               <p>
                 Markers estimate where a cast started. They do not show where an ability landed.
                 Tab to the map and use the arrow keys to browse casts. Home and End jump to the first and last.
-                Press Enter or Space, or click a cast to move the five-metre area.
+                The timeline steps through visible first casts in review order, one per round. It shows separate
+                origins, not continuous paths. Escape clears playback.
+                {!local && ' Site counts use the painted rectangles. Lanes cover the remaining ground. The 5 m circle can cross boundaries.'}
+                {' '}Press Enter or Space, or click a cast to move the five-metre area.
                 {(!local || looks) && ' On touchscreens, tap a portrait to preview it and tap again to move the area.'}
               </p>
               <h3>Check what repeats</h3>

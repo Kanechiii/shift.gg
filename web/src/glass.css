@@ -178,6 +178,13 @@
   header::before, .viewRail:is(:hover, :has(:focus-visible)):not([data-pinned=true]) {
     backdrop-filter: saturate(140%) blur(12px);
   }
+  /* Nothing scrolls under the header at the top of the page. */
+  @supports (container-type: scroll-state) {
+    header { container-type: scroll-state; }
+    @container not scroll-state(stuck: top) {
+      header::before { backdrop-filter: none; }
+    }
+  }
   body:has(> .themeWave) header::before { backdrop-filter: none; }
 }
 @media (forced-colors: active) {
@@ -240,16 +247,19 @@
 }
 .teamSummary .total strong { font-size: clamp(29px, 2.7vw, 42px); }
 .teamGrid .keyRow { margin-block: 14px; }
-.winChart, .chartDialog > div {
+.winChart {
+  transform-origin: top left;
   padding: 18px var(--sg-panel-inset);
   display: flex;
   flex-direction: column;
   min-width: 0;
   container-type: inline-size;
 }
-.chartDialog { width: min(920px, 95vw); border-radius: 24px; }
-.chartDialog > div { overflow-y: auto; overscroll-behavior: contain; }
-.chartDialog .series { height: clamp(145px, 42svh, 440px); }
+.teamSummary:has(.winChart[data-expanded=true]) { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 981px) {
+  .teamSummary:has(.winChart[data-expanded=true]) .teamTotals { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.winChart[data-expanded=true] .series { height: clamp(230px, 42svh, 440px); }
 .chartControls, .chartReading, .chartPager { display: flex; align-items: center; gap: 8px; }
 .chartControls h2 { margin-right: auto; }
 .chartControls select, .winChart .ghost {
@@ -372,7 +382,7 @@
 @media (max-width: 510px) {
   .total > span svg { display: none; }
   .total > span { font-size: var(--sg-type-evidence); }
-  .winChart, .chartDialog > div { padding-inline: 12px; }
+  .winChart { padding-inline: 12px; }
 }
 @media (forced-colors: active) {
   .winPillar i, .dayDot { forced-color-adjust: none; background: Highlight; }
@@ -499,4 +509,127 @@ main.frame .card.mapCard { background: var(--sg-surface-1); }
 @media (max-width: 410px) {
   .operatorFacts .flowButtons button { grid-template-columns: auto minmax(0, 1fr); }
   .operatorFacts .flowButtons strong { grid-column: 2; text-align: left; }
+}
+
+/* Header tools share one grid cell so the presence of a saved sample never shifts a tab. */
+.reviewTools { grid-area: help; display: flex; align-items: center; gap: 6px; }
+.reviewTools .ghost {
+  min-height: 36px;
+  padding-inline: 8px;
+  border: 1px solid var(--sg-border-strong);
+  color: var(--sg-text-secondary);
+}
+.reviewTools .policy { font-size: 13px; font-weight: 600; white-space: nowrap; gap: 5px; }
+.reviewTools .restore { color: var(--sg-interactive); background: var(--sg-selected); }
+.dialogBody footer { padding: 0; margin: 0; font-size: 15px; color: var(--sg-text); }
+.top .reviewTools [data-hint]:has(.restore)::after { right: -30px; }
+@media (max-width: 640px) {
+  .top, .reviewTools { column-gap: 3px; }
+  .top :is(.help, .restore, .jumpTrigger, .themeToggle) {
+    width: 31px; min-width: 31px; height: 34px; min-height: 34px; padding: 0;
+  }
+  .reviewTools .policy { min-height: 34px; padding-inline: 5px; font-size: 12px; }
+  .policy svg, .top .brief > svg { display: none; }
+  .top .brief { padding-inline: 5px; }
+  .top:has(.restore) .briefName { display: none; }
+  .top:has(.restore) .briefShort { display: inline; }
+  .top .brand { align-self: center; }
+  .top:not(:has(.source)) .brand { grid-row: 1 / 3; }
+}
+@media (max-width: 475px) {
+  .top .brand svg { display: none; }
+  .top .brand { font-size: 16px; }
+  .top .source { padding-inline: 0; background: transparent; border: none; white-space: normal; }
+}
+@media (max-width: 420px) {
+  .top .briefName, .top .briefShort { display: none; }
+  .top .brief > svg { display: inline; width: 15px; }
+  .top .brief { gap: 2px; padding-inline: 3px; }
+  .top:has(.restore) .briefShort { display: none; }
+  .reviewCover .team .crest { width: 17px; height: 17px; display: block; }
+}
+@media (max-width: 360px) {
+  .filters .select { flex: 1 1 100%; }
+  .top .brand { font-size: 0; gap: 0; }
+  .top .brand svg { display: block; }
+  .top .brief b { min-width: 21px; padding-inline: 2px; }
+  .top:has(.source) { grid-template-rows: 34px 18px auto; }
+  .top:has(.source) .reviewTools { grid-row: 1; }
+  .top:has(.source) .source { grid-column: 1 / 3; font-size: 12px; line-height: 16px; }
+}
+
+/* Keep operational text selectable. Only the visual controls behave as drag-free chrome. */
+:is(button, summary, .select, .arena, .brand, .crest, .agentPhoto, .playerPhoto, .coverArt, .chartControls, .jumpResults) {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+:is(.cover, .arena, .squad) :is(img, image, svg) { -webkit-user-drag: none; }
+.crest { flex-shrink: 0; }
+.squad h3:has(.crest) { justify-content: flex-start; gap: 5px; padding-inline: 3px; }
+.squad h3 .crest { width: 21px; height: 21px; }
+.squad h3 span { margin-left: auto; }
+.squad [data-player] {
+  grid-template: 'photo name agent portrait' auto 'photo skill skill portrait' auto / 29px auto 1fr 32px;
+  gap: 1px 5px;
+  padding-block: 2px;
+  line-height: 16px;
+}
+.squad [data-player] .playerPhoto { grid-area: photo; }
+.squad [data-player] strong { grid-area: name; }
+.squad [data-player] span { grid-area: agent; }
+.squad [data-player] .agentPhoto { grid-area: portrait; border-radius: 10px; }
+.skillCount { grid-area: skill; display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; }
+.skillCount b { color: var(--sg-data-other); }
+.kitCaption { display: block; text-align: center; margin: 5px 0; font-size: 12px; color: var(--muted); }
+@media screen {
+  .frame :is(.card, .toolbar, .jumpLinks) {
+    background-image: linear-gradient(135deg, color-mix(in srgb, var(--sg-interactive) 5%, var(--sg-surface-1)),
+      color-mix(in srgb, var(--sg-surface-1) 82%, transparent) 55%, var(--sg-surface-2));
+  }
+  .frame :is(h2, h3), .dialogHead h2 { color: #101116; font-weight: 740; letter-spacing: -.025em; }
+  :root[data-theme=dark] :is(.frame h2, .frame h3, .dialogHead h2) { color: var(--sg-text); }
+  .frame .select { background-image: linear-gradient(115deg, var(--sg-surface-1), var(--sg-surface-inset)); }
+  .select .chevron { transition: transform .26s var(--sg-ease-glide); }
+  .select:has(select:open) .chevron { transform: rotate(180deg); }
+  .frame .select:has(select:open) { border-color: var(--sg-interactive); }
+  .toolbar .select > svg:first-child:not(.chevron) { display: block; flex: none; color: var(--sg-interactive); }
+  .toolbar .reset { justify-content: center; }
+  .toolbar .resetLabel { font-size: 13px; }
+  .toolbar .select > svg:first-child:not(.chevron) + span { margin-right: auto; }
+  .select:is(:hover, :focus-within):not(:has(select:open))::before {
+    content: attr(data-name);
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 5px;
+    z-index: 4;
+    border-radius: 9px;
+    padding: 6px 9px;
+    background: var(--sg-text);
+    color: var(--sg-surface-1);
+    pointer-events: none;
+    animation: sg-settle .2s .28s var(--sg-ease-glide) backwards;
+  }
+  .frame .select { transition: box-shadow .24s var(--sg-ease-glide); }
+  .frame .select:hover { box-shadow: inset 0 0 0 1px var(--sg-interactive); }
+}
+@supports (appearance: base-select) {
+  select, select::picker(select) { appearance: base-select; }
+  select::picker(select) {
+    border: 1px solid var(--sg-border-strong);
+    background: linear-gradient(150deg, var(--sg-surface-1), var(--sg-surface-2));
+    color: var(--sg-text);
+    box-shadow: 0 15px 35px -12px #113f7840;
+    border-radius: 16px;
+    padding: 5px;
+    margin-block: 5px;
+    min-width: min(180px, 85vw);
+    max-width: 92vw;
+    max-height: min(340px, 50svh);
+    overscroll-behavior: contain;
+    animation: sg-settle .22s var(--sg-ease-glide);
+  }
+  select option { font-size: 14px; padding: 9px; font-weight: 520; border-radius: 11px; overflow-wrap: anywhere; }
+  select option:checked { background: var(--sg-selected-strong); color: var(--sg-interactive); font-weight: 650; }
+  select option:is(:hover, :focus-visible) { background: var(--sg-interactive); color: var(--sg-on-interactive); }
 }

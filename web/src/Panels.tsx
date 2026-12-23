@@ -1,8 +1,9 @@
+import { kit } from './fictional'
+import { zoneCounts } from './zones'
 import { useId, useState, type CSSProperties } from 'react'
 import { profileFor, sprite, tint } from './Lineups'
 import {
   BarChart3,
-  ArrowUpRight,
   ChevronDown,
   CircleHelp,
   Crosshair,
@@ -86,7 +87,6 @@ function Breakdown({
           </span>
           <strong>{area ? (m.qualified ? m.hits + ' of ' + m.qualified : '—') : m.qualified}</strong>
           <span className="srOnly">Match {m.match}</span>
-          <ArrowUpRight size={14} />
         </button>
       ))}
     </div>
@@ -183,13 +183,11 @@ function LatestCoverage({
       {unlocated > 0 && (
         <button type="button" onClick={() => open(match, 'Unreliable position')}>
           {unlocated} unreliable {unlocated === 1 ? 'position' : 'positions'}
-          <ArrowUpRight size={14} aria-hidden="true" />
         </button>
       )}
       {unobserved > 0 && (
         <button type="button" onClick={() => open(match, 'No observed cast')}>
           {unobserved} without an observed cast
-          <ArrowUpRight size={14} aria-hidden="true" />
         </button>
       )}
     </div>
@@ -207,12 +205,14 @@ export function Utility({
   periods,
   scope,
   inspectPeriod,
+  inspectZone,
   pair,
   help,
 }: Props & {
   period: Period
   periods: Periods | null
   scope: Pick<Summary, 'rows' | 'matches' | 'points' | 'eligible' | 'hits'>
+  inspectZone: (label: string) => void
   inspectPeriod: (next: Period, state?: string, scroll?: boolean) => void
   pair?: () => void
   choose: (p: XY | null) => void
@@ -227,6 +227,8 @@ export function Utility({
   }
   const count = (key: Period) => (key === 'all' ? s.points.length : (periods?.[key].points.length ?? 0))
   const casts = (n: number) => n + (n === 1 ? ' cast' : ' casts')
+  const skill = local ? undefined : kit[f.agent]
+  const zones = local ? [] : zoneCounts(f.map, scope.points)
   const latest = !!s.center && !s.manual && period !== 'earlier'
   const metric = latest
     ? s.heldOut
@@ -276,6 +278,7 @@ export function Utility({
               <i className="agentPhoto" style={{ backgroundPosition: profile.backgroundPosition, filter: tint(portrait) }} />
               <strong>{profile.agent}</strong>
               {profile.ability}
+              {skill && <span>{skill.effect}, {skill.charges} {skill.charges === 1 ? 'charge' : 'charges'}</span>}
             </div>
           </section>
         )}
@@ -319,16 +322,13 @@ export function Utility({
           {s.center && (
             <button onClick={() => inspectPeriod(period, 'Inside area', true)}>
               <i className="dot warm" />
-              Inside area <b>{scope.hits}</b>
+              Within 5 m <b>{scope.hits}</b>
             </button>
           )}
           <button onClick={() => inspectPeriod(period, s.center ? 'Elsewhere' : 'Observed', true)}>
             <i className="dot cool" />
-            {s.center ? 'Elsewhere' : 'Observed'} <b>{scope.points.length - scope.hits}</b>
+            {s.center ? 'Beyond 5 m' : 'Observed'} <b>{scope.points.length - scope.hits}</b>
           </button>
-          <span className="keyHint">
-            {s.center ? 'Select a cast to move the area' : f.focused ? 'Return to sample to compare games' : 'Select more games to compare'}
-          </span>
         </div>
       </section>
       <section className="card insight">
@@ -423,10 +423,25 @@ export function Utility({
               <BarChart3 size={17} />
               By game
             </h3>
-            <span>{s.center ? 'Inside area' : 'Casts'}</span>
+            <span>{s.center ? 'Within 5 m' : 'Casts'}</span>
           </div>
           <Breakdown matches={s.matches} inspect={inspect} area={!!s.center} />
         </div>
+        {zones.length > 0 && (
+          <div className="zoneList" role="group" aria-label="Casts by map area">
+            <div className="subhead">
+              <h3><MapPin size={17} />By area</h3>
+              <span>{periodLabels[period]}</span>
+            </div>
+            {zones.map(([name, count]) => (
+              <button key={name} onClick={() => inspectZone(name)}>
+                {name}
+                <span className="bar"><i style={{ width: 100 * count / scope.points.length + '%' }} /></span>
+                <b>{count}</b>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="insightBottom">
           <div className="coverage">
             <span>Cast coverage</span>
@@ -442,7 +457,7 @@ export function Utility({
               onClick={() => inspectPeriod(period, 'All', true)}
             >
               <ScanSearch size={17} />
-              Review rounds {!pair && <ArrowUpRight size={16} />}
+              Review rounds
             </button>
             {pair && (
               <button
@@ -451,7 +466,7 @@ export function Utility({
                 onClick={pair}
                 title="Add one earlier repeat and one recent exception to your brief"
               >
-                Pair examples <ArrowUpRight size={16} />
+                Pair examples
               </button>
             )}
           </div>
@@ -558,7 +573,6 @@ export function Operator({
                 <span>
                   <span className="srOnly">{title(m.map)} {sideNames[side].toLowerCase()} </span>
                   <b>{pct(t.with, t.known)}</b> {t.known ? t.with + ' of ' + t.known : ''}{' '}
-                  <ArrowUpRight size={14} />
                 </span>
                 <span className="bar">
                   <i style={{ width: t.known ? pct(t.with, t.known) : '0' }} />
@@ -595,7 +609,7 @@ export function Compare({ s, f, local, looks, inspect }: Props) {
           ? 'Compare location shares only. Possession can be recorded after the cast.'
           : 'Select a map, side and ability with qualifying casts in both groups.'}
         <button onClick={() => inspect(undefined, 'All', 'unknown')}>
-          {s.groups.unknown.total} unknown <ArrowUpRight size={14} />
+          {s.groups.unknown.total} unknown
         </button>
       </div>
       {ok && <InventoryBreakdown s={s} f={f} inspect={inspect} compare />}
@@ -626,11 +640,10 @@ export function Compare({ s, f, local, looks, inspect }: Props) {
                 <div className="sectionLine">
                   <button onClick={() => inspect(undefined, 'Inside area', inv)} disabled={!s.center}>
                     <i className="dot warm" />
-                    Inside area <b>{s.center && g.qualified ? g.hits + ' of ' + g.qualified : '—'}</b>
+                    Within 5 m <b>{s.center && g.qualified ? g.hits + ' of ' + g.qualified : '—'}</b>
                   </button>
                   <button onClick={() => inspect(undefined, 'All', inv)}>
                     Coverage <b>{g.eligible ? g.qualified + ' of ' + g.eligible : '—'}</b>
-                    <ArrowUpRight size={14} />
                   </button>
                 </div>
                 <Breakdown matches={g.matches} inspect={inspect} inv={inv} area={!!s.center} />

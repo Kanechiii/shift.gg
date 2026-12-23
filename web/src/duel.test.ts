@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { analyze, defaults, pool } from './analyze'
-import { matchReview, teams } from './fictional'
+import { callout, sites, zoneCounts } from './zones'
+import { matchReview, teams, kit, skillCounts } from './fictional'
 import { overview } from './scouting'
 
 test('two team views share one timeline with opposite sides and complementary outcomes', () => {
@@ -36,4 +37,33 @@ test('every player has their own ability, and all counts come from the filtered 
       }
     }
   }
+})
+
+test('callouts follow the painted sites and map reflections without annotating local grids', () => {
+  for (const [x, y, w, h, name] of sites) {
+    expect(callout('Meridian', [x, y])).toBe(name)
+    expect(callout('Basin', [100 - x - w, y + h])).toBe(name)
+    expect(callout('Forge', [x + w, 64 - y - h])).toBe(name)
+  }
+  expect(callout('Meridian', [77, 41])).toBe('East')
+  expect(callout('Meridian', [23, 45])).toBe('West')
+  expect(callout('Meridian', [49, 55])).toBe('Spawn')
+  expect(callout('Meridian', [50, 12])).toBe('Bridge')
+  expect(callout('Unknown', [49, 37])).toBeUndefined()
+  const s = analyze(matchReview, defaults(matchReview))
+  const counts = zoneCounts('Meridian', s.points)
+  expect(counts.reduce((sum, [, n]) => sum + n, 0)).toBe(s.points.length)
+  expect(counts.some(([name]) => name === 'Site A')).toBe(true)
+})
+
+test('all ten skill counts follow the same round keys even on the opposite team', () => {
+  const rows = analyze(matchReview, defaults(matchReview)).rows.slice(-11)
+  for (const team of teams) for (const member of team.players) {
+    const keys = new Set(rows.map(e => e.round.key))
+    const observed = matchReview.rounds.filter(r => keys.has(r.key.replace(/^cinder:/, '')) && !r.issue)
+      .flatMap(r => r.casts).filter(c => c.agent === member.agent && c.ability === member.ability)
+    expect(skillCounts(rows, member)).toEqual({ observed: observed.length, located: observed.filter(c => c.point).length })
+    expect(kit[member.agent].charges).toBeGreaterThan(0)
+  }
+  expect(skillCounts([], teams[0].players[0]).observed).toBe(0)
 })

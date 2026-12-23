@@ -1,10 +1,32 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { ChevronDown, Shield, Swords } from 'lucide-react'
-import { teams, opposite } from './fictional'
+import { teams, opposite, kit, skillCounts } from './fictional'
 import { abilities, gameKey, type Evidence, type Filters } from './analyze'
 import type { Review, Round } from './model'
 
 const wide = '(min-width: 1140px)'
+
+// Vector versions of the original aster and ember marks, shared by the lineup and cover.
+export function Crest({ team }: { team: string }) {
+  return (
+    <svg className="crest" data-team={team} viewBox="0 0 40 40" aria-hidden="true" width="24" height="24">
+      {team === teams[0].id ? [0, 90, 180, 270].map(angle => (
+        <g key={angle} transform={'rotate(' + angle + ' 20 20)'}>
+          <path d="M20 0 26 10 23 17Q20 19 17 17L14 10Z" fill="#302199" />
+          <path d="M20 0 26 10 20 15Z" fill="#0786fc" />
+          <path d="M20 15 26 10 23 17 20 18Z" fill="#164bc4" />
+        </g>
+      )) : (
+        <>
+          <path fill="#f1330b" fillRule="evenodd"
+            d="M17 0 27 9 26 17 30 21 30 13 35 21 32 30 20 40 8 30 5 21 13 9 12 19 19 8Z M20 34 23 29 23 27 21 28 22 25 20 20 20 24 17 29Z" />
+          <path fill="#ff7a05" d="M17 0 24 11 13 24 15 30 5 21 13 9 10 18 12 21 12 19 19 8Z M24 26 30 21 30 13 35 21 24 32Z" />
+          <path fill="#d91f05" d="M24 11 27 9 26 17 30 21 24 26Z M5 21 15 30 20 40 8 30Z" />
+        </>
+      )}
+    </svg>
+  )
+}
 
 export function sprite(portrait: number) {
   return (portrait % 5) * 25 + '% ' + Math.floor((portrait % 10) / 5) * 100 + '%'
@@ -163,7 +185,7 @@ export function Lineups({ filters, change, input, rows, looks }: Props) {
           return (
             <div className="squad" key={team.id}>
               <h3>
-                {team.name}
+                <Crest team={team.id} />{team.name}
                 <span>
                   {side === 'defender' ? <Shield size={13} /> : <Swords size={13} />}
                   {side === 'defender' ? 'Defense' : 'Attack'}
@@ -172,18 +194,24 @@ export function Lineups({ filters, change, input, rows, looks }: Props) {
               {team.players.map(({ player, agent, portrait, ability }) => {
                 const active = filters.team === team.id && filters.agent === agent
                 const position = sprite(portrait)
+                const { observed, located } = skillCounts(rows, { agent, ability })
+                const { charges, effect } = kit[agent]
+                const summary = effect + ', ' + charges + (charges === 1 ? ' charge' : ' charges') +
+                  '. ' + observed + ' first casts in ' + rows.length + ' rounds, ' + located + ' located.'
                 return (
                   <button
                     key={player}
                     aria-pressed={active}
                     data-player={player}
                     data-agent={agent}
-                    title={player + ' as ' + agent + ' using ' + ability}
+                    title={ability + ' — ' + summary}
+                    aria-label={player + ' as ' + agent + ', ' + ability + '. ' + summary}
                     onClick={() => choose(active ? undefined : { team: team.id, side, agent, ability })}
                   >
                     <i className="playerPhoto" style={{ backgroundPosition: position }} />
                     <strong>{player}</strong>
                     <span>{agent}</span>
+                    <small className="skillCount">{ability} <b>{observed}</b></small>
                     <i className="agentPhoto" style={{ backgroundPosition: position }} />
                   </button>
                 )
@@ -191,6 +219,7 @@ export function Lineups({ filters, change, input, rows, looks }: Props) {
             </div>
           )
         })}
+        {selected && <small className="kitCaption">First casts in {rows.length} rounds</small>}
       </details>
     </section>
   )

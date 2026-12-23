@@ -1,5 +1,5 @@
 import { topics, type Topic, type Finding, type Link } from './questions'
-import { Timer, ArrowUpRight, MessagesSquare, ChartColumn } from 'lucide-react'
+import { Timer, MessagesSquare, ChartColumn } from 'lucide-react'
 import { pct, date, title, sideNames, ShareRing } from './Panels'
 import { gameKey, type Summary, type Match, type Filters } from './analyze'
 import type { timing, profile } from './scouting'
@@ -31,7 +31,6 @@ export function CastTiming({
           <button key={label} aria-pressed={selected === i} disabled={!rows.length} onClick={() => open(i)}>
             <span>
               {label}
-              <ArrowUpRight size={14} />
             </span>
             <strong>
               {rows.length} <small>{s.points.length ? 'of ' + s.points.length : 'casts'}</small>
@@ -84,7 +83,6 @@ export function Possession({
               <span>
                 <span className="srOnly">{key === 'unknown' ? 'Show rounds with ' : 'Show rounds '}</span>
                 {stockLabels[key]}
-                <ArrowUpRight size={14} />
               </span>
               <strong>
                 {pct(results.yes, results.known)}{' '}
@@ -114,7 +112,6 @@ export function Possession({
               <i style={{ width: p.known ? pct(p.yes, p.known) : 0 }} />
             </span>
             <strong>{p.known ? p.yes + ' of ' + p.known : '—'}</strong>
-            <ArrowUpRight size={14} />
           </button>
         ))}
       </div>
@@ -162,7 +159,6 @@ export function ReviewQuestions({
         {link && (
           <button className="matches" onClick={() => open(link)}>
             {link.label}
-            <ArrowUpRight size={15} />
           </button>
         )}
       </div>

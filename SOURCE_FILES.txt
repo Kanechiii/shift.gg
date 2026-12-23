@@ -107,6 +107,7 @@ web/src/tactical.css
 web/src/theme.css
 web/src/tokens.css
 web/src/zero.woff
+web/src/zones.ts
 web/tests/access.spec.ts
 web/tests/coaching.spec.ts
 web/tests/details.spec.ts

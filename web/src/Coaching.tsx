@@ -1,8 +1,9 @@
+import { callout } from './zones'
 import type { Practice } from './contrast'
 import type { Evidence } from './analyze'
 import type { Count, Economy, EvidenceGroup } from './scouting'
 import { date, pct } from './Panels'
-import { ArrowUpRight, ListChecks, MessagesSquare } from 'lucide-react'
+import { ListChecks, MessagesSquare } from 'lucide-react'
 import type { reviewFocus } from './questions'
 
 export function ReviewFocus({
@@ -33,7 +34,6 @@ export function ReviewFocus({
       {link && (
         <button type="button" onClick={() => open(link.state)}>
           {link.label}
-          <ArrowUpRight size={15} />
         </button>
       )}
     </section>
@@ -90,7 +90,7 @@ export function Loadouts({
           <span className="loadoutName">
             <strong>{group.label}</strong>
             <small>
-              {group.rows.length} {group.rows.length === 1 ? 'round' : 'rounds'} <ArrowUpRight size={14} />
+              {group.rows.length} {group.rows.length === 1 ? 'round' : 'rounds'}
             </small>
           </span>
           <Rate label="Operator present" value={group.possession} unknown="inventory" />
@@ -110,7 +110,7 @@ export function example(e: Evidence) {
   return `${date(e.round.date, true)}${e.suffix}, R${e.round.number} at +${e.cast!.second.toFixed(1)} s`
 }
 
-export function PracticeTopic({ plan, open }: { plan: Practice; open: (group: EvidenceGroup) => void }) {
+export function PracticeTopic({ plan, open, local }: { local: boolean; plan: Practice; open: (group: EvidenceGroup) => void }) {
   return (
     <section className="card practiceTopic" aria-label="Practice topic">
       <div>
@@ -127,14 +127,14 @@ export function PracticeTopic({ plan, open }: { plan: Practice; open: (group: Ev
             <strong>{example(row)}</strong>
             <span>
               <i className={'dot ' + (row.state === 'Inside area' ? 'warm' : 'cool')} />
-              {row.state}
+              {!local && row.cast?.point ? callout(row.round.map, row.cast.point) ?? row.state : row.state}
             </span>
           </div>
         ))}
         <small>Closest casts within 2 seconds.</small>
       </div>
       <button className="matches" type="button" onClick={() => open(plan)}>
-        Open practice pair <ArrowUpRight size={15} />
+        Open practice pair
       </button>
     </section>
   )
