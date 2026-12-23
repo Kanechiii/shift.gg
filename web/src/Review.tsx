@@ -2,6 +2,7 @@ import { ThemeToggle } from './ThemeToggle'
 import { ControlHint, Detail } from './Detail'
 import { useReflow } from './reflow'
 import { callout } from './zones'
+import { teams } from './fictional'
 import { Crest, illustrations, Lineups } from './Lineups'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
@@ -934,8 +935,18 @@ export function ReviewPage({
       </header>
       <main className="frame" data-view={mode} ref={workspace}>
         <div className="titleRow cover reviewCover">
-          <div className="teamBanner" aria-hidden="true" key={f.team}>
-            {local ? <Mark /> : <Crest team={f.team} />}
+          <div className="teamBanner" aria-hidden="true">
+            {local ? <Mark /> : (
+              <div className="matchup">
+                {teams.map(t => (
+                  <span key={t.id} className={t.id === f.team ? 'current' : undefined}>
+                    <Crest team={t.id} />
+                    <b>{t.name}</b>
+                  </span>
+                ))}
+                <i>vs</i>
+              </div>
+            )}
           </div>
           <Trace key={'trace-' + mode} mode={mode} />
           <div className="eyebrow">
@@ -1099,8 +1110,7 @@ export function ReviewPage({
               <p>
                 Markers estimate where a cast started. They do not show where an ability landed.
                 Tab to the map and use the arrow keys to browse casts. Home and End jump to the first and last.
-                The timeline steps through visible first casts in review order, one per round. It shows separate
-                origins, not continuous paths. Escape clears playback.
+                Escape closes the preview.
                 {!local && ' Site counts use the painted rectangles. Lanes cover the remaining ground. The 5 m circle can cross boundaries.'}
                 {' '}Press Enter or Space, or click a cast to move the five-metre area.
                 {(!local || looks) && ' On touchscreens, tap a portrait to preview it and tap again to move the area.'}
@@ -1108,9 +1118,8 @@ export function ReviewPage({
               {!local && (
                 <p>
                   Open the map name for landmarks or the agent portrait for skills. Only the first skill has
-                  recorded casts. At full map scale, choose Operator events to review both teams in the active
-                  period. Each line connects the shooter to the elimination marker in one fictional round.
-                  These examples are separate from inventory and cast counts.
+                  recorded casts. A cast preview shows a later Operator elimination when the same fictional
+                  round has one. The shooter can be on either team. Inventory alone never counts as a shot.
                 </p>
               )}
               <h3>Check what repeats</h3>

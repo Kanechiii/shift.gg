@@ -58,6 +58,7 @@ web/package.json
 web/playwright.config.ts
 web/src/Coaching.tsx
 web/src/CoverArt.tsx
+web/src/Deck.tsx
 web/src/Detail.tsx
 web/src/FieldGuide.tsx
 web/src/Insights.tsx
@@ -80,6 +81,7 @@ web/src/coaching.test.ts
 web/src/contrast.test.ts
 web/src/contrast.ts
 web/src/cover.webp
+web/src/decks.webp
 web/src/demo.json
 web/src/duel.json
 web/src/duel.test.ts

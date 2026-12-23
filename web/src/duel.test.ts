@@ -61,7 +61,7 @@ test('all ten skill counts follow the same round keys even on the opposite team'
   const rows = analyze(matchReview, defaults(matchReview)).rows.slice(-11)
   for (const team of teams) for (const member of team.players) {
     const keys = new Set(rows.map(e => e.round.key))
-    const observed = matchReview.rounds.filter(r => keys.has(r.key.replace(/^cinder:/, '')) && !r.issue)
+    const observed = matchReview.rounds.filter(r => keys.has(r.key.replace(/^phoenix:/, '')) && !r.issue)
       .flatMap(r => r.casts).filter(c => c.agent === member.agent && c.ability === member.ability)
     expect(skillCounts(rows, member)).toEqual({ observed: observed.length, located: observed.filter(c => c.point).length })
     expect(kit[member.agent].charges).toBeGreaterThan(0)
@@ -73,7 +73,7 @@ test('authored Operator events belong to both perspectives and never come from i
   const start = defaults(matchReview)
   const rounds = (team: string) => pool(matchReview, { ...start, team }).map((round) => ({ round }))
   const a = rounds('aster'),
-    b = rounds('cinder')
+    b = rounds('phoenix')
   const events = eventsFor(a)
   expect(events).toHaveLength(40)
   expect(eventsFor(b).map((e) => e.target)).toEqual(events.map((e) => e.target))

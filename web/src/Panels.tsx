@@ -548,7 +548,6 @@ export function Operator({
             <Crosshair />
             Possession by map
           </h2>
-          <p>Select a side to compare utility.</p>
         </div>
         <span>
           <strong>{known ? positive + ' of ' + known : '—'}</strong> known rounds, {unknown} unknown

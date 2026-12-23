@@ -25,14 +25,20 @@ PINS = {
     ".run/shift.gg Web Tests.run.xml": "0a3fe1531e80835d92e5957f2014e408440449fe88282e9604e06e5854e06195",
     ".aiignore": "71b4e2f573b1cb4512e6195b30fba594a94fdd7844f6327271dbb3a08cc0e673",
     "web/src/demo.json": "c2804cbf43903f1a6fce25ffa19163219bc7935b84e8feab1d734642bf5d767b",
-    "web/src/agents.webp": "9159212f903bb2989d08f6bb0d7193bc81c0d032a41b53e779d2df77575db6da",
+    "web/src/agents.webp": "7d41b937693d20a6c4613b24626340d64c94494d3fdb98d66c9331a8e179613c",
     "web/src/atlas.webp": "d01545be0d684bb21f2d01d98ec418bdaf8bb81d0ad447112b5570afc38d7bab",
     "web/src/cover.webp": "c6dc105d9d7ad4ec746d560a7ec97d18cb7dae8998bc9b34a5dafdea73aa5381",
-    "web/src/duel.json": "5b4c84ebc8c51ec8afd7455e0cdbc7e4218a92d0efa2399761a7c1076361762b",
+    "web/src/decks.webp": "631f17920b6950588f29f4501114add21b2ccf61fffd304fdd5b4dcd354ca5fa",
+    "web/src/duel.json": "89288d7a007eaba34bece5eefa18e7389f8b07baa542de610d54f5ba65d85845",
     "web/src/players.webp": "f8f5458ffc9ed39f46cdfca507e5f59d938248576504a82d3913d8a9554b84b1",
     "web/src/portraits.webp": "4b63e72a1344cee437e00bdf4e79f1fe276cc2dd6b2186ae919ce97ac89beeb4",
     "web/src/splash.webp": "e487e16cca120bdea043cd1e877b94d3f6b5c3125a80247fa56e12b03cac691b",
     "web/src/zero.woff": "3c1691ad8b640eec745a092a3ebaddad0fde943aa966a11839553417e98b0879",
+}
+# Previous reviewed versions are valid only in historical trees.
+PREVIOUS_DEMO = {
+    "web/src/agents.webp": "9159212f903bb2989d08f6bb0d7193bc81c0d032a41b53e779d2df77575db6da",
+    "web/src/duel.json": "5b4c84ebc8c51ec8afd7455e0cdbc7e4218a92d0efa2399761a7c1076361762b",
 }
 # During history checks only, retain exact path and content SHA-256 pairs for
 # the pre-migration IDE profiles. Neither the old paths nor edited copies may
@@ -163,7 +169,8 @@ def check_file(path: str, data: bytes, *, history_only=False) -> None:
         # Git can check out the same shared profile with Windows line endings.
         if path.startswith(".run/"):
             data = data.replace(b"\r\n", b"\n")
-        if hashlib.sha256(data).hexdigest() != pin:
+        digest = hashlib.sha256(data).hexdigest()
+        if digest != pin and not (history_only and PREVIOUS_DEMO.get(path) == digest):
             raise Blocked("A reviewed file has changed. Check the pinned source.")
         return
     text = data.decode("utf-8-sig")

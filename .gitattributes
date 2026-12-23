@@ -4,6 +4,7 @@
 /web/src/cover.webp binary
 /web/src/agents.webp binary
 /web/src/atlas.webp binary
+/web/src/decks.webp binary
 /web/src/encounters.ts text eol=lf
 /web/src/FieldGuide.tsx text eol=lf
 /web/src/duel.json text eol=lf

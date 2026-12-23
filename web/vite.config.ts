@@ -20,7 +20,7 @@ export default defineConfig({
         // The offline Python launcher checks this stamp before opening the standalone bundle.
         const digest = createHash('sha256')
         for (const name of [
-          'demo.json', 'duel.json', 'players.webp', 'agents.webp', 'cover.webp', 'atlas.webp',
+          'demo.json', 'duel.json', 'players.webp', 'agents.webp', 'cover.webp', 'atlas.webp', 'decks.webp',
           'encounters.ts', 'FieldGuide.tsx',
         ]) {
           digest.update(readFileSync(new URL('./src/' + name, import.meta.url)))

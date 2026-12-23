@@ -1,4 +1,5 @@
 import type { Round, XY } from './model'
+import { teams } from './fictional'
 
 // Hand-authored examples in the fictional match timeline. Each row is an independent
 // event, never extrapolated from the round result, loadout or buy-phase positions.
@@ -54,8 +55,9 @@ const timeline = new Map(
 )
 
 export function eventsFor(rows: { round: Round }[]) {
+  const prefix = teams[1].id + ':'
   return rows.flatMap(({ round }) => {
-    const event = timeline.get(round.key.replace(/^cinder:/, ''))
+    const event = timeline.get(round.key.startsWith(prefix) ? round.key.slice(prefix.length) : round.key)
     return event && !round.issue ? [{ ...event, round }] : []
   })
 }

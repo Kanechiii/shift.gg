@@ -91,38 +91,16 @@ test('game history can reveal one game and open its defense rounds', async ({ pa
   await expect(page.getByTestId('evidence-count')).toHaveText('11 rounds')
 })
 
-test('cast timeline follows the period without moving the comparison area', async ({ page }) => {
+test('cast previews follow the period without moving the comparison area', async ({ page }) => {
   await page.goto('/')
-  const track = page.getByRole('slider', { name: 'Cast timeline' })
-  await expect(track).toHaveAttribute('max', '40')
   const hits = page.locator('.legend button b').first()
   const original = await hits.textContent()
-  await track.press('End')
-  await expect(track).toHaveValue('40')
-  const cursor = page.locator('.playHead')
-  await expect(cursor).toBeVisible()
-  expect(await cursor.getAttribute('transform')).toContain((await page.locator('.castTarget').last().getAttribute('transform'))!)
-  await expect(page.locator('.playStamp')).toContainText('2026-11-16')
-  // A sustained drag must not restart the portrait fade on each new event.
-  expect(await track.evaluate(el => {
-    const face = document.querySelector('.playHead circle:last-child')
-    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!
-    for (let i = 39; i >= 32; i--) {
-      set.call(el, String(i))
-      el.dispatchEvent(new Event('input', { bubbles: true }))
-    }
-    return !!face?.isConnected
-  })).toBe(true)
-  await expect(track).toHaveValue('32')
-  await track.press('End')
-  await page.getByRole('button', { name: 'Play casts' }).click()
-  await expect(track).toHaveValue('2')
-  await page.getByRole('button', { name: 'Pause casts' }).click()
-  expect(await cursor.getAttribute('transform')).toContain((await page.locator('.castTarget').nth(1).getAttribute('transform'))!)
+  await page.locator('.castTarget').first().focus()
+  await page.keyboard.press('End')
+  await expect(page.locator('.mapGuide .tooltip')).toContainText('2026-11-16')
   await expect(hits).toHaveText(original!)
   await page.getByRole('button', { name: /Latest game, 10 casts/ }).click()
-  await expect(track).toHaveAttribute('max', '10')
-  await expect(page.locator('.playHead')).toHaveCount(0)
+  await expect(page.locator('.mapGuide .tooltip')).toHaveCount(0)
   await expect(page.locator('.zoneList')).toContainText('Site')
   await expect(page.locator('.legend')).not.toContainText('Elsewhere')
   expect(await page.locator('.zoneList b').evaluateAll(els => els.reduce((n, el) => n + Number(el.textContent), 0))).toBe(10)
@@ -131,11 +109,11 @@ test('cast timeline follows the period without moving the comparison area', asyn
 test('team marks, kit readouts and header actions follow selection', async ({ page }) => {
   await page.goto('/')
   await expect(page.locator('.squad .crest')).toHaveCount(2)
-  await expect(page.locator('.reviewCover .crest')).toHaveAttribute('data-team', 'aster')
+  await expect(page.locator('.reviewCover .current .crest')).toHaveAttribute('data-team', 'aster')
   await expect(page.locator('.skillCount')).toHaveCount(10)
   await page.getByLabel('Mark round').first().check()
   await page.locator('[data-player="Roan"]').click()
-  await expect(page.locator('.reviewCover .crest')).toHaveAttribute('data-team', 'cinder')
+  await expect(page.locator('.reviewCover .current .crest')).toHaveAttribute('data-team', 'phoenix')
   for (const width of [320, 375, 421, 461, 531, 761]) {
     await page.setViewportSize({ width, height: 820 })
     const brand = page.locator('header .brand')

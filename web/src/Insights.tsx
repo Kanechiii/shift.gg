@@ -24,7 +24,7 @@ export function CastTiming({
           <Timer />
           Cast timing
         </h2>
-        <p>First reliable cast during the buy phase.</p>
+        <span className="srOnly">First reliable cast during the buy phase.</span>
       </div>
       <div className="flowButtons">
         {bands.map(({ label, rows }, i) => (
@@ -42,8 +42,12 @@ export function CastTiming({
         ))}
       </div>
       <p className="flowFoot">
-        {s.eligible} eligible, {absent} without an observed cast, {missing} unreliable positions,{' '}
-        {s.rows.length - s.eligible} excluded
+        {[
+          s.eligible + ' eligible',
+          absent > 0 && absent + ' without an observed cast',
+          missing > 0 && missing + ' unlocated',
+          s.rows.length > s.eligible && (s.rows.length - s.eligible) + ' excluded',
+        ].filter(Boolean).join(', ')}
       </p>
     </section>
   )
@@ -98,7 +102,6 @@ export function Possession({
       </div>
       <div>
         <h3>Possession by game</h3>
-        <p>Choose a game to inspect its rounds.</p>
       </div>
       <div className="bars">
         {stats.games.map(({ game, possession: p }) => (

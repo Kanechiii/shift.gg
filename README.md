@@ -8,11 +8,11 @@
 
 From a source checkout, run `npm --prefix web ci` and `npm --prefix web run build`. Open `web/dist/index.html` and select **4 matches** to confirm **Fictional data**. The page runs offline.
 
-Open **Lineups** in Utility. Aster GC and Cinder Club each have five players. Each row pairs a player on the left with their agent on the right. Choose a row to review that agent’s casts. Open the agent beside the map name for larger portraits and coverage in the active period. Choosing the opposing team flips the side for the same rounds. Map, patch and match selections stay in place. Reset returns to the first team. Only the independent demo pairs portraits with invented player handles.
+In Utility, open **Lineups**. On desktop, **Expand lineups** shows both teams side by side. Escape returns to the compact view. Aster GC and Phoenix GC each have five players. Each row pairs a player on the left with their agent on the right. Choose a row to review that agent’s casts. Open the agent beside the map name for larger portraits and coverage in the active period. Choosing the opposing team flips the side for the same rounds. Map, patch and match selections stay in place. Reset returns to the first team. Only the independent demo pairs portraits with invented player handles.
 
-Hover, focus or tap the map name to see its landmarks. Select the agent portrait for four skills. Only the first skill has observations. At full map scale, use the rifle button beside **Cast timeline** to switch to **Operator events**. Each example connects a shooter to an elimination marker at a specific round time. Step through the events or drag the slider. Press Escape in playback to return to casts.
+Hover, focus or tap the map name to see its landmarks. Select the agent portrait for four skills. Only the first skill has observations. Hover, focus or tap a cast for its round details. When the same round has a scripted Operator elimination, the preview identifies the shooter, target, time and locations. The shooter may belong to either team. Use the arrow keys to inspect individual rounds in a group.
 
-The 40 scripted examples span both teams and ten games. They have their own coordinates and times. The connecting lines show only endpoints. The illustrated terrain has no effect on sight lines, site counts or the five-metre comparison. Local review uses the recorded coordinates and inventory without adding fictional events, callouts or abilities.
+The 40 scripted examples span both teams and ten games. They have their own coordinates and times. Inventory alone never creates an elimination. The illustrated terrain has no effect on sight lines, site counts or the five-metre comparison. Local review uses the recorded coordinates and inventory without adding fictional events, callouts or abilities.
 
 1. In **Team**, review results across the selected matches. Select **Meridian defense** to open its utility.
 2. Under **Latest game**, choose **Open 7 exceptions**. The same area contains 21 of 30 earlier casts and 3 of 10 latest casts. **Could one cast change it?** checks whether the latest share could reach the earlier range.
@@ -30,8 +30,6 @@ In **Team**, point to a bar, focus it or tap it to read the round counts. Expand
 The dashboard opens in light mode. Use the sun or moon in the top bar to change themes in the picker or review. The setting lasts until reload. Printed briefs stay light.
 
 Hover, focus or tap the team, patch, dates or team totals to see what the numbers cover. The rounded result in each evidence row shows the outcome and team loadout. Open it for context without changing the mark. Press Escape or tap outside to dismiss a preview.
-
-The **Cast timeline** steps through visible first casts in review order. Play, pause or drag to inspect the round, recorded time and estimated origin. Steps are evenly spaced. They do not measure elapsed time between casts or reconstruct a route. Escape in the controls clears playback. A period change or a new camera view resets it.
 
 In Demo, **By area** counts the painted sites and surrounding lanes for the selected period. Choose an area to read its rounds. The 5 m test is independent and may cross a site boundary. Each lineup shows the first observed cast of its listed skill per round, including events without a reliable location. Open the agent profile for the fictional skill effect and starting charges. Available charges do not establish actual use.
 
@@ -87,7 +85,7 @@ The exception shortcut on **Latest game** requires an automatic area, two or mor
 
 ## Tools and rights
 
-PyCharm Community formatted and inspected Python code. OpenAI Codex assisted with planning, code, testing and review. The app performs deterministic calculations and sends no requests to AI services. OpenAI image generation produced the original player and agent portraits, map panoramas, aerial illustrations, match selection art and concepts for the two team crests. The interface draws the crests as vectors. The slashed zero is a custom single-digit typeface. No official models, player photos, map artwork, logos or footage are bundled.
+PyCharm Community formatted and inspected Python code. OpenAI Codex assisted with planning, code, testing and review. The app performs deterministic calculations and sends no requests to AI services. OpenAI image generation produced the original player and agent portraits, map panoramas, floor textures, match selection art and the original crest concepts. The interface draws the Aster and Phoenix crests and the cutaway maps as vectors. The slashed zero is a custom single-digit typeface. No official models, player photos, map artwork, logos or footage are bundled.
 
 The [MIT license](LICENSE) covers original code and fictional fixtures. [Dependency notices](THIRD_PARTY_NOTICES.txt) apply separately. [Starter instructions](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/AGENTS.md), [data license](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md), [event rules](https://cloud9.devpost.com/rules) and [Riot policies](https://developer.riotgames.com/docs/valorant) govern their respective uses. This is a private development build. Release and rights checks remain open.
 

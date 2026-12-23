@@ -24,14 +24,23 @@ test('the backdrop holds the review in place for all four dialogs', async ({ pag
   }
 })
 
-test('the team crest is decorative and match selection stays unobstructed at tablet widths', async ({ page }) => {
+test('both team crests stay clear of match selection at tablet widths', async ({ page }) => {
   await page.goto('/')
   await page.evaluate(() => document.fonts.ready)
-  for (const width of [721, 740, 760, 768, 960, 961, 1101]) {
+  for (const width of [721, 740, 760, 761, 768, 820, 960, 961, 1101]) {
     await page.setViewportSize({ width, height: 800 })
     await expect(page.locator('.reviewCover .teamBanner')).toHaveAttribute('aria-hidden', 'true')
     await expect(page.locator('.reviewCover .artCredit')).toHaveCount(0)
+    const crests = page.locator('.teamBanner .crest')
+    await expect(crests).toHaveCount(2)
     await page.locator('.reviewCover .matches').click({ trial: true })
+    await expect.poll(() => crests.evaluateAll(marks => {
+      const filters = document.querySelector('.reviewCover .scope')!.getBoundingClientRect()
+      return marks.every(mark => {
+        const box = mark.getBoundingClientRect()
+        return box.left >= filters.right || box.bottom <= filters.top
+      })
+    }), { message: 'Crest overlaps the filters at ' + width + 'px' }).toBe(true)
   }
 })
 

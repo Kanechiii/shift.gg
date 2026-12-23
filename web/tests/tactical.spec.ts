@@ -102,7 +102,7 @@ test('both lineups change team, side, portraits and round evidence together', as
     const player = (await button.getAttribute('data-player'))!
     await button.click()
     await expect(button).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.locator('.scope .team')).toHaveText(i < 5 ? 'Aster GC' : 'Cinder Club')
+    await expect(page.locator('.scope .team')).toHaveText(i < 5 ? 'Aster GC' : 'Phoenix GC')
     await expect(page.getByLabel('Side', { exact: true })).toHaveValue(i < 5 ? 'defender' : 'attacker')
     await expect(page.getByLabel('Ability', { exact: true })).toHaveValue(new RegExp(agent))
     await expect(page.locator('.arena .portrait').first()).toHaveAttribute('data-agent', agent)
@@ -213,7 +213,7 @@ test('expanded player and agent artwork follows the active lineup and period', a
   await page.getByRole('button', { name: /^Latest game, / }).click()
   await expect(profile).toContainText('10 of 11')
   await page.locator('.squad [data-player="Roan"]').click()
-  await expect(profile).toContainText('Cinder Club')
+  await expect(profile).toContainText('Phoenix GC')
   await expect(profile).toContainText('Ember')
   await expect(profile).toContainText('Flare')
   await expect(profile).not.toContainText('Vesper')

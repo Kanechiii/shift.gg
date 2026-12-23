@@ -1,8 +1,12 @@
 import { expect, test } from '@playwright/test'
+import demo from '../src/demo.json' with { type: 'json' }
+import duel from '../src/duel.json' with { type: 'json' }
 
 test('the map guide shows the correct landscape and the banner follows the team', async ({ page }) => {
   await page.goto('/')
-  await expect(page.locator('.teamBanner .crest')).toHaveAttribute('data-team', 'aster')
+  await expect(page.locator('.teamBanner .current .crest')).toHaveAttribute('data-team', 'aster')
+  await expect(page.locator('.teamBanner .crest')).toHaveCount(2)
+  await expect(page.locator('.teamBanner')).toContainText('Phoenix GC')
   await expect(page.locator('.reviewCover img, .coachFocus')).toHaveCount(0)
   for (const [map, landmark] of [
     ['Meridian', 'Observatory'],
@@ -15,13 +19,36 @@ test('the map guide shows the correct landscape and the banner follows the team'
     const tip = page.getByRole('tooltip')
     await expect(tip).toContainText(landmark)
     await expect(tip.locator('.vista')).toBeVisible()
+    await expect(page.locator('.floorPlan .peekDeck')).toBeVisible()
     await expect(page.locator('.floorPlan image')).toHaveCount(1)
     await expect(page.locator('.areaName[data-site]')).toHaveCount(3)
     await page.keyboard.press('Escape')
     await expect(tip).toHaveCount(0)
   }
   await page.locator('[data-player="Roan"]').click()
-  await expect(page.locator('.teamBanner .crest')).toHaveAttribute('data-team', 'cinder')
+  await expect(page.locator('.teamBanner .current .crest')).toHaveAttribute('data-team', 'phoenix')
+})
+
+test('each cutaway contains every located cast on both fictional teams', async ({ page }) => {
+  await page.goto('/')
+  for (const name of ['Meridian', 'Basin', 'Forge']) {
+    await page.getByLabel('Map', { exact: true }).selectOption(name)
+    const casts = demo.rounds
+      .filter((r) => r.map === name)
+      .flatMap((round) => {
+        const { home, away } = duel.rounds[round.key as keyof typeof duel.rounds]
+        return [...round.casts, ...home.casts, ...away.casts].flatMap((c) => (c.point ? [c.point] : []))
+      })
+    expect(casts.length).toBeGreaterThan(0)
+    const outside = await page.locator('.peekDeck clipPath path').evaluate((el, points) => {
+      const floor = el as SVGPathElement
+      const deck = floor.closest<SVGGElement>('.peekDeck')!
+      const camera = deck.closest<SVGGElement>('.camera')!
+      const inverse = deck.getCTM()!.inverse().multiply(camera.getCTM()!)
+      return points.filter(([x, y]) => !floor.isPointInFill(new DOMPoint(x, y).matrixTransform(inverse)))
+    }, casts)
+    expect(outside, name).toEqual([])
+  }
 })
 
 test('the role and four illustrated skills follow the active profile', async ({ page }) => {
@@ -60,44 +87,51 @@ test('the evidence filter hint clears the sticky bar and rounded edges', async (
   }
 })
 
-test('Operator events have their own round, endpoints and time, separate from cast playback', async ({
-  page,
-}) => {
+test('only a recorded shot appears on its round preview', async ({ page }) => {
   await page.goto('/')
-  const mode = page.getByRole('button', { name: 'Operator events' })
-  await mode.click()
-  const scrub = page.getByRole('slider', { name: 'Operator timeline' })
-  await expect(scrub).toHaveAttribute('max', '8')
-  await expect(page.locator('.shotReadout')).toContainText('R1')
-  await expect(page.locator('.shotReadout')).toContainText('Vesper')
-  await expect(page.locator('.shotReadout')).toContainText('Ember')
-  await expect(page.locator('.shotPath')).toHaveAttribute('x1', '26')
-  await expect(page.locator('.shotPath')).toHaveAttribute('x2', '46')
-  await scrub.press('End')
-  await expect(page.locator('.shotReadout')).toContainText('2026-11-16')
-  await page.getByRole('button', { name: 'Play events' }).click()
-  await expect(scrub).toHaveValue('2')
-  await page.getByRole('button', { name: 'Pause events' }).click()
-  await page.getByRole('button', { name: /Latest game, 10 casts/ }).click()
-  await expect(page.locator('.shotPath')).toHaveCount(0)
-  await mode.click()
-  await expect(scrub).toHaveAttribute('max', '2')
-  await page.setViewportSize({ width: 375, height: 844 })
-  await scrub.press('End')
-  await expect(scrub).toBeFocused()
-  await expect
-    .poll(() =>
-      scrub.evaluate((input) => {
-        const css = getComputedStyle(input)
-        const ringTop =
-          input.getBoundingClientRect().top - parseFloat(css.outlineWidth) - parseFloat(css.outlineOffset)
-        return ringTop - document.querySelector('.shotReadout')!.getBoundingClientRect().bottom
-      }),
-    )
-    .toBeGreaterThanOrEqual(0)
-  await scrub.press('Escape')
-  await expect(page.getByRole('slider', { name: 'Cast timeline' })).toHaveAttribute('max', '10')
-  await expect(page.getByTestId('evidence-count')).toHaveText('11 rounds')
+  await expect(page.locator('.castTrack, .mapFrame input[type=range], .shotReadout')).toHaveCount(0)
+  const pins = page.locator('.castTarget')
+  const shot = page.locator('.mapGuide .tooltip .shotReadout')
+  await pins.first().hover()
+  await expect(shot).toContainText('Operator')
+  await expect(page.locator('.mapGuide .tooltip')).toHaveAttribute('data-floating', '')
+  await expect(shot).toContainText('Vesper')
+  await expect(shot).toContainText('Ember')
+  await expect(shot).toContainText('42.8 s')
+  await expect(shot.locator('svg')).toBeVisible()
+  await page.mouse.move(1, 1)
+  await expect(shot).toHaveCount(0)
+  await pins.first().focus()
+  await expect(shot).toBeVisible()
+  await page.keyboard.press('ArrowRight')
+  await expect(shot).toHaveCount(0)
+  await page.keyboard.press('Home')
+  await expect(shot).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(shot).toHaveCount(0)
+})
+
+test('lineups can widen inline, retain square faces and return to the map', async ({ page }) => {
+  await page.goto('/')
+  const lineups = page.locator('.lineups')
+  const start = (await lineups.boundingBox())!.width
+  const expand = page.getByRole('button', { name: 'Expand lineups' })
+  await expand.click()
+  await expect.poll(async () => (await lineups.boundingBox())!.width).toBeGreaterThan(start * 2)
+  await expect(page.locator('.squad button[data-agent]')).toHaveCount(10)
+  expect(
+    await page
+      .locator('.squad .agentPhoto')
+      .evaluateAll((nodes) => nodes.every((n) => n.clientWidth >= 42 && n.clientWidth === n.clientHeight)),
+  ).toBe(true)
+  await page.locator('[data-player="Roan"]').click()
+  await expect(expand).toHaveAttribute('aria-expanded', 'false')
+  await expand.press('Enter')
+  await page.keyboard.press('Escape')
+  await expect(lineups.locator('summary')).toBeFocused()
+  await expect(expand).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.locator('.scope .team')).toHaveText('Phoenix GC')
+  await expect(page.locator('.mapCard')).toBeInViewport()
 })
 
 test('timing and questions share a row, with map and comparison details on demand', async ({ page }) => {

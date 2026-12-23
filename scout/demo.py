@@ -49,7 +49,7 @@ def build():
     if raw['source'] != 'synthetic':
         raise ValueError('Expected the synthetic fixture.')
     home = _squad('aster', 'Aster GC', HOME, 0)
-    away = _squad('cinder', 'Cinder Club', AWAY, 5)
+    away = _squad('phoenix', 'Phoenix GC', AWAY, 5)
     games = {}
     rounds = {}
     for row in raw['rounds']:
@@ -72,7 +72,7 @@ def build():
 
 
 BUNDLE_SOURCES = (
-    'demo.json', 'duel.json', 'players.webp', 'agents.webp', 'cover.webp', 'atlas.webp',
+    'demo.json', 'duel.json', 'players.webp', 'agents.webp', 'cover.webp', 'atlas.webp', 'decks.webp',
     'encounters.ts', 'FieldGuide.tsx',
 )
 

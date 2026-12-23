@@ -94,7 +94,7 @@ summary:focus-visible { outline: 2px solid var(--sg-focus); outline-offset: 2px;
   background-color: var(--sg-surface-2);
   box-shadow: inset 0 0 0 1px #abb9d52b;
 }
-.agentPhoto { width: 32px; height: 32px; background-image: var(--sg-agents); border-radius: 5px; }
+.agentPhoto { aspect-ratio: 1; flex-shrink: 0; width: 32px; height: 32px; background-image: var(--sg-agents); border-radius: 5px; }
 .playerPhoto { width: 30px; height: 30px; background-image: url('./players.webp'); border-radius: 50%; }
 @media (min-width: 1140px) {
   .lineups summary span { display: none; }
@@ -481,64 +481,7 @@ header { box-shadow: 0 1px 12px #25436806; }
 
 /* Profile focus is circular. Suppress browser tap rectangles only on illustrated targets. */
 .arena .castTarget.illustrated { -webkit-tap-highlight-color: transparent; }
-.portraitFace, .playFace { transform-box: fill-box; transform-origin: center; }
-.castLayer:has(+ .playLayer:not(:empty)):not(:focus-within) { opacity: .46; }
-.castLayer { transition: opacity .24s ease; }
-.playFace { animation: play-arrive 340ms var(--sg-ease-glide); }
-@keyframes play-arrive {
-  from { opacity: .3; transform: translateY(-.48px) scale(.74); }
-  70% { transform: scale(1.08); }
-  to { opacity: 1; transform: none; }
-}
-.castTrack {
-  display: flex;
-  align-items: center;
-  padding: 9px var(--sg-panel-inset);
-  background: linear-gradient(120deg, var(--sg-surface-1), var(--sg-surface-2));
-  border-top: 1px solid var(--edge);
-  gap: 12px;
-  min-width: 0;
-}
-.playTools { display: flex; align-items: center; gap: 3px; }
-.castTrack button {
-  background: transparent;
-  border-radius: 50%;
-  width: 32px;
-  min-height: 32px;
-  padding: 0;
-  color: var(--aqua);
-  transition: transform .2s var(--sg-ease-glide), background-color .2s;
-}
-.castTrack button:hover:enabled { background: var(--sg-selected-strong); transform: scale(1.06); }
-.castTrack .playToggle, .castTrack .playToggle:hover:enabled {
-  background: var(--sg-interactive);
-  color: var(--sg-on-interactive);
-  box-shadow: 0 5px 12px -4px #075ab14d;
-}
-.trackBody { flex: 1; min-width: 0; }
-.playStamp {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 2px 9px;
-  font-size: 13px;
-  font-variant-numeric: tabular-nums slashed-zero;
-  min-height: 26px;
-  color: var(--muted);
-}
-.playStamp b { color: var(--sg-text); }
-.playTools .clearPlay { width: 28px; min-height: 28px; }
-.castTrack input[type=range] {
-  display: block;
-  width: 100%;
-  height: 25px;
-  padding: 0;
-  margin: 0;
-  border: 0;
-  background: transparent;
-  accent-color: var(--sg-interactive);
-  cursor: pointer;
-}
+.portraitFace { transform-box: fill-box; transform-origin: center; }
 .mapCard .legend { display: flex; gap: 8px; }
 .mapCard .legend button { flex: 1; font-size: 13px; }
 .zoneList .subhead { margin-bottom: 6px; }
@@ -559,21 +502,6 @@ header { box-shadow: 0 1px 12px #25436806; }
 .zoneList button:is(:hover, :focus-visible) { background: var(--sg-selected); transform: translateX(2px); }
 .zoneList b { text-align: right; color: var(--sg-text); }
 .zoneList .bar i { background: linear-gradient(90deg, var(--sg-interactive), var(--sg-data-other)); }
-@container (max-width: 480px) {
-
-  .trackBody { display: contents; }
-  .castTrack {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 4px 10px;
-    padding-inline: 10px;
-  }
-  .playTools { gap: 0; grid-column: 2; grid-row: 1; }
-  .playTools button { width: 28px; min-height: 28px; }
-  .playStamp { font-size: 12px; gap: 3px 7px; grid-column: 1; grid-row: 1; min-height: 38px; }
-  .castTrack input { grid-column: 1 / -1; }
-
-}
 @media (max-width: 480px) {
   .mapCard .legend { padding-inline: 10px; }
   .mapCard .legend button { padding-inline: 6px; gap: 4px; font-size: 12px; }

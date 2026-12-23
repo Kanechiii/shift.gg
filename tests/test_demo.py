@@ -13,6 +13,7 @@ def test_all_synthetic_rounds_have_two_complete_squads_and_one_result():
     supplement = demo.build()
     assert supplement == json.loads((SOURCE / 'duel.json').read_text(encoding='utf-8'))
     home, away = supplement['teams']
+    assert (away['id'], away['name']) == ('phoenix', 'Phoenix GC')
     assert len(home['players']) == len(away['players']) == 5
     players = home['players'] + away['players']
     for field in ('player', 'agent', 'portrait'):
@@ -41,8 +42,8 @@ def test_demo_launch_rejects_a_stale_bundle(tmp_path):
     demo.verify(page)
 
 
-@pytest.mark.parametrize('name', ['agents.webp', 'atlas.webp', 'encounters.ts', 'FieldGuide.tsx'])
-def test_demo_marker_tracks_playback_and_artwork(name, tmp_path, monkeypatch):
+@pytest.mark.parametrize('name', ['agents.webp', 'atlas.webp', 'decks.webp', 'encounters.ts', 'FieldGuide.tsx'])
+def test_demo_marker_tracks_encounters_and_artwork(name, tmp_path, monkeypatch):
     for filename in demo.BUNDLE_SOURCES:
         (tmp_path / filename).write_bytes((SOURCE / filename).read_bytes())
     monkeypatch.setattr(demo, 'SOURCE', tmp_path)

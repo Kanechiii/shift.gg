@@ -1,14 +1,12 @@
-import { memo, useEffect, useState, useId, useLayoutEffect, useRef } from 'react'
-import { Minus, Plus, Scan, Play, Pause, SkipBack, SkipForward, LocateFixed, RotateCcw, ScanFace, Keyboard } from 'lucide-react'
+import { memo, useState, useId, useLayoutEffect, useRef } from 'react'
+import { Minus, Plus, Scan, LocateFixed, RotateCcw, ScanFace, Keyboard } from 'lucide-react'
 import { tint } from './Lineups'
 import { callout, sites } from './zones'
 import { teams } from './fictional'
 import type { Encounter } from './encounters'
 import portraits from './agents.webp?inline'
-import atlas from './atlas.webp?inline'
-import { terrainRow } from './FieldGuide'
-import { createPortal } from 'react-dom'
-import type { PointerEvent, ReactNode, RefObject } from 'react'
+import { Deck } from './Deck'
+import type { PointerEvent } from 'react'
 import type { Point } from './analyze'
 import type { XY } from './model'
 
@@ -43,13 +41,8 @@ const Arena = memo(function Arena({ name, all }: { name: string; all: Point[] })
     name === 'Basin' ? 'translate(100 0) scale(-1 1)' : name === 'Forge' ? 'translate(0 64) scale(1 -1)' : ''
   return (
     <g className="floorPlan" aria-hidden="true">
-      {/* The painting is decorative. The site overlays retain the exact analytical coordinates. */}
-      <svg x="-4" y="-22" width="108" height="108" overflow="hidden">
-        <image href={atlas} x="-.5" y={-.55 - 109.1 * terrainRow(name)} width="218.2" height="327.3"
-          preserveAspectRatio="none" />
-        <rect width="108" height="108" fill="#0b1c33" opacity=".3" />
-      </svg>
       <g transform={transform}>
+        <Deck name={name} />
         {sites.map(([x, y, w, h]) => (
           <rect
             key={x}
@@ -119,13 +112,22 @@ function useCastPreview(point: Point | null) {
         return
       }
       const face = pin.getBoundingClientRect()
-      const targets = Array.from(plot.querySelectorAll('.castTarget'), (el) => el.getBoundingClientRect())
+      const targets = Array.from(plot.querySelectorAll('.castTarget, .areaName[data-site]'), (el) => el.getBoundingClientRect())
       tip.dataset.floating = ''
       const w = tip.offsetWidth
       const h = tip.offsetHeight
       const x = Math.min(bounds.right - w - 10, Math.max(bounds.left + 10, face.left + (face.width - w) / 2))
       const y = face.top + (face.height - h) / 2
-      const positions = [[x, face.top - h - 14], [x, face.bottom + 14], [face.right + 14, y], [face.left - w - 14, y]]
+      // Tall elimination previews may fit diagonally between dense clusters.
+      const right = face.right + 14
+      const left = face.left - w - 14
+      const positions = [
+        [x, face.top - h - 14], [x, face.bottom + 14], [right, y], [left, y],
+        [bounds.left + 10, bounds.top + 10], [bounds.right - w - 10, bounds.top + 10],
+        [right, bounds.top + 10], [left, bounds.top + 10],
+        [right, bounds.bottom - h - 10], [left, bounds.bottom - h - 10],
+        [bounds.left + 10, face.bottom + 14], [bounds.right - w - 10, face.bottom + 14],
+      ]
       const best = positions.find(([l, t]) =>
         l > bounds.left && l + w < bounds.right && t > bounds.top + 8 && t + h < bounds.bottom - 8 &&
         targets.every((r) => r.right + 6 < l || r.left > l + w + 6 || r.bottom + 6 < t || r.top > t + h + 6))
@@ -205,238 +207,6 @@ function Rifle() {
     <svg width="34" height="16" viewBox="0 0 68 32" aria-hidden="true" fill="currentColor">
       <path d="M2 13h13l6-3h18v2h7v2h16v-1h5v5h-5v-1H43l-6 3H20l-5 4-13 3zM19 19h6l-3 9h-5zm10 0h7l1 7h-8zM17 4h6l2 2h7l5-2h3v6h-4l-4-1h-6l-4 1h-5z" />
     </svg>
-  )
-}
-
-function Shot({ event }: { event: Encounter }) {
-  const clip = useId().replace(/[^a-z0-9]/gi, '')
-  const [x1, y1] = event.origin
-  const [x2, y2] = event.target
-  const member = teams.flatMap((t) => t.players).find((p) => p.agent === event.shooter)!
-  const face = member.portrait
-  return (
-    <g className="shot" aria-hidden="true" pointerEvents="none">
-      <defs>
-        <clipPath id={clip + 'shot'}>
-          <circle r="3.2" />
-        </clipPath>
-      </defs>
-      <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#061939" strokeWidth=".86" />
-      <line
-        className="shotPath"
-        x1={x1}
-        y1={y1}
-        x2={x2}
-        y2={y2}
-        pathLength="1"
-        stroke="#ffda80"
-        strokeWidth=".4"
-        strokeLinecap="round"
-      />
-      <g transform={'translate(' + x1 + ' ' + y1 + ')'}>
-        <circle r="3.45" fill="#398bff" />
-        <image
-          href={portraits}
-          x={-3.2 - 6.4 * (face % 5)}
-          y={-3.2 - 6.4 * Math.floor(face / 5)}
-          width="32"
-          height="12.8"
-          preserveAspectRatio="none"
-          clipPath={'url(#' + clip + 'shot)'}
-        />
-      </g>
-      <g transform={'translate(' + x2 + ' ' + y2 + ')'}>
-        <circle r="2.35" fill="#ba360f" stroke="#ffdbac" strokeWidth=".22" />
-        <path d="M-1 -1L1 1M-1 1L1 -1" stroke="white" strokeWidth=".52" strokeLinecap="round" />
-      </g>
-    </g>
-  )
-}
-
-// Playback advances one event at a time. A camera or period change remounts
-// the track to discard the previous cursor and timer.
-function CastTrack({
-  points,
-  events,
-  map,
-  local,
-  overlay,
-  marker,
-}: {
-  events: Encounter[]
-  points: Point[]
-  map: string
-  local: boolean
-  overlay: RefObject<SVGGElement | null>
-  marker: (point: Point, playing: boolean) => ReactNode
-}) {
-  const [index, seek] = useState<number | null>(null)
-  const [playing, play] = useState(false)
-  const [showEvents, switchTrack] = useState(false)
-  const current = index ?? 0
-  const shot = showEvents ? events[current] : undefined
-  const count = showEvents ? events.length : points.length
-  const last = count - 1
-  const p = points[current]
-  const place = shot ? callout(map, shot.target) : p && (local ? coordinates(p) : callout(map, p.xy))
-  const stamp = shot
-    ? shot.shooter +
-      ' eliminated ' +
-      shot.victim +
-      ' with Operator, ' +
-      shot.round.date +
-      ', round ' +
-      shot.round.number +
-      ', +' +
-      shot.second.toFixed(1) +
-      ' s'
-    : p
-      ? p.round.date + p.suffix + ', round ' + p.round.number + ', +' + p.second.toFixed(1) + ' s'
-      : ''
-  const action = (playing ? 'Pause ' : 'Play ') + (showEvents ? 'events' : 'casts')
-  function chooseTrack(next: boolean) {
-    play(false)
-    switchTrack(next)
-    seek(next ? 0 : null)
-  }
-  // Only the cursor and controls need to render while scrubbing through dense point clouds.
-  const [target, setTarget] = useState<SVGGElement | null>(null)
-  useLayoutEffect(() => {
-    setTarget(overlay.current)
-  }, [overlay])
-  useEffect(() => {
-    if (!playing) return
-    const timer = window.setTimeout(() => {
-      if (current === last) play(false)
-      else seek(current + 1)
-    }, 1100)
-    const pause = () => {
-      if (document.hidden) play(false)
-    }
-    document.addEventListener('visibilitychange', pause)
-    return () => {
-      clearTimeout(timer)
-      document.removeEventListener('visibilitychange', pause)
-    }
-  }, [playing, current, last])
-  function step(i: number) {
-    play(false)
-    seek(i)
-  }
-  return (
-    <div
-      className="castTrack"
-      role="group"
-      aria-label={showEvents ? 'Operator playback' : 'Cast playback'}
-      onKeyDown={(event) => {
-        if (event.key === 'Escape') chooseTrack(false)
-      }}
-    >
-      {target &&
-        index != null &&
-        createPortal(shot ? <Shot key={shot.round.key} event={shot} /> : marker(p, playing), target)}
-      {events.length > 0 && (
-        <button
-          className="eventMode"
-          title={showEvents ? 'Return to casts' : 'Operator events'}
-          aria-label="Operator events"
-          aria-pressed={showEvents}
-          onClick={() => chooseTrack(!showEvents)}
-        >
-          <Rifle />
-        </button>
-      )}
-      {count > 0 && (
-        <>
-          <div className="playTools">
-            <button
-              aria-label={showEvents ? 'Previous event' : 'Previous cast'}
-              title="Previous"
-              disabled={current === 0}
-              onClick={() => step(current - 1)}
-            >
-              <SkipBack size={16} />
-            </button>
-            <button
-              className="playToggle"
-              title={action}
-              aria-label={action}
-              disabled={last === 0}
-              onClick={() => {
-                if (!playing && (index === null || index === last)) seek(0)
-                play(!playing)
-              }}
-            >
-              {playing ? <Pause size={16} /> : <Play size={16} />}
-            </button>
-            <button
-              aria-label={showEvents ? 'Next event' : 'Next cast'}
-              title="Next"
-              disabled={current === last}
-              onClick={() => step(current + 1)}
-            >
-              <SkipForward size={16} />
-            </button>
-            <button
-              className="clearPlay"
-              disabled={index == null}
-              aria-label="Clear playback"
-              title="Clear playback"
-              onClick={() => chooseTrack(false)}
-            >
-              <RotateCcw size={14} />
-            </button>
-          </div>
-          <div className="trackBody">
-            <div className="playStamp">
-              {shot ? (
-                <span key={shot.round.key} className="shotReadout">
-                  <b>{shot.shooter}</b>
-                  <Rifle />
-                  <span className="srOnly">eliminated</span>
-                  <b>{shot.victim}</b>
-                  <span>
-                    <span className="srOnly">with </span>Operator
-                  </span>
-                  <span>{place}</span>
-                  <span>{shot.round.date}</span>
-                  <span>R{shot.round.number}</span>
-                  <span>+{shot.second.toFixed(1)} s</span>
-                </span>
-              ) : index == null ? (
-                <b>Cast timeline</b>
-              ) : (
-                <>
-                  <b>{place}</b>
-                  <span>
-                    {p.round.date}
-                    {p.suffix}
-                  </span>
-                  <span>R{p.round.number}</span>
-                  <span>+{p.second.toFixed(1)} s</span>
-                </>
-              )}
-            </div>
-            <input
-              type="range"
-              min={1}
-              max={count}
-              value={current + 1}
-              aria-label={showEvents ? 'Operator timeline' : 'Cast timeline'}
-              aria-valuetext={stamp + (place ? ', ' + place : '')}
-              onPointerDown={() => step(current)}
-              onFocus={() => {
-                if (index == null) step(0)
-              }}
-              onKeyDown={(e) => {
-                if (e.key === 'Home' || e.key === 'End') play(false)
-              }}
-              onChange={(e) => step(e.currentTarget.valueAsNumber - 1)}
-            />
-          </div>
-        </>
-      )}
-    </div>
   )
 }
 
@@ -520,11 +290,10 @@ export function Plot({ encounters, points, center, all, local, map, agent, portr
     const [x, y] = view(xy)
     return x >= left && x <= left + vb[2] && y >= top && y <= top + vb[3]
   })
-  const overlay = useRef<SVGGElement>(null)
-  const shots = !local && zoom === 1 && encounters ? encounters : []
   const entry = visible.find((p) => p.round.key === focusedKey) ?? visible[0]
   const focus = focusState !== 'none' && entry?.round.key === focusedKey ? entry : null
   const hover = pointer && visible.includes(pointer) ? pointer : focusState !== 'quiet' ? focus : null
+  const shot = !local && hover ? encounters?.find(event => event.round.key === hover.round.key) : undefined
   const aimMarker = hover ?? focus
   // Only demo markers may show a player handle. Local artwork keys refer to agents.
   const member = local ? undefined : teams.flatMap((team) => team.players).find((p) => p.agent === agent)
@@ -552,7 +321,7 @@ export function Plot({ encounters, points, center, all, local, map, agent, portr
         <defs>
           {pins && (
             <pattern id={id + 'face'} patternUnits="userSpaceOnUse" x="-1" y="-1" width="2" height="2">
-              <image href={portraits} x={-2 * (face % 5)} y={-2 * Math.floor((face % 10) / 5)} style={{ filter: tint(face) }} width="10" height="4" preserveAspectRatio="none" />
+              <image href={portraits} x={-2 * (face % 5)} y={-2 * Math.floor((face % 10) / 5)} style={{ filter: tint(face) }} width="10" height="4" preserveAspectRatio="xMidYMid meet" />
             </pattern>
           )}
           {['#ff6847', 'var(--cast-halo, #1687fb)'].map((color, i) => (
@@ -632,6 +401,7 @@ export function Plot({ encounters, points, center, all, local, map, agent, portr
                 role={interactive ? 'button' : 'img'}
                 tabIndex={p === entry ? 0 : -1}
                 aria-label={label}
+                aria-describedby={shot && p === hover ? id + 'shot' : undefined}
                 onFocus={() => {
                   setFocusedKey(p.round.key)
                   setPointer(null)
@@ -716,7 +486,6 @@ export function Plot({ encounters, points, center, all, local, map, agent, portr
               </g>
             )
           })}</g>
-          <g ref={overlay} className="playLayer" />
           {aimMarker && pins && (
             <g className="reticle" transform={'translate(' + view(aimMarker.xy).join(' ') + ') scale(' + size + ')'}>
               <path d="M1.31 0A1.31 1.31 0 1 1 0 -1.31" fill="none" stroke="currentColor" strokeWidth=".085" />
@@ -765,6 +534,13 @@ export function Plot({ encounters, points, center, all, local, map, agent, portr
                 {local && <span>{coordinates(hover)} </span>}
                 <span>{hover.round.date}{hover.suffix}</span>{' '}<span>round {hover.round.number}</span>{' '}
                 <span>{!local && callout(map, hover.xy)} +{hover.second.toFixed(1)} s</span>
+                {shot && (
+                  <span className="shotReadout" id={id + 'shot'}>
+                    <span><Rifle /> Operator <b>+{shot.second.toFixed(1)} s</b></span>{' '}
+                    <span>{shot.shooter} eliminated {shot.victim}</span>{' '}
+                    <span>{callout(map, shot.origin)} to {callout(map, shot.target)}</span>
+                  </span>
+                )}
               </span>
             )}
             {choose && (
@@ -814,18 +590,6 @@ export function Plot({ encounters, points, center, all, local, map, agent, portr
           </div>
         )}
       </div>
-      {choose && (visible.length > 1 || shots.length > 0) && (
-        <CastTrack key={[left, top, zoom, points.length, points[0]?.round.key, shots.length, shots[0]?.round.key].join(':')}
-          events={shots} points={visible} local={local} map={map} overlay={overlay} marker={(event, playing) => (
-            <g className="playHead" aria-hidden="true" pointerEvents="none"
-              transform={'translate(' + view(event.xy).join(' ') + ') scale(' + size + ')'}>
-              {/* Pulse only the ring on automatic steps. Keep the image mounted through scrubbing. */}
-              <circle className="playFace" key={playing ? event.round.key : 'scrub'}
-                r="1.28" fill="none" stroke="var(--sg-interactive)" strokeWidth=".08" />
-              <circle r={pins ? 1 : .28} fill={pins ? 'url(#' + id + 'face)' : 'var(--sg-interactive)'} />
-            </g>
-          )} />
-      )}
     </div>
   )
 }
