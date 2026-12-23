@@ -99,3 +99,78 @@ export function Detail({ className, children, detail }: Props) {
     </>
   )
 }
+
+// One label for all review filters. Portaling avoids card clipping and transform contexts.
+export function ControlHint() {
+  const [control, show] = useState<HTMLElement | null>(null)
+  const tip = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    let wait: number | undefined
+    const hide = () => {
+      window.clearTimeout(wait)
+      wait = undefined
+      show(null)
+    }
+    const enter = (e: Event) => {
+      if (e instanceof PointerEvent && e.pointerType !== 'mouse') return
+      const el =
+        e.target instanceof Element && e.target.closest<HTMLElement>('.select[data-name], header [data-hint]')
+      if (!el || (e instanceof FocusEvent && !(e.target as Element).matches(':focus-visible'))) return
+      hide()
+      wait = window.setTimeout(() => {
+        if (el.isConnected && (el.matches(':hover') || el.matches(':focus-within'))) show(el)
+      }, 260)
+    }
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') hide()
+    }
+    function move(e: PointerEvent) {
+      if (
+        e.target instanceof Element &&
+        e.target.closest('.select[data-name], header [data-hint]') &&
+        wait === undefined
+      )
+        enter(e)
+    }
+    document.addEventListener('pointermove', move)
+    document.addEventListener('pointerover', enter)
+    document.addEventListener('focusin', enter)
+    document.addEventListener('keydown', key)
+    const events = ['pointerout', 'focusout', 'pointerdown', 'scroll', 'resize']
+    events.forEach((name) => window.addEventListener(name, hide, true))
+    return () => {
+      window.clearTimeout(wait)
+      document.removeEventListener('pointermove', move)
+      document.removeEventListener('pointerover', enter)
+      document.removeEventListener('focusin', enter)
+      document.removeEventListener('keydown', key)
+      events.forEach((name) => window.removeEventListener(name, hide, true))
+    }
+  }, [])
+  useLayoutEffect(() => {
+    if (!control || !tip.current) return
+    const box = control.getBoundingClientRect()
+    const el = tip.current
+    const bar = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0
+    const above = box.top - el.offsetHeight - 7
+    const top = above > bar + 5 && !control.closest('header') ? above : box.bottom + 7
+    el.style.left =
+      Math.max(
+        6,
+        Math.min(
+          box.left + (box.width - el.offsetWidth) / 2,
+          document.documentElement.clientWidth - el.offsetWidth - 6,
+        ),
+      ) + 'px'
+    el.style.top = Math.max(4, Math.min(top, innerHeight - el.offsetHeight - 4)) + 'px'
+  }, [control])
+  return (
+    control &&
+    createPortal(
+      <div ref={tip} className="controlHint" aria-hidden="true">
+        {control.dataset.name ?? control.dataset.hint}
+      </div>,
+      document.body,
+    )
+  )
+}

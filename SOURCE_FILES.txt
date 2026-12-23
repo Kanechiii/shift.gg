@@ -59,6 +59,7 @@ web/playwright.config.ts
 web/src/Coaching.tsx
 web/src/CoverArt.tsx
 web/src/Detail.tsx
+web/src/FieldGuide.tsx
 web/src/Insights.tsx
 web/src/JumpMenu.tsx
 web/src/Lineups.tsx
@@ -70,8 +71,10 @@ web/src/Review.tsx
 web/src/Samples.tsx
 web/src/ThemeToggle.tsx
 web/src/WinChart.tsx
+web/src/agents.webp
 web/src/analyze.test.ts
 web/src/analyze.ts
+web/src/atlas.webp
 web/src/coaching.css
 web/src/coaching.test.ts
 web/src/contrast.test.ts
@@ -80,8 +83,10 @@ web/src/cover.webp
 web/src/demo.json
 web/src/duel.json
 web/src/duel.test.ts
+web/src/encounters.ts
 web/src/evidence.ts
 web/src/fictional.ts
+web/src/field.css
 web/src/glass.css
 web/src/loading.css
 web/src/local.ts
@@ -111,6 +116,7 @@ web/src/zones.ts
 web/tests/access.spec.ts
 web/tests/coaching.spec.ts
 web/tests/details.spec.ts
+web/tests/field.spec.ts
 web/tests/glass.spec.ts
 web/tests/historical-review.spec.ts
 web/tests/integration.spec.ts

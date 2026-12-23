@@ -10,7 +10,9 @@ Rebuild the page and reinstall the Git hooks when switching to this branch. See 
 
 The demo pairs 220 synthetic rounds across ten games. Each team sees 220 rounds. In Utility, switch from Lumi to Roan. The view changes from Aster GC on defense to Cinder Club on attack. Both selections cover the same 44 Meridian rounds. Choose a different map, return to Meridian, then select Lumi again. The original 3/10 latest result should return. Check that the local review shows only the lineup from the chosen game and uses the metric grid without fictional landmarks.
 
-The Python fixture test checks both rosters and regenerates the supplement in memory. The browser suite switches through ten assignments, checks period counts and exercises hover, keyboard focus, zoom, panning, exact coordinates and responsive reflow. The local launcher rejects a stale demo stamp.
+The Python fixture test checks both rosters and regenerates the supplement in memory. The browser suite switches through ten assignments, checks period counts and exercises hover, keyboard focus, zoom, panning, exact coordinates and responsive reflow. The launcher checks a stamp covering the fictional rosters, portraits, terrain, skill guide and event examples.
+
+In Meridian defense, open the map name for the Observatory view and the agent portrait for four skills. Changing the skill description should leave coverage unchanged. Switch to **Operator events**. The first recorded example pairs Vesper with Ember in round 1 at 42.8 seconds. Eight examples span the selected games. Choosing **Latest game** clears playback and leaves two examples. Changing to Local must remove the event switch, fictional guide, team crests and terrain.
 
 ### Motion and layout checks
 

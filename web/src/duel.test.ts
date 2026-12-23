@@ -3,6 +3,7 @@ import { analyze, defaults, pool } from './analyze'
 import { callout, sites, zoneCounts } from './zones'
 import { matchReview, teams, kit, skillCounts } from './fictional'
 import { overview } from './scouting'
+import { eventsFor } from './encounters'
 
 test('two team views share one timeline with opposite sides and complementary outcomes', () => {
   const start = defaults(matchReview)
@@ -66,4 +67,33 @@ test('all ten skill counts follow the same round keys even on the opposite team'
     expect(kit[member.agent].charges).toBeGreaterThan(0)
   }
   expect(skillCounts([], teams[0].players[0]).observed).toBe(0)
+})
+
+test('authored Operator events belong to both perspectives and never come from inventory alone', () => {
+  const start = defaults(matchReview)
+  const rounds = (team: string) => pool(matchReview, { ...start, team }).map((round) => ({ round }))
+  const a = rounds('aster'),
+    b = rounds('cinder')
+  const events = eventsFor(a)
+  expect(events).toHaveLength(40)
+  expect(eventsFor(b).map((e) => e.target)).toEqual(events.map((e) => e.target))
+  expect(eventsFor(a.filter(({ round }) => round.key === 'demo:0:0:4'))).toEqual([])
+  expect(eventsFor([])).toEqual([])
+  for (const event of events) {
+    const { round, shooter, victim, second, origin, target } = event
+    const sides = matchReview.rounds.filter((r) => r.game === round.game && r.number === round.number)
+    const source = sides.find((r) => r.agents.includes(shooter))
+    expect(source?.inventory).toBe('with')
+    expect(sides.find((r) => r !== source)?.agents).toContain(victim)
+    expect(second).toBeGreaterThan(Math.max(...sides.flatMap((r) => r.casts.map((c) => c.second))))
+    expect(callout(round.map, origin)).toBeTruthy()
+    expect(callout(round.map, target)).toBeTruthy()
+    for (const [x, y] of [origin, target]) {
+      expect(x).toBeGreaterThanOrEqual(0)
+      expect(x).toBeLessThanOrEqual(100)
+      expect(y).toBeGreaterThanOrEqual(0)
+      expect(y).toBeLessThanOrEqual(64)
+    }
+    expect(origin).not.toEqual(target)
+  }
 })

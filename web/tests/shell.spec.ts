@@ -198,13 +198,13 @@ test('review navigation supports keyboard exploration without changing the view 
   await expect(tab(page, 'Compare')).toBeFocused()
 })
 
-test('the first phone screen includes the finding and most of the map', async ({ page }) => {
+test('the first phone screen includes the map profile and most of the map', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
   await page.evaluate(() => document.fonts.ready)
-  await expect(page.getByRole('region', { name: 'Review focus' })).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('.mapProfile')).toBeInViewport({ ratio: 1 })
   await expect(page.locator('svg.arena')).toBeInViewport({ ratio: 0.8 })
-  for (const selector of ['.cover h1', '.cover .eyebrow', '.scope', '.focusText summary']) {
+  for (const selector of ['.cover h1', '.cover .eyebrow', '.scope', '.mapProfile']) {
     const style = await page.locator(selector).evaluate((el) => {
       const css = getComputedStyle(el)
       return [parseFloat(css.fontSize), Number(css.fontWeight)]

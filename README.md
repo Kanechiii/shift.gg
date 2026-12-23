@@ -10,8 +10,12 @@ From a source checkout, run `npm --prefix web ci` and `npm --prefix web run buil
 
 Open **Lineups** in Utility. Aster GC and Cinder Club each have five players. Each row pairs a player on the left with their agent on the right. Choose a row to review that agent’s casts. Open the agent beside the map name for larger portraits and coverage in the active period. Choosing the opposing team flips the side for the same rounds. Map, patch and match selections stay in place. Reset returns to the first team. Only the independent demo pairs portraits with invented player handles.
 
+Hover, focus or tap the map name to see its landmarks. Select the agent portrait for four skills. Only the first skill has observations. At full map scale, use the rifle button beside **Cast timeline** to switch to **Operator events**. Each example connects a shooter to an elimination marker at a specific round time. Step through the events or drag the slider. Press Escape in playback to return to casts.
+
+The 40 scripted examples span both teams and ten games. They have their own coordinates and times. The connecting lines show only endpoints. The illustrated terrain has no effect on sight lines, site counts or the five-metre comparison. Local review uses the recorded coordinates and inventory without adding fictional events, callouts or abilities.
+
 1. In **Team**, review results across the selected matches. Select **Meridian defense** to open its utility.
-2. In **Review focus**, choose **Open 7 exceptions**. The same area contains 21 of 30 earlier casts and 3 of 10 latest casts. **Could one cast change it?** checks whether the latest share could reach the earlier range.
+2. Under **Latest game**, choose **Open 7 exceptions**. The same area contains 21 of 30 earlier casts and 3 of 10 latest casts. **Could one cast change it?** checks whether the latest share could reach the earlier range.
 3. Choose **What challenges the change?** and **Review counterexamples**. Nine earlier casts were already outside and three latest casts were still inside. Check **How strong is the evidence?** for sample sizes and missing positions.
 4. Use **Open practice pair** to compare two casts at 14.6 seconds. **What should we practise first?** opens a ranked list. Neither action changes your marks or notes.
 5. In **Operator**, select **Below median** to review all 21 rounds in that loadout group. Use **Compare** to view both inventory groups at the same scale.
@@ -71,7 +75,7 @@ If a selection fails, check the two indexes and the selected files privately. A 
 | Loadout groups | Split all rounds on the selected map and side at the observed team median. Ties go in the upper group. Missing loadout stays separate. Wins use known results. Equipped items contribute to loadout. |
 | Comparison | A group below ten qualifying rounds gets a warning. Empty groups suppress percentages. A concentration flag needs an automatic area, latest coverage, ten qualifying casts per group and at least ten inside the flagged group. Inventory can be observed after a cast, so the results cannot establish cause. |
 
-**Review focus** requires an automatic area, two or more earlier games, at least ten reliable casts per game and no recorded casts left without reliable origins. It withholds the shortcut if moving one latest cast inside or outside would change the rounded range comparison. These are review heuristics. They cannot establish a trend.
+The exception shortcut on **Latest game** requires an automatic area, two or more earlier games, at least ten reliable casts per game and no recorded casts left without reliable origins. It withholds the shortcut if moving one latest cast inside or outside would change the rounded range comparison. These are review heuristics. They cannot establish a trend.
 
 **Evidence checks** distinguish excluded rounds, rounds without a recorded cast and casts without a reliable position. Confidence depends on coverage, sample size and sensitivity. These checks do not estimate a probability. Counterexamples show earlier and latest casts that run against the direction of a supported change.
 
@@ -83,7 +87,7 @@ If a selection fails, check the two indexes and the selected files privately. A 
 
 ## Tools and rights
 
-PyCharm Community formatted and inspected Python code. OpenAI Codex assisted with planning, code, testing and review. The app performs deterministic calculations and sends no requests to AI services. OpenAI image generation produced the original player and agent portraits, match artwork, character, energy prop and concepts for the two team crests. The interface draws the crests as vectors. The slashed zero is a custom single-digit typeface. The demo map is an original diagram. No official models, player photos, map artwork, logos or footage are bundled.
+PyCharm Community formatted and inspected Python code. OpenAI Codex assisted with planning, code, testing and review. The app performs deterministic calculations and sends no requests to AI services. OpenAI image generation produced the original player and agent portraits, map panoramas, aerial illustrations, match selection art and concepts for the two team crests. The interface draws the crests as vectors. The slashed zero is a custom single-digit typeface. No official models, player photos, map artwork, logos or footage are bundled.
 
 The [MIT license](LICENSE) covers original code and fictional fixtures. [Dependency notices](THIRD_PARTY_NOTICES.txt) apply separately. [Starter instructions](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/AGENTS.md), [data license](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md), [event rules](https://cloud9.devpost.com/rules) and [Riot policies](https://developer.riotgames.com/docs/valorant) govern their respective uses. This is a private development build. Release and rights checks remain open.
 

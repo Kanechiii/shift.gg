@@ -77,6 +77,7 @@ test('period controls reset after analysis changes and disappear without a valid
 })
 
 test('show the earlier range and median times beside the map and flag a moved area', async ({ page }) => {
+  await page.getByText('Compare periods', { exact: true }).click()
   const trends = page.getByRole('group', { name: 'Earlier games vs latest game' })
   await expect(trends).toContainText('60–80%')
   await expect(trends).toContainText('8.8 s → 10.6 s')

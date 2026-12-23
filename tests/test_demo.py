@@ -39,3 +39,13 @@ def test_demo_launch_rejects_a_stale_bundle(tmp_path):
         demo.verify(page)
     page.write_text('<head>' + demo.marker() + '</head>', encoding='utf-8')
     demo.verify(page)
+
+
+@pytest.mark.parametrize('name', ['agents.webp', 'atlas.webp', 'encounters.ts', 'FieldGuide.tsx'])
+def test_demo_marker_tracks_playback_and_artwork(name, tmp_path, monkeypatch):
+    for filename in demo.BUNDLE_SOURCES:
+        (tmp_path / filename).write_bytes((SOURCE / filename).read_bytes())
+    monkeypatch.setattr(demo, 'SOURCE', tmp_path)
+    marker = demo.marker()
+    (tmp_path / name).write_bytes(b'changed')
+    assert demo.marker() != marker

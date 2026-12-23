@@ -3,7 +3,7 @@ import { useLayoutEffect, useRef, type RefObject } from 'react'
 // Track stable regions, never individual casts or chart values. Offsets describe the destination
 // even during an interrupted transform. Read every position before starting any writes.
 const groups = [
-  '.scope', '.toolbar > .select', '.reset', '.lineups', '.jumpLinks', '.coachFocus',
+  '.scope', '.toolbar > .select', '.reset', '.lineups', '.jumpLinks',
   '.mapCard', '.insight', '.teamTotals', '.winChart', '.history', '.op', '.group', '.flowButtons', '.practiceTopic',
   '.topics', '.finding', '.evidenceActions',
 ].join(',')

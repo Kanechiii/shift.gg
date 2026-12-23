@@ -1,0 +1,217 @@
+.teamBanner {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 47%;
+  background: linear-gradient(108deg, transparent 7%, #4f9fff22 48%, #0554cc29);
+  pointer-events: none;
+  user-select: none;
+  z-index: -1;
+}
+.teamBanner:has([data-team=cinder]) {
+  background: linear-gradient(108deg, transparent 7%, #ffab741a 42%, #fa623054);
+}
+.teamBanner > svg {
+  position: absolute;
+  right: 20%;
+  top: 10%;
+  width: auto;
+  height: 80%;
+  filter: drop-shadow(0 7px 10px #034baf30);
+  color: var(--sg-interactive);
+  animation: sg-arrive .42s var(--sg-ease-glide);
+}
+.teamBanner [data-team=cinder] { filter: drop-shadow(0 7px 10px #d73e1933); }
+@media (max-width: 760px) {
+  .teamBanner { height: 76px; width: 36%; }
+  .teamBanner > svg { height: 68%; right: 14%; top: 15%; }
+}
+.controlHint {
+  position: fixed;
+  z-index: 90;
+  padding: 7px 11px;
+  border-radius: 10px;
+  background: var(--sg-text);
+  color: var(--sg-surface-1);
+  box-shadow: var(--sg-shadow-panel);
+  width: max-content;
+  max-width: calc(100vw - 12px);
+  font-size: 13px;
+  font-weight: 600;
+  pointer-events: none;
+  animation: sg-settle .17s var(--sg-ease-glide);
+}
+.mapProfile.detail {
+  display: inline-flex;
+  gap: 9px;
+  align-items: center;
+  padding: 3px 7px 3px 3px;
+  margin-left: -3px;
+  font: inherit;
+  color: inherit;
+  white-space: nowrap;
+  width: max-content;
+  max-width: none;
+  background: transparent;
+}
+.vista {
+  background-image: var(--sg-terrain);
+  background-size: 202% 465%;
+  border-radius: 9px;
+  width: 43px;
+  height: 30px;
+  display: block;
+  flex-shrink: 0;
+}
+.detailPopover:has(.vista) {
+  overflow: hidden;
+  padding: 0 16px 15px;
+  width: min(314px, 100vw - 24px);
+}
+.detailPopover .vista {
+  width: calc(100% + 32px);
+  aspect-ratio: 2.45;
+  height: auto;
+  margin: 0 -16px 6px;
+  border-radius: 0;
+  background-size: 200% 735%;
+  animation: landscape .56s var(--sg-ease-glide);
+  transform-origin: bottom;
+}
+@keyframes landscape { from { transform: scale(1.12); } }
+.floorPlan .areaName, .floorPlan .areaName[data-site] {
+  stroke: #0a1c32ed;
+  stroke-width: .78;
+  font-weight: 760;
+  fill: white;
+  letter-spacing: 0;
+}
+/* Fade the composited map once, keeping the image and its labels on one layer. */
+.plot:has(.floorPlan) { animation: sg-fade .32s ease-out; }
+.squad .agentPhoto, .duoProfile .agentPhoto { transition: transform .32s var(--sg-ease-glide); }
+.squad button:hover .agentPhoto, .duoProfile .agentPhoto:hover { transform: translateY(-2px) scale(1.06); }
+.duoProfile .agentPhoto { border-radius: 24%; box-shadow: var(--sg-shadow-panel); }
+.skillGuide {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto auto minmax(0,1fr);
+  align-items: center;
+  text-align: left;
+  gap: 12px;
+  margin: 10px 9px 0;
+  border-top: 1px solid var(--edge);
+  padding: 10px 3px 0;
+}
+.skillGuide [role=group] { display: flex; gap: 4px; }
+.skillGuide button {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+  background: var(--sg-surface-1);
+  color: var(--sg-interactive);
+  transition: background-color .2s, color .2s, transform .25s var(--sg-ease-glide);
+}
+.skillGuide button:is(:hover,:focus-visible) { transform: translateY(-2px); }
+.skillGuide button[aria-pressed=true] { background: var(--sg-interactive); color: var(--sg-on-interactive); }
+.skillReadout { font-size: 13px; line-height: 1.4; }
+.skillReadout b { color: var(--sg-text); }
+.skillReadout small { font-size: 12px; margin-left: 5px; }
+.skillReadout p { margin: 2px 0 0; animation: sg-settle .23s var(--sg-ease-glide); }
+.duoProfile { container-type: inline-size; }
+@container (max-width: 590px) {
+  .skillGuide { grid-template-columns: auto 1fr; gap: 6px; }
+  .skillGuide [role=group] { justify-self: end; }
+  .skillReadout { grid-column: 1 / -1; min-height: 4.2em; }
+}
+@media (max-width: 470px) {
+  .mapProfile.detail { font-size: 14px; gap: 5px; }
+  .mapProfile .vista { width: 27px; height: 26px; }
+}
+.mapCard .cardHead h2:has(.mapProfile) { flex-shrink: 0; }
+.mapFrame .plot:has(.floorPlan) { background: #182944; }
+.tacticalStage .mapFrame .arena:has(.floorPlan) { max-height: none; }
+.mapCard .mapBar { padding-block: 6px; }
+.mapBar[data-compact] .mapGuide {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.mapBar .zoom button[aria-expanded=true] { color: var(--sg-interactive); background: var(--sg-selected); }
+.mapCard .legend { padding-block: 6px; min-height: 0; }
+.mapCard .castTrack { padding-block: 6px; }
+/* Keep the outside focus ring clear of wrapped timestamps. */
+.castTrack input[type=range] { margin-block-start: 6px; border-radius: 8px; }
+.mapCard .legend button { border-radius: 12px; justify-content: center; }
+.insight .periodCompare {
+  border-radius: 14px;
+  margin-top: 8px;
+  background: var(--sg-surface-inset);
+  font-size: var(--sg-type-evidence);
+  padding-inline: 12px;
+}
+.periodCompare > summary { cursor: pointer; padding: 9px 0; color: var(--sg-interactive); font-weight: 650; }
+.insight .periodCompare .trend { padding: 0 0 10px; margin-top: 0; }
+.insight .exception {
+  background: var(--sg-selected);
+  color: var(--sg-interactive);
+  border-radius: var(--sg-radius-control);
+  font-weight: 620;
+  font-size: 13px;
+  padding: 9px 12px;
+}
+.insight .exception:hover { background: var(--sg-selected-strong); }
+.studyRow { display: grid; gap: var(--sg-space-3); margin-top: var(--sg-space-3); }
+.studyRow .card { min-width: 0; margin: 0; }
+.studyRow .flowCard { display: grid; grid-template-columns: 1fr; align-content: center; gap: 16px; }
+.studyRow .guidance { gap: var(--sg-space-3); }
+.studyRow .topics { max-height: 186px; }
+.studyRow .flowCard .flowFoot { grid-column: 1; }
+.studyRow .flowButtons button { min-height: 39px; }
+@media (min-width: 980px) {
+  .studyRow { grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); }
+  .studyRow .guidance { grid-template-columns: minmax(222px, 38%) minmax(0,1fr); align-content: start; }
+  .studyRow .flowCard { align-content: start; }
+  .studyRow .finding { align-self: stretch; }
+}
+@container (max-width: 410px) {
+  .mapBar { gap: 4px; }
+  .mapBar .zoom button { width: 30px; }
+  .mapBar .plotTag { gap: 4px; font-size: 12px; }
+  .mapBar .plotTag > svg { display: none; }
+}
+.castTrack .eventMode {
+  color: var(--sg-text);
+  width: 48px;
+  border: 1px solid var(--edge);
+  background: var(--sg-surface-1);
+  border-radius: 11px;
+  flex-shrink: 0;
+}
+.castTrack .eventMode[aria-pressed=true], .castTrack .eventMode[aria-pressed=true]:enabled:hover {
+  background: var(--sg-interactive);
+  color: var(--sg-on-interactive);
+}
+.shotReadout { display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px; animation: sg-settle .22s var(--sg-ease-glide); }
+.shotReadout svg { color: var(--sg-data-focus); }
+.shotReadout b:first-child { color: var(--sg-data-other); }
+.shotReadout b + svg ~ b { color: var(--sg-data-focus); }
+.shotPath { stroke-dasharray: 1; animation: draw-shot .44s var(--sg-ease-glide); }
+@keyframes draw-shot { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.arena .castLayer:has(+ .playLayer .shot):not(:focus-within) { opacity: .14; }
+.castTrack:has(.shotReadout) { display: grid; grid-template-columns: auto auto 1fr; gap: 6px; }
+@container (max-width: 670px) {
+  .mapCard .castTrack:has(.eventMode) { display: grid; grid-template-columns: auto 1fr; gap: 3px 8px; }
+  .mapCard .castTrack:has(.eventMode) .playTools { grid-area: 1 / 2; justify-self: end; }
+  .mapCard .castTrack:has(.eventMode) .trackBody { grid-area: 2 / 1 / 3 / -1; display: block; }
+  .mapCard .castTrack:has(.eventMode) .playStamp { display: flex; min-height: 20px; }
+}
+/* Keep the map scale independent of the chart and the changing keyboard readout. */
+@media screen and (min-width: 901px) {
+  .workspace .mapCard { align-self: start; }
+  .mapCard .plot:has(.floorPlan) {
+    flex: none;
+    block-size: clamp(62.27cqw, 540px, 100cqw);
+  }
+}

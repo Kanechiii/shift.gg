@@ -1,81 +1,17 @@
 import { memo, useEffect, useState, useId, useLayoutEffect, useRef } from 'react'
-import { Minus, Plus, Scan, Play, Pause, SkipBack, SkipForward, LocateFixed, RotateCcw, ScanFace } from 'lucide-react'
+import { Minus, Plus, Scan, Play, Pause, SkipBack, SkipForward, LocateFixed, RotateCcw, ScanFace, Keyboard } from 'lucide-react'
 import { tint } from './Lineups'
 import { callout, sites } from './zones'
 import { teams } from './fictional'
-import portraits from './portraits.webp?inline'
+import type { Encounter } from './encounters'
+import portraits from './agents.webp?inline'
+import atlas from './atlas.webp?inline'
+import { terrainRow } from './FieldGuide'
 import { createPortal } from 'react-dom'
 import type { PointerEvent, ReactNode, RefObject } from 'react'
 import type { Point } from './analyze'
 import type { XY } from './model'
 
-const rooms = [
-  'M9 16L16 9H29L32 12H38V20H33V30H25V35H14V30H8Z',
-  'M37 14V9H47L50 6H57L60 9H66V15H60V22H54V20H47V25H41V20H35V15Z',
-  'M65 10H79L89 20V28H84V34H74V31H63V26H59V18H65Z',
-  'M42 24H53V28H59V42L55 46H42L38 42V29H42Z',
-  'M13 36H22V40H29V46L34 51H30V55H18L10 47V39Z',
-  'M68 38H79V35H85L91 41V49L84 56H72L65 49V44H68Z',
-  'M37 50H43L46 47H56V50H65V56L60 61H43L37 56Z',
-]
-const lanes = [
-  'M24 33V39L30 45H40L45 50M31 51H39M58 51L65 44H74M82 30V38',
-  'M14 28V39M10 24H5V40H13M30 16H43L47 12M49 18V30M30 25L35 30H43M56 31H65V23H70M64 30V40L59 45',
-  'M54 14H71M86 24H94V43H87M21 21H29M29 41H35V34M36 12V6H45L50 10M56 10L60 6H73V13',
-]
-const blockers = [
-  '13,18 18,13 23,13 23,17 19,21 13,21',
-  '14,26 20,26 20,29 14,29',
-  '25,11 29,11 30,13 30,17 25,17',
-  '32,20 38,20 38,23 32,23',
-  '40,10 45,10 45,14 42,17 40,17',
-  '48,12 55,12 55,16 48,16',
-  '62,18 66,18 66,24 63,24 62,23',
-  '71,12 77,12 80,15 80,17 71,17',
-  '75,24 81,24 81,27 75,27',
-  '84,21 88,21 88,26 84,26',
-  '44,28 49,28 49,32 44,32',
-  '53,34 58,34 58,40 53,40',
-  '17,39 19,39 19,43 16,46 13,43',
-  '22,49 28,49 28,53 22,53',
-  '32,35 37,35 37,38 32,38',
-  '36,42 42,42 42,46 36,46',
-  '69,40 73,40 73,46 69,46',
-  '77,48 85,48 81,52 77,52',
-  '84,41 89,41 89,45 84,45',
-  '47,51 54,51 54,55 47,55',
-]
-const crates = [
-  [11, 23],
-  [22, 31],
-  [30, 28],
-  [33, 17],
-  [39, 23],
-  [53, 18],
-  [63, 13],
-  [71, 29],
-  [83, 19],
-  [81, 37],
-  [73, 47],
-  [66, 37],
-  [56, 30],
-  [43, 37],
-  [35, 48],
-  [24, 41],
-  [18, 50],
-  [57, 54],
-  [42, 53],
-]
-const steps = [
-  [33, 27, 0],
-  [20, 36, 90],
-  [49, 23, 90],
-  [61, 30, 0],
-  [78, 34, 90],
-  [46, 44, 90],
-  [86, 31, 0],
-  [28, 48, 90],
-]
 // Coordinates belong only to the original diagrams. Never annotate a local grid with these names.
 // Label anchors stay fixed when changing game periods or zoom. Site B sits between two
 // lanes, so choose a free edge using the full selection, including space for the count badge.
@@ -102,36 +38,18 @@ function areas(name: string, all: Point[]): [number, number, string][] {
   ]
 }
 
-// Batch only the fictional backdrop. Each cast keeps its own position, label and focus target.
-const walls = blockers.map((vertices) => 'M' + vertices + 'Z').join(' ')
-const boxes = crates.map(([x, y]) =>
-  `M${x} ${y}m-1.2 -1.2h2.4v2.4h-2.4zm0 0l2.4 2.4m-2.4 0l2.4 -2.4`,
-).join(' ')
-const stairs = steps.flatMap(([x, y, angle]) =>
-  [-1, -0.5, 0, 0.5, 1].map((offset) =>
-    angle === 90 ? `M${x + 2} ${y + offset}h-4` : `M${x + offset} ${y - 2}v4`,
-  ),
-).join(' ')
-
 const Arena = memo(function Arena({ name, all }: { name: string; all: Point[] }) {
   const transform =
     name === 'Basin' ? 'translate(100 0) scale(-1 1)' : name === 'Forge' ? 'translate(0 64) scale(1 -1)' : ''
   return (
     <g className="floorPlan" aria-hidden="true">
+      {/* The painting is decorative. The site overlays retain the exact analytical coordinates. */}
+      <svg x="-4" y="-22" width="108" height="108" overflow="hidden">
+        <image href={atlas} x="-.5" y={-.55 - 109.1 * terrainRow(name)} width="218.2" height="327.3"
+          preserveAspectRatio="none" />
+        <rect width="108" height="108" fill="#0b1c33" opacity=".3" />
+      </svg>
       <g transform={transform}>
-        {['var(--lane-shadow, #d4dfeb)', 'var(--lane-outline, #7d94ae)', 'var(--lane, #f6faff)'].map((color, i) => (
-          <g key={color} fill="none" stroke={color} strokeWidth={[8.1, 6.6, 6.1][i]}>
-            {lanes.map((d) => (
-              <path key={d} d={d} />
-            ))}
-          </g>
-        ))}
-        {rooms.map((d) => (
-          <path key={d} d={d} fill="var(--floor, #f9fcff)" stroke="var(--room-outline, #90a6be)" strokeWidth=".21" />
-        ))}
-        {lanes.map((d) => (
-          <path key={d} d={d} stroke="var(--floor, #f9fcff)" strokeWidth="5.85" fill="none" />
-        ))}
         {sites.map(([x, y, w, h]) => (
           <rect
             key={x}
@@ -139,17 +57,13 @@ const Arena = memo(function Arena({ name, all }: { name: string; all: Point[] })
             y={y}
             width={w}
             height={h}
-            fill="var(--site, #709ed8)"
+            fill="#ffe6ad"
             fillOpacity=".085"
-            stroke="var(--site-outline, #6990b4)"
+            stroke="#ffffffe0"
             strokeWidth=".16"
             strokeDasharray=".7 .52"
           />
         ))}
-        <path d={walls} transform="translate(.45 .7)" fill="var(--wall-shadow, #b0c1d3)" />
-        <path d={walls} fill="var(--wall, #d4e1ee)" stroke="var(--wall-outline, #7894b2)" strokeWidth=".2" />
-        <path d={boxes} fill="var(--crate, #d0deee)" stroke="var(--crate-outline, #7790a9)" strokeWidth=".14" />
-        <path d={stairs} fill="none" stroke="var(--steps, #738ea6)" opacity=".5" strokeWidth=".18" />
       </g>
       {areas(name, all).map(([x, y, t], i) => (
         <text
@@ -171,6 +85,7 @@ const Arena = memo(function Arena({ name, all }: { name: string; all: Point[] })
 })
 
 type Props = {
+  encounters?: Encounter[]
   points: Point[]
   center: XY | null
   all: Point[]
@@ -285,9 +200,70 @@ function coordinates(p: Point) {
   return 'X ' + p.xy[0].toFixed(2) + ' m   Y ' + p.xy[1].toFixed(2) + ' m'
 }
 
-// Step through recorded origins in evidence order. This is an event index, not a clock.
-// Remount on a camera or period change to discard both the old cursor and its timer.
-function CastTrack({ points, map, local, overlay, marker }: {
+function Rifle() {
+  return (
+    <svg width="34" height="16" viewBox="0 0 68 32" aria-hidden="true" fill="currentColor">
+      <path d="M2 13h13l6-3h18v2h7v2h16v-1h5v5h-5v-1H43l-6 3H20l-5 4-13 3zM19 19h6l-3 9h-5zm10 0h7l1 7h-8zM17 4h6l2 2h7l5-2h3v6h-4l-4-1h-6l-4 1h-5z" />
+    </svg>
+  )
+}
+
+function Shot({ event }: { event: Encounter }) {
+  const clip = useId().replace(/[^a-z0-9]/gi, '')
+  const [x1, y1] = event.origin
+  const [x2, y2] = event.target
+  const member = teams.flatMap((t) => t.players).find((p) => p.agent === event.shooter)!
+  const face = member.portrait
+  return (
+    <g className="shot" aria-hidden="true" pointerEvents="none">
+      <defs>
+        <clipPath id={clip + 'shot'}>
+          <circle r="3.2" />
+        </clipPath>
+      </defs>
+      <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#061939" strokeWidth=".86" />
+      <line
+        className="shotPath"
+        x1={x1}
+        y1={y1}
+        x2={x2}
+        y2={y2}
+        pathLength="1"
+        stroke="#ffda80"
+        strokeWidth=".4"
+        strokeLinecap="round"
+      />
+      <g transform={'translate(' + x1 + ' ' + y1 + ')'}>
+        <circle r="3.45" fill="#398bff" />
+        <image
+          href={portraits}
+          x={-3.2 - 6.4 * (face % 5)}
+          y={-3.2 - 6.4 * Math.floor(face / 5)}
+          width="32"
+          height="12.8"
+          preserveAspectRatio="none"
+          clipPath={'url(#' + clip + 'shot)'}
+        />
+      </g>
+      <g transform={'translate(' + x2 + ' ' + y2 + ')'}>
+        <circle r="2.35" fill="#ba360f" stroke="#ffdbac" strokeWidth=".22" />
+        <path d="M-1 -1L1 1M-1 1L1 -1" stroke="white" strokeWidth=".52" strokeLinecap="round" />
+      </g>
+    </g>
+  )
+}
+
+// Playback advances one event at a time. A camera or period change remounts
+// the track to discard the previous cursor and timer.
+function CastTrack({
+  points,
+  events,
+  map,
+  local,
+  overlay,
+  marker,
+}: {
+  events: Encounter[]
   points: Point[]
   map: string
   local: boolean
@@ -296,21 +272,47 @@ function CastTrack({ points, map, local, overlay, marker }: {
 }) {
   const [index, seek] = useState<number | null>(null)
   const [playing, play] = useState(false)
+  const [showEvents, switchTrack] = useState(false)
   const current = index ?? 0
-  const last = points.length - 1
+  const shot = showEvents ? events[current] : undefined
+  const count = showEvents ? events.length : points.length
+  const last = count - 1
   const p = points[current]
-  const place = local ? coordinates(p) : callout(map, p.xy)
-  const stamp = p.round.date + p.suffix + ', round ' + p.round.number + ', +' + p.second.toFixed(1) + ' s'
+  const place = shot ? callout(map, shot.target) : p && (local ? coordinates(p) : callout(map, p.xy))
+  const stamp = shot
+    ? shot.shooter +
+      ' eliminated ' +
+      shot.victim +
+      ' with Operator, ' +
+      shot.round.date +
+      ', round ' +
+      shot.round.number +
+      ', +' +
+      shot.second.toFixed(1) +
+      ' s'
+    : p
+      ? p.round.date + p.suffix + ', round ' + p.round.number + ', +' + p.second.toFixed(1) + ' s'
+      : ''
+  const action = (playing ? 'Pause ' : 'Play ') + (showEvents ? 'events' : 'casts')
+  function chooseTrack(next: boolean) {
+    play(false)
+    switchTrack(next)
+    seek(next ? 0 : null)
+  }
   // Only the cursor and controls need to render while scrubbing through dense point clouds.
   const [target, setTarget] = useState<SVGGElement | null>(null)
-  useLayoutEffect(() => { setTarget(overlay.current) }, [overlay])
+  useLayoutEffect(() => {
+    setTarget(overlay.current)
+  }, [overlay])
   useEffect(() => {
     if (!playing) return
     const timer = window.setTimeout(() => {
       if (current === last) play(false)
       else seek(current + 1)
     }, 1100)
-    const pause = () => { if (document.hidden) play(false) }
+    const pause = () => {
+      if (document.hidden) play(false)
+    }
     document.addEventListener('visibilitychange', pause)
     return () => {
       clearTimeout(timer)
@@ -322,47 +324,124 @@ function CastTrack({ points, map, local, overlay, marker }: {
     seek(i)
   }
   return (
-    <div className="castTrack" role="group" aria-label="Cast playback"
-      onKeyDown={event => { if (event.key === 'Escape') { play(false); seek(null) } }}>
-      {target && index != null && createPortal(marker(p, playing), target)}
-      <div className="playTools">
-        <button aria-label="Previous cast" title="Previous cast" disabled={current === 0} onClick={() => step(current - 1)}>
-          <SkipBack size={16} />
+    <div
+      className="castTrack"
+      role="group"
+      aria-label={showEvents ? 'Operator playback' : 'Cast playback'}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape') chooseTrack(false)
+      }}
+    >
+      {target &&
+        index != null &&
+        createPortal(shot ? <Shot key={shot.round.key} event={shot} /> : marker(p, playing), target)}
+      {events.length > 0 && (
+        <button
+          className="eventMode"
+          title={showEvents ? 'Return to casts' : 'Operator events'}
+          aria-label="Operator events"
+          aria-pressed={showEvents}
+          onClick={() => chooseTrack(!showEvents)}
+        >
+          <Rifle />
         </button>
-        <button className="playToggle" title={playing ? 'Pause casts' : 'Play casts'} aria-label={playing ? 'Pause casts' : 'Play casts'}
-          onClick={() => {
-            if (!playing && (index === null || index === last)) seek(0)
-            play(!playing)
-          }}>
-          {playing ? <Pause size={16} /> : <Play size={16} />}
-        </button>
-        <button aria-label="Next cast" title="Next cast" disabled={current === last} onClick={() => step(current + 1)}>
-          <SkipForward size={16} />
-        </button>
-        <button className="clearPlay" disabled={index == null} aria-label="Clear playback" title="Clear playback"
-          onClick={() => { play(false); seek(null) }}><RotateCcw size={14} /></button>
-      </div>
-      <div className="trackBody">
-        <div className="playStamp">
-          {index == null ? <b>Cast timeline</b> : <>
-            <b>{place}</b>
-            <span>{p.round.date}{p.suffix}</span>
-            <span>R{p.round.number}</span>
-            <span>+{p.second.toFixed(1)} s</span>
-          </>}
-        </div>
-        <input type="range" min={1} max={points.length} value={current + 1}
-          aria-label="Cast timeline" aria-valuetext={stamp + (place ? ', ' + place : '')}
-          onPointerDown={() => step(current)}
-          onFocus={() => { if (index == null) step(0) }}
-          onKeyDown={e => { if (e.key === 'Home' || e.key === 'End') play(false) }}
-          onChange={e => step(e.currentTarget.valueAsNumber - 1)} />
-      </div>
+      )}
+      {count > 0 && (
+        <>
+          <div className="playTools">
+            <button
+              aria-label={showEvents ? 'Previous event' : 'Previous cast'}
+              title="Previous"
+              disabled={current === 0}
+              onClick={() => step(current - 1)}
+            >
+              <SkipBack size={16} />
+            </button>
+            <button
+              className="playToggle"
+              title={action}
+              aria-label={action}
+              disabled={last === 0}
+              onClick={() => {
+                if (!playing && (index === null || index === last)) seek(0)
+                play(!playing)
+              }}
+            >
+              {playing ? <Pause size={16} /> : <Play size={16} />}
+            </button>
+            <button
+              aria-label={showEvents ? 'Next event' : 'Next cast'}
+              title="Next"
+              disabled={current === last}
+              onClick={() => step(current + 1)}
+            >
+              <SkipForward size={16} />
+            </button>
+            <button
+              className="clearPlay"
+              disabled={index == null}
+              aria-label="Clear playback"
+              title="Clear playback"
+              onClick={() => chooseTrack(false)}
+            >
+              <RotateCcw size={14} />
+            </button>
+          </div>
+          <div className="trackBody">
+            <div className="playStamp">
+              {shot ? (
+                <span key={shot.round.key} className="shotReadout">
+                  <b>{shot.shooter}</b>
+                  <Rifle />
+                  <span className="srOnly">eliminated</span>
+                  <b>{shot.victim}</b>
+                  <span>
+                    <span className="srOnly">with </span>Operator
+                  </span>
+                  <span>{place}</span>
+                  <span>{shot.round.date}</span>
+                  <span>R{shot.round.number}</span>
+                  <span>+{shot.second.toFixed(1)} s</span>
+                </span>
+              ) : index == null ? (
+                <b>Cast timeline</b>
+              ) : (
+                <>
+                  <b>{place}</b>
+                  <span>
+                    {p.round.date}
+                    {p.suffix}
+                  </span>
+                  <span>R{p.round.number}</span>
+                  <span>+{p.second.toFixed(1)} s</span>
+                </>
+              )}
+            </div>
+            <input
+              type="range"
+              min={1}
+              max={count}
+              value={current + 1}
+              aria-label={showEvents ? 'Operator timeline' : 'Cast timeline'}
+              aria-valuetext={stamp + (place ? ', ' + place : '')}
+              onPointerDown={() => step(current)}
+              onFocus={() => {
+                if (index == null) step(0)
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Home' || e.key === 'End') play(false)
+              }}
+              onChange={(e) => step(e.currentTarget.valueAsNumber - 1)}
+            />
+          </div>
+        </>
+      )}
     </div>
   )
 }
 
-export function Plot({ points, center, all, local, map, agent, portrait, manual, choose }: Props) {
+export function Plot({ encounters, points, center, all, local, map, agent, portrait, manual, choose }: Props) {
+  const [showGuide, toggleGuide] = useState(false)
   const [precise, setPrecise] = useState(false)
   const [zoom, changeZoom] = useState(1)
   const [pan, setPan] = useState<XY>([0, 0])
@@ -442,6 +521,7 @@ export function Plot({ points, center, all, local, map, agent, portrait, manual,
     return x >= left && x <= left + vb[2] && y >= top && y <= top + vb[3]
   })
   const overlay = useRef<SVGGElement>(null)
+  const shots = !local && zoom === 1 && encounters ? encounters : []
   const entry = visible.find((p) => p.round.key === focusedKey) ?? visible[0]
   const focus = focusState !== 'none' && entry?.round.key === focusedKey ? entry : null
   const hover = pointer && visible.includes(pointer) ? pointer : focusState !== 'quiet' ? focus : null
@@ -472,7 +552,7 @@ export function Plot({ points, center, all, local, map, agent, portrait, manual,
         <defs>
           {pins && (
             <pattern id={id + 'face'} patternUnits="userSpaceOnUse" x="-1" y="-1" width="2" height="2">
-              <image href={portraits} x={-2 * (face % 5)} y={-2 * Math.floor((face % 10) / 5)} style={{ filter: tint(face) }} width="10" height="4" />
+              <image href={portraits} x={-2 * (face % 5)} y={-2 * Math.floor((face % 10) / 5)} style={{ filter: tint(face) }} width="10" height="4" preserveAspectRatio="none" />
             </pattern>
           )}
           {['#ff6847', 'var(--cast-halo, #1687fb)'].map((color, i) => (
@@ -655,7 +735,7 @@ export function Plot({ points, center, all, local, map, agent, portrait, manual,
   return (
     <div ref={frame} className="mapFrame" data-plot="">
       {plot}
-      <div className="mapBar">
+      <div className="mapBar" data-compact={choose && !showGuide && zoom === 1 && !hover || undefined}>
         <div className="mapLegend">
           <div className="plotTag">
             <LocateFixed size={15} />
@@ -671,7 +751,7 @@ export function Plot({ points, center, all, local, map, agent, portrait, manual,
         {points.length > 0 && (
           <div className="mapGuide">
             {visible.length > 0 && (
-              <span id={id + 'hint'} className="mapHint">
+              <span id={id + 'hint'} className={choose && !showGuide ? 'mapHint srOnly' : 'mapHint'}>
                 {zoom > 1 ? 'Drag the map or browse casts with arrow keys.' : 'Use arrow keys to browse casts.'}
               </span>
             )}
@@ -720,12 +800,23 @@ export function Plot({ points, center, all, local, map, agent, portrait, manual,
                 <ScanFace />
               </button>
             )}
+            {visible.length > 0 && (
+              <button
+                aria-label="Map controls"
+                title="Keyboard controls"
+                aria-controls={id + 'hint'}
+                aria-expanded={showGuide}
+                onClick={() => toggleGuide(!showGuide)}
+              >
+                <Keyboard />
+              </button>
+            )}
           </div>
         )}
       </div>
-      {choose && visible.length > 1 && (
-        <CastTrack key={[left, top, zoom, points.length, points[0].round.key].join(':')}
-          points={visible} local={local} map={map} overlay={overlay} marker={(event, playing) => (
+      {choose && (visible.length > 1 || shots.length > 0) && (
+        <CastTrack key={[left, top, zoom, points.length, points[0]?.round.key, shots.length, shots[0]?.round.key].join(':')}
+          events={shots} points={visible} local={local} map={map} overlay={overlay} marker={(event, playing) => (
             <g className="playHead" aria-hidden="true" pointerEvents="none"
               transform={'translate(' + view(event.xy).join(' ') + ') scale(' + size + ')'}>
               {/* Pulse only the ring on automatic steps. Keep the image mounted through scrubbing. */}

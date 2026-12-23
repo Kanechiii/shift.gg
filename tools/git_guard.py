@@ -25,6 +25,8 @@ PINS = {
     ".run/shift.gg Web Tests.run.xml": "0a3fe1531e80835d92e5957f2014e408440449fe88282e9604e06e5854e06195",
     ".aiignore": "71b4e2f573b1cb4512e6195b30fba594a94fdd7844f6327271dbb3a08cc0e673",
     "web/src/demo.json": "c2804cbf43903f1a6fce25ffa19163219bc7935b84e8feab1d734642bf5d767b",
+    "web/src/agents.webp": "9159212f903bb2989d08f6bb0d7193bc81c0d032a41b53e779d2df77575db6da",
+    "web/src/atlas.webp": "d01545be0d684bb21f2d01d98ec418bdaf8bb81d0ad447112b5570afc38d7bab",
     "web/src/cover.webp": "c6dc105d9d7ad4ec746d560a7ec97d18cb7dae8998bc9b34a5dafdea73aa5381",
     "web/src/duel.json": "5b4c84ebc8c51ec8afd7455e0cdbc7e4218a92d0efa2399761a7c1076361762b",
     "web/src/players.webp": "f8f5458ffc9ed39f46cdfca507e5f59d938248576504a82d3913d8a9554b84b1",

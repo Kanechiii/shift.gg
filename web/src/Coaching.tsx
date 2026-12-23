@@ -3,42 +3,7 @@ import type { Practice } from './contrast'
 import type { Evidence } from './analyze'
 import type { Count, Economy, EvidenceGroup } from './scouting'
 import { date, pct } from './Panels'
-import { ListChecks, MessagesSquare } from 'lucide-react'
-import type { reviewFocus } from './questions'
-
-export function ReviewFocus({
-  focus,
-  open,
-}: {
-  focus: ReturnType<typeof reviewFocus>
-  open: (state?: string) => void
-}) {
-  const { headline, reason, coverage, link } = focus
-  return (
-    <section className="card coachFocus" aria-label="Review focus">
-      <div className="focusLabel">
-        <ListChecks size={17} />
-        Review focus
-      </div>
-      <div className="focusText">
-        <strong>{headline}</strong>
-        {link ? (
-          <details>
-            <summary>{coverage}</summary>
-            <p>{reason}</p>
-          </details>
-        ) : (
-          <p>{coverage}. {reason}</p>
-        )}
-      </div>
-      {link && (
-        <button type="button" onClick={() => open(link.state)}>
-          {link.label}
-        </button>
-      )}
-    </section>
-  )
-}
+import { MessagesSquare } from 'lucide-react'
 
 function Rate({
   label,

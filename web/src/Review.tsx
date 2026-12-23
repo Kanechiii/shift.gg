@@ -1,9 +1,8 @@
 import { ThemeToggle } from './ThemeToggle'
-import { Detail } from './Detail'
+import { ControlHint, Detail } from './Detail'
 import { useReflow } from './reflow'
 import { callout } from './zones'
 import { Crest, illustrations, Lineups } from './Lineups'
-import { CoverArt } from './CoverArt'
 import { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
 import {
@@ -41,7 +40,7 @@ import { periodLabels, splitGames, type Period } from './periods'
 import { contrast, practice } from './contrast'
 import type { Review, Round, Side } from './model'
 import { overview, timing, profile, facts, roundFacts, type EvidenceGroup } from './scouting'
-import { Loadouts, LoadoutBrief, PracticeTopic, PracticeBrief, ReviewFocus } from './Coaching'
+import { Loadouts, LoadoutBrief, PracticeTopic, PracticeBrief } from './Coaching'
 import { consistencyText, questions, reviewFocus, topics, type Topic } from './questions'
 import { CastTiming, Possession, ReviewQuestions } from './Insights'
 import { TeamOverview } from './Overview'
@@ -236,7 +235,7 @@ export function ReviewPage({
     requestAnimationFrame(() => {
       const target = workspace.current?.querySelector<HTMLElement>(selector)
       target?.focus({ preventScroll: true })
-      target?.scrollIntoView({ block: 'start' })
+      target?.scrollIntoView({ block: 'start', behavior: 'smooth' })
     })
   }
   const s = useMemo(() => analyze(review, f), [review, f])
@@ -293,7 +292,7 @@ export function ReviewPage({
       setMode(name)
       inspect(undefined, 'All', 'All', false)
     }
-    window.scrollTo(0, 0)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
   function inspectPeriod(next: Period, state = 'All', scroll = false) {
     inspect(undefined, state, 'All', scroll)
@@ -374,7 +373,7 @@ export function ReviewPage({
         {f.ability ? title(f.agent) + ' ' + title(f.ability) : 'No ability selected'}
       </h3>
       <p>
-        <b>Review focus. {focus.headline}.</b>{' '}
+        <b>{focus.headline}.</b>{' '}
         {!s.center || (!s.manual && !s.heldOut) ? takeaway(s) : focus.reason}{' '}
         {topic !== 'quality' && findings.quality.answer}
       </p>
@@ -581,9 +580,6 @@ export function ReviewPage({
             </span>
           </div>
         )}
-        {mode === 'Utility' && (
-          <ReviewFocus focus={focus} open={(state) => inspectPeriod('latest', state, true)} />
-        )}
         {mode === 'Utility' ? (
           <Utility
             {...props}
@@ -591,6 +587,7 @@ export function ReviewPage({
             scope={scope}
             periods={periods}
             inspectPeriod={inspectPeriod}
+            exception={focus.link ? { label: focus.link.label, open: () => inspectPeriod('latest', focus.link?.state, true) } : undefined}
             inspectZone={label => {
               inspectPeriod(period, 'All', true)
               setGroup({ label, rows: scope.rows.filter(e => e.cast?.point && callout(f.map, e.cast.point) === label) })
@@ -620,31 +617,33 @@ export function ReviewPage({
           <Loadouts economy={stats.economy} active={group?.label} open={inspectGroup} />
         </>
       )}
-      {mode === 'Utility' && (
-        <CastTiming
-          s={s}
-          bands={bands}
-          selected={timeBand}
-          open={(i) => {
-            inspect()
-            setTimeBand(i)
-          }}
-        />
+      {(mode === 'Utility' || mode === 'Compare') && (
+        <div className={mode === 'Utility' ? 'studyRow' : undefined}>
+          {mode === 'Utility' && (
+            <CastTiming
+              s={s}
+              bands={bands}
+              selected={timeBand}
+              open={(i) => {
+                inspect()
+                setTimeBand(i)
+              }}
+            />
+          )}
+          <ReviewQuestions
+            topic={topic}
+            choose={setTopic}
+            finding={findings[topic]}
+            open={({ game, state, band, group }) => {
+              if (group) return inspectGroup(group)
+              if (mode === 'Utility' && topic === 'variation') return inspectPeriod('latest', state, true)
+              inspect(game, state)
+              if (band != null) setTimeBand(band)
+            }}
+          />
+        </div>
       )}
       {mode === 'Utility' && plan && <PracticeTopic local={local} plan={plan} open={inspectGroup} />}
-      {(mode === 'Utility' || mode === 'Compare') && (
-        <ReviewQuestions
-          topic={topic}
-          choose={setTopic}
-          finding={findings[topic]}
-          open={({ game, state, band, group }) => {
-            if (group) return inspectGroup(group)
-            if (mode === 'Utility' && topic === 'variation') return inspectPeriod('latest', state, true)
-            inspect(game, state)
-            if (band != null) setTimeBand(band)
-          }}
-        />
-      )}
       <section className="card evidence" aria-labelledby="roundEvidence">
         <div className="evTitle">
           <div className="evHeading">
@@ -827,6 +826,7 @@ export function ReviewPage({
   )
   return (
     <>
+      <ControlHint />
       <header>
         <div className="frame top">
           <div className="brand">
@@ -934,7 +934,9 @@ export function ReviewPage({
       </header>
       <main className="frame" data-view={mode} ref={workspace}>
         <div className="titleRow cover reviewCover">
-          <CoverArt duel />
+          <div className="teamBanner" aria-hidden="true" key={f.team}>
+            {local ? <Mark /> : <Crest team={f.team} />}
+          </div>
           <Trace key={'trace-' + mode} mode={mode} />
           <div className="eyebrow">
             {event || (local ? 'Completed matches' : 'Aster Invitational')}
@@ -950,7 +952,6 @@ export function ReviewPage({
                   : 'Unknown'}</strong></span>
               </>
             }>
-              {!local && <Crest team={f.team} />}
               {team}
             </Detail>
             <Detail className="patch" detail={
@@ -1104,6 +1105,14 @@ export function ReviewPage({
                 {' '}Press Enter or Space, or click a cast to move the five-metre area.
                 {(!local || looks) && ' On touchscreens, tap a portrait to preview it and tap again to move the area.'}
               </p>
+              {!local && (
+                <p>
+                  Open the map name for landmarks or the agent portrait for skills. Only the first skill has
+                  recorded casts. At full map scale, choose Operator events to review both teams in the active
+                  period. Each line connects the shooter to the elimination marker in one fictional round.
+                  These examples are separate from inventory and cast counts.
+                </p>
+              )}
               <h3>Check what repeats</h3>
               <p>
                 shift.gg selects the densest area from earlier games and checks it against the latest one.
@@ -1119,9 +1128,9 @@ export function ReviewPage({
                 each period’s median cast time. It needs at least two casts. Both periods use the same centre.
                 Earlier casts helped place it, so a larger latest distance alone cannot establish a shift.
               </p>
-              <h3>Check the review focus</h3>
+              <h3>Review exceptions</h3>
               <p>
-                The shortcut needs an automatic area, at least two earlier games and ten reliable casts per
+                The shortcut under Latest game needs an automatic area, at least two earlier games and ten reliable casts per
                 game. It pauses for unreliable origins or if moving one latest cast across the boundary could
                 change the range comparison. This is a sensitivity check on observed casts.
               </p>

@@ -388,10 +388,6 @@
   gap: var(--sg-space-1);
   background: linear-gradient(110deg, #ffffff 6%, #e7f1ff 54%, #d9eaff);
 }
-.reviewCover .coverArt {
-  width: min(61%, 720px);
-  mask-image: linear-gradient(90deg, transparent, #0001 12%, #0005 26%, #000c 40%, #000 55%);
-}
 .reviewCover h1 {
   font-size: clamp(24px, 2vw, 30px);
   max-width: 100%;
@@ -463,11 +459,6 @@
     padding: 8px var(--sg-space-3);
     margin: var(--sg-space-2) 0;
     gap: 2px;
-  }
-  .reviewCover .coverArt {
-    width: 72%;
-    --art-position: 64% 35%;
-    mask-image: linear-gradient(90deg, transparent 18%, #0003 44%, black 86%);
   }
   .reviewCover .scope {
     margin-top: 4px;
@@ -770,13 +761,11 @@ dialog .markedRound {
   .brief b:not(.empty) {
     animation: sg-count var(--sg-duration-glide) var(--sg-ease-glide);
   }
-  .coachFocus button svg,
   .jumpLinks svg,
   .matches .lucide-chevron-down,
   .bars button svg {
     transition: transform var(--sg-duration-base) var(--sg-ease);
   }
-  .coachFocus button:is(:hover, :focus-visible) svg,
   .bars button:is(:hover, :focus-visible) svg {
     transform: translate(2px, -2px);
   }

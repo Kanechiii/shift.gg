@@ -71,9 +71,15 @@ def build():
     return dict(teams=[home, away], rounds=rounds)
 
 
+BUNDLE_SOURCES = (
+    'demo.json', 'duel.json', 'players.webp', 'agents.webp', 'cover.webp', 'atlas.webp',
+    'encounters.ts', 'FieldGuide.tsx',
+)
+
+
 def marker():
     digest = hashlib.sha256()
-    for name in ('demo.json', 'duel.json', 'portraits.webp', 'players.webp', 'splash.webp'):
+    for name in BUNDLE_SOURCES:
         digest.update((SOURCE / name).read_bytes())
     return f'<meta name="shift-gg-demo" content="{digest.hexdigest()}">'
 

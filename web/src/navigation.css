@@ -133,26 +133,6 @@
   .jumpResults [aria-selected=true] { outline: 2px solid Highlight; outline-offset: -2px; }
 }
 
-/* The edge follows reading position without a scroll handler. It occupies no layout space. */
-@supports (animation-timeline: scroll(root)) {
-  @media screen and (min-height: 481px) {
-    header::after {
-      content: '';
-      position: absolute;
-      inset: 0 0 auto;
-      height: 2px;
-      pointer-events: none;
-      transform-origin: left;
-      background: linear-gradient(90deg, var(--sg-interactive-strong), var(--sg-interactive) 82%, var(--sg-trace-light));
-      animation: sg-reading linear both;
-      animation-timeline: scroll(root);
-    }
-  }
-}
-@keyframes sg-reading {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
-}
 @media screen {
   .jumpResults {
     animation: sg-settle var(--sg-duration-dialog) var(--sg-ease-glide);

@@ -94,7 +94,7 @@ summary:focus-visible { outline: 2px solid var(--sg-focus); outline-offset: 2px;
   background-color: var(--sg-surface-2);
   box-shadow: inset 0 0 0 1px #abb9d52b;
 }
-.agentPhoto { width: 32px; height: 32px; background-image: url('./portraits.webp'); border-radius: 5px; }
+.agentPhoto { width: 32px; height: 32px; background-image: var(--sg-agents); border-radius: 5px; }
 .playerPhoto { width: 30px; height: 30px; background-image: url('./players.webp'); border-radius: 50%; }
 @media (min-width: 1140px) {
   .lineups summary span { display: none; }
@@ -188,7 +188,6 @@ summary:focus-visible { outline: 2px solid var(--sg-focus); outline-offset: 2px;
     border-radius: var(--sg-radius-surface);
   }
   .tacticalStage > .message { grid-area: 1 / 2; }
-  .tacticalStage :is(.coachFocus, .loadingFocus) { grid-area: 2 / 2; margin-bottom: var(--sg-space-3); }
   .tacticalStage .workspace {
     grid-area: 3 / 2 / -1;
     grid-template-columns: minmax(0, 1fr) clamp(294px, 24vw, 374px);
@@ -205,7 +204,6 @@ summary:focus-visible { outline: 2px solid var(--sg-focus); outline-offset: 2px;
     min-height: 112px;
     padding-block: 8px;
   }
-  .reviewCover .coverArt { width: min(54%, 640px); --art-position: 64% 32%; }
   .reviewStage:not(.tacticalStage) .toolbar { align-items: center; }
   .reviewSkeleton .toolbar i { flex: none; }
 }
@@ -238,7 +236,7 @@ summary:focus-visible { outline: 2px solid var(--sg-focus); outline-offset: 2px;
   padding: 9px var(--sg-panel-inset);
   gap: 4px 12px;
 }
-.focusText summary, .trendDetails summary {
+.trendDetails summary {
   cursor: pointer;
   font-weight: 510;
   color: var(--muted);
@@ -247,11 +245,10 @@ summary:focus-visible { outline: 2px solid var(--sg-focus); outline-offset: 2px;
   padding-block: 4px;
   width: fit-content;
 }
-.focusText summary:hover, .trendDetails summary:hover { color: var(--aqua); }
+.trendDetails summary:hover { color: var(--aqua); }
 summary::marker { color: var(--aqua); }
 .trendDetails > div { padding-block: 4px; }
 .trendDetails > div:last-child b { overflow-wrap: anywhere; }
-.focusText details[open] p { max-width: 67ch; }
 .guidance {
   display: grid;
   grid-template-columns: minmax(252px, .55fr) 1.75fr;
@@ -307,7 +304,6 @@ summary::marker { color: var(--aqua); }
   .tacticalStage .jumpLinks button { min-height: 32px; }
 }
 @media (max-width: 880px) {
-  .loadingFocus { min-height: 108px; }
   .guidance { grid-template-columns: minmax(0, 1fr); }
   .guidance .topics { max-height: 148px; }
 }
@@ -320,22 +316,11 @@ summary::marker { color: var(--aqua); }
   .flowButtons .bar { display: none; }
 }
 @media (max-width: 520px) {
-  .loadingFocus { min-height: 130px; }
   .reviewSkeleton .cover { min-height: 144px; }
   .mapCard .cardHead { padding-block: 5px; }
-  .reviewCover .coverArt {
-    width: 61%;
-    height: 80px;
-    --art-position: 74% 31%;
-    mask-image: linear-gradient(90deg, transparent 10%, #0003 34%, black 82%);
-  }
   .reviewCover .scope { background: var(--sg-surface-inset); }
-  .focusText summary { font-size: 12px; }
   .lineups summary { gap: 6px; }
   .mapCard .muted { gap: 2px; }
-}
-@media (max-width: 345px) {
-  .loadingFocus { min-height: 166px; }
 }
 @media (max-width: 365px) {
   .guidance .topics button { font-size: 12px; padding-inline: 5px; }

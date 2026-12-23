@@ -1,3 +1,5 @@
+import { eventsFor } from './encounters'
+import { MapProfile, SkillGuide } from './FieldGuide'
 import { kit } from './fictional'
 import { zoneCounts } from './zones'
 import { useId, useState, type CSSProperties } from 'react'
@@ -206,12 +208,14 @@ export function Utility({
   scope,
   inspectPeriod,
   inspectZone,
+  exception,
   pair,
   help,
 }: Props & {
   period: Period
   periods: Periods | null
   scope: Pick<Summary, 'rows' | 'matches' | 'points' | 'eligible' | 'hits'>
+  exception?: { label: string; open: () => void }
   inspectZone: (label: string) => void
   inspectPeriod: (next: Period, state?: string, scroll?: boolean) => void
   pair?: () => void
@@ -240,8 +244,7 @@ export function Utility({
       <section className="card mapCard">
         <div className="cardHead">
           <h2>
-            <MapPin />
-            {title(f.map)}
+            {local ? <><MapPin />{title(f.map)}</> : <MapProfile map={f.map} />}
           </h2>
           <span className="muted">
             {profile ? (
@@ -278,8 +281,8 @@ export function Utility({
               <i className="agentPhoto" style={{ backgroundPosition: profile.backgroundPosition, filter: tint(portrait) }} />
               <strong>{profile.agent}</strong>
               {profile.ability}
-              {skill && <span>{skill.effect}, {skill.charges} {skill.charges === 1 ? 'charge' : 'charges'}</span>}
             </div>
+            {skill && <SkillGuide agent={profile.agent} ability={profile.ability} />}
           </section>
         )}
         {periods && (
@@ -308,6 +311,7 @@ export function Utility({
         )}
         <Plot
           key={JSON.stringify([f.focused?.game, f.team, f.map, f.side, f.matches, f.agent, f.ability, f.patch])}
+          encounters={local ? undefined : eventsFor(scope.rows)}
           points={scope.points}
           all={s.points}
           map={f.map}
@@ -375,44 +379,47 @@ export function Utility({
             />
           )}
           {periods ? (
-            <div className="trend" role="group" aria-label="Earlier games vs latest game">
-              <div>
-                <span>Earlier → latest</span>
-                <b>
-                  {Math.round(periods.earlier.rate)}% → {Math.round(periods.latest.rate)}%{' '}
-                  {!s.manual && <em title="Change in percentage points">{changeLabel(periods.change)}</em>}
-                </b>
-              </div>
-              <div>
-                <span>Earlier range</span>
-                <b>{rangeLabel(periods.range)}</b>
-              </div>
-              <details className="trendDetails">
-                <summary>Timing{!s.manual && ' and distance'}</summary>
+            <details className="periodCompare">
+              <summary>Compare periods</summary>
+              <div className="trend" role="group" aria-label="Earlier games vs latest game">
                 <div>
-                  <span>Median cast time</span>
+                  <span>Earlier → latest</span>
                   <b>
-                    {periods.earlier.median.toFixed(1)} s → {periods.latest.median.toFixed(1)} s
+                    {Math.round(periods.earlier.rate)}% → {Math.round(periods.latest.rate)}%{' '}
+                    {!s.manual && <em title="Change in percentage points">{changeLabel(periods.change)}</em>}
                   </b>
                 </div>
                 <div>
-                  <span>Timing spread</span>
-                  <b>
-                    {spreadLabel(periods.earlier.timeSpread)} → {spreadLabel(periods.latest.timeSpread)}
-                  </b>
+                  <span>Earlier range</span>
+                  <b>{rangeLabel(periods.range)}</b>
                 </div>
-                {!s.manual && (
+                <details className="trendDetails">
+                  <summary>Timing{!s.manual && ' and distance'}</summary>
                   <div>
-                    <span>Median distance</span>
-                    <b>{distanceLabel(periods)}</b>
+                    <span>Median cast time</span>
+                    <b>
+                      {periods.earlier.median.toFixed(1)} s → {periods.latest.median.toFixed(1)} s
+                    </b>
                   </div>
+                  <div>
+                    <span>Timing spread</span>
+                    <b>
+                      {spreadLabel(periods.earlier.timeSpread)} → {spreadLabel(periods.latest.timeSpread)}
+                    </b>
+                  </div>
+                  {!s.manual && (
+                    <div>
+                      <span>Median distance</span>
+                      <b>{distanceLabel(periods)}</b>
+                    </div>
+                  )}
+                </details>
+                {f.manual && <small>Manual area (Exploratory)</small>}
+                {periods.small && (
+                  <small>Small sample. Fewer than ten reliable casts in at least one game</small>
                 )}
-              </details>
-              {f.manual && <small>Manual area (Exploratory)</small>}
-              {periods.small && (
-                <small>Small sample. Fewer than ten reliable casts in at least one game</small>
-              )}
-            </div>
+              </div>
+            </details>
           ) : (
             <p className="takeaway">{takeaway(s)}</p>
           )}
@@ -443,6 +450,7 @@ export function Utility({
           </div>
         )}
         <div className="insightBottom">
+          {exception && <button className="exception" onClick={exception.open}>{exception.label}</button>}
           <div className="coverage">
             <span>Cast coverage</span>
             <b>

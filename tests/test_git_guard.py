@@ -465,6 +465,7 @@ def test_retired_profile_only_accepts_reviewed_history(monkeypatch):
 
 @pytest.mark.parametrize("path", [
     "web/src/duel.json", "web/src/players.webp", "web/src/portraits.webp", "web/src/splash.webp", "web/src/zero.woff",
+    "web/src/agents.webp", "web/src/atlas.webp",
 ])
 def test_dashboard_asset_requires_the_exact_source_and_path(path):
     image = (ROOT / path).read_bytes()

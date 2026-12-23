@@ -1,10 +1,12 @@
 import { expect, test } from '@playwright/test'
 
-test('the automatic focus opens exactly its latest evidence and respects manual and single game limits', async ({
+test('the latest game opens exactly its latest evidence and respects manual and single game limits', async ({
   page,
 }) => {
   await page.goto('/')
-  const focus = page.getByRole('region', { name: 'Review focus' })
+  await expect(page.locator('.coachFocus')).toHaveCount(0)
+  const focus = page.locator('.insight')
+  await page.getByText('Compare periods', { exact: true }).click()
   await expect(focus).toContainText('3 of 10')
   await expect(focus).toContainText('60–80%')
   await expect(focus).toContainText('40 of 44')
@@ -15,20 +17,21 @@ test('the automatic focus opens exactly its latest evidence and respects manual 
   await expect(page.getByLabel('Evidence type')).toHaveValue('Elsewhere')
   await page.locator('svg.arena g[aria-label]').first().press('Enter')
   await expect(focus).toContainText('Exploratory')
-  await expect(focus.getByRole('button')).toHaveCount(0)
+  await expect(focus.locator('.exception')).toHaveCount(0)
   await page.getByRole('button', { name: '4 matches' }).click()
   const boxes = page.getByRole('dialog').getByRole('checkbox')
   for (let i = 3; i > 0; i--) await boxes.nth(i).uncheck()
   await page.getByRole('button', { name: 'Done' }).click()
-  await expect(focus).toContainText('1 game')
+  await expect(page.getByText('Distribution', { exact: true })).toBeVisible()
   await expect(focus).not.toContainText('60–80%')
-  await expect(focus.getByRole('button')).toHaveCount(0)
+  await expect(focus.locator('.exception')).toHaveCount(0)
 })
 
 test('period consistency stays fixed while inspecting a layer and leaves manual areas exploratory', async ({
   page,
 }) => {
   await page.goto('/')
+  await page.getByText('Compare periods', { exact: true }).click()
   const trend = page.getByRole('group', { name: 'Earlier games vs latest game' })
   await expect(trend).toContainText('Timing spread')
   await expect(trend).toContainText('Median distance')
@@ -190,7 +193,6 @@ test('review brief separates suggested examples, marked rounds and notes on a si
   const paper = page.getByTestId('print')
   for (const view of [page.getByRole('dialog'), paper]) {
     for (const text of [
-      'Review focus',
       '3 of 10 inside',
       '60–80%',
       '20–40%',
@@ -225,7 +227,7 @@ test('brief drops suggested practice and automatic comparisons for a manual area
   await page.locator('svg.arena g[aria-label]').first().press('Enter')
   await page.getByRole('button', { name: 'How consistent were casts?' }).click()
   const paper = page.getByTestId('print')
-  await expect(paper).toContainText('Review focus. Exploratory selection', { timeout: 1500 })
+  await expect(paper).toContainText('Exploratory selection', { timeout: 1500 })
   await expect(paper).not.toContainText(/Practice topic|Median distance|range comparison unchanged/)
   await expect(paper).toContainText('Manual area (Exploratory)')
   await expect(paper).toContainText('13,800')

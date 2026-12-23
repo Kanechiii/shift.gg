@@ -58,31 +58,7 @@
   .top [data-hint] { position: relative; }
   .top [data-hint]:has(.themeToggle) { grid-area: theme; }
   .top [data-hint]:has(.help) { grid-area: help; }
-  .top [data-hint]::after {
-    content: attr(data-hint);
-    position: absolute;
-    top: calc(100% + 8px);
-    right: 0;
-    background: var(--sg-text);
-    color: var(--sg-surface-1);
-    font-size: var(--sg-type-evidence);
-    font-weight: 570;
-    white-space: nowrap;
-    border-radius: 10px;
-    padding: 7px 10px;
-    box-shadow: var(--sg-shadow-panel);
-    opacity: 0;
-    visibility: hidden;
-    transform: translateY(-5px);
-    transition: transform 200ms var(--sg-ease-glide), opacity 160ms ease, visibility 160ms;
-    pointer-events: none;
-  }
-  .top [data-hint]:is(:has(:focus-visible), :hover)::after {
-    opacity: 1;
-    visibility: visible;
-    transform: none;
-    transition-delay: 240ms;
-  }
+
 }
 @media screen and (min-width: 761px) {
   header, header + main { --rail-space: 88px; }
@@ -478,14 +454,14 @@ main.frame .card.mapCard { background: var(--sg-surface-1); }
   .frame :is(.bars, .inventoryBars, .gridrow) button:active:enabled,
   .frame .loadoutRow:active { transform: scale(.98); }
   @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
-    .frame :is(.historyGame, .trendDetails, .focusText details)::details-content {
+    .frame :is(.historyGame, .trendDetails, .periodCompare)::details-content {
       interpolate-size: allow-keywords;
       height: 0;
       opacity: 0;
       overflow: clip;
       transition: height 250ms var(--sg-ease-glide), opacity 190ms ease, content-visibility 250ms allow-discrete;
     }
-    .frame :is(.historyGame, .trendDetails, .focusText details)[open]::details-content {
+    .frame :is(.historyGame, .trendDetails, .periodCompare)[open]::details-content {
       height: auto;
       opacity: 1;
     }
@@ -597,19 +573,6 @@ main.frame .card.mapCard { background: var(--sg-surface-1); }
   .toolbar .reset { justify-content: center; }
   .toolbar .resetLabel { font-size: 13px; }
   .toolbar .select > svg:first-child:not(.chevron) + span { margin-right: auto; }
-  .select:is(:hover, :focus-within):not(:has(select:open))::before {
-    content: attr(data-name);
-    position: absolute;
-    bottom: calc(100% + 6px);
-    left: 5px;
-    z-index: 4;
-    border-radius: 9px;
-    padding: 6px 9px;
-    background: var(--sg-text);
-    color: var(--sg-surface-1);
-    pointer-events: none;
-    animation: sg-settle .2s .28s var(--sg-ease-glide) backwards;
-  }
   .frame .select { transition: box-shadow .24s var(--sg-ease-glide); }
   .frame .select:hover { box-shadow: inset 0 0 0 1px var(--sg-interactive); }
 }

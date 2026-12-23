@@ -5,7 +5,7 @@ async function layout(page: Page, width: number) {
     const out: string[] = []
     if (document.documentElement.scrollWidth > w) out.push('page')
     for (const el of document.querySelectorAll<HTMLElement>(
-      'header,.card,.gridrow,.flowButtons,.finding,dialog,button,.evTitle,.topics,.trend,.periodRail,.periodOptions,.periodReport,.titleRow,.scope,.eRow,.filters,.plot,.focusText,.practiceRounds,.loadoutRate',
+      'header,.card,.gridrow,.flowButtons,.finding,dialog,button,.evTitle,.topics,.trend,.periodRail,.periodOptions,.periodReport,.titleRow,.scope,.eRow,.filters,.plot,.practiceRounds,.loadoutRate',
     )) {
       const b = el.getBoundingClientRect()
       if (!b.width || !b.height) continue
@@ -21,6 +21,7 @@ for (const width of [320, 375, 440, 600, 760, 761, 820, 900, 981, 1024, 1280, 14
   test('all views fit and controls are reachable at ' + width + ' px', async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
     await page.goto('/')
+    if (width >= 761) await expect(page.locator('.viewRail nav button > svg:visible')).toHaveCount(4)
     for (const tab of ['Team', 'Utility', 'Operator', 'Compare']) {
       const button = page.getByRole('button', { name: tab, exact: true })
       await button.click()
@@ -55,8 +56,9 @@ for (const width of [320, 375, 440, 600, 760, 761, 820, 900, 981, 1024, 1280, 14
 test('the original illustration and typeface load directly from the offline build', async ({ page }) => {
   await page.goto('/')
   expect(
-    await page.locator('.coverArt img').evaluate(async (node) => {
-      const image = node as HTMLImageElement
+    await page.locator('.floorPlan image').evaluate(async (node) => {
+      const image = new Image()
+      image.src = node.getAttribute('href') ?? ''
       if (!image.src.startsWith('data:image/webp;base64,')) return false
       await image.decode()
       await document.fonts.ready

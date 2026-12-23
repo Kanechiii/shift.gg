@@ -95,7 +95,7 @@ test('generated matches survive a failed change and reach a printable brief', as
     const profile = page.getByRole('region', { name: 'Agent profile' })
     await expect(profile).toContainText('Skybirds')
     await expect(profile).toContainText('Gust')
-    await expect(page.locator('.floorPlan, .areaName')).toHaveCount(0)
+    await expect(page.locator('.floorPlan, .areaName, .mapProfile, .skillGuide, .eventMode, .teamBanner .crest')).toHaveCount(0)
     const marker = page.locator('svg.arena .portrait[data-agent="Breeze"]').first()
     await expect(marker).toBeVisible()
     await marker.hover()
