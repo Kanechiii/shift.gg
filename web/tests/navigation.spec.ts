@@ -153,3 +153,23 @@ test.describe('touch navigation', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
   })
 })
+
+test('an evidence jump cannot take focus back from a later map selection', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Earlier games, 30 casts' }).click()
+  // Move focus after the evidence renders but before the next animation frame.
+  // A deferred jump would steal the following Enter key from the selected cast.
+  const focus = await page.locator('.insight .exception').evaluate(async (action: HTMLButtonElement) => {
+    action.click()
+    await Promise.resolve()
+    const pin = document.querySelector<SVGGElement>('.castTarget')!
+    pin.focus({ preventScroll: true })
+    await new Promise(requestAnimationFrame)
+    return document.activeElement === pin
+  })
+  expect(focus).toBe(true)
+  await expect(page.getByTestId('evidence-count')).toHaveText('7 rounds')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.insight')).toContainText('Exploratory')
+  await expect(page.locator('.insight .exception')).toHaveCount(0)
+})

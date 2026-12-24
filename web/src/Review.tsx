@@ -232,13 +232,18 @@ export function ReviewPage({
   const workspace = useRef<HTMLElement>(null)
   useReflow(workspace, mode + (pinned ? '-pinned' : ''))
   const views = useRef<HTMLElement>(null)
+  // Focus the rendered destination before paint. A later animation frame could
+  // take focus back from a cast the coach has already selected.
+  const [destination, setDestination] = useState<{ selector: string }>()
   function jump(selector: string) {
-    requestAnimationFrame(() => {
-      const target = workspace.current?.querySelector<HTMLElement>(selector)
-      target?.focus({ preventScroll: true })
-      target?.scrollIntoView({ block: 'start', behavior: 'smooth' })
-    })
+    setDestination({ selector })
   }
+  useLayoutEffect(() => {
+    if (!destination) return
+    const target = workspace.current?.querySelector<HTMLElement>(destination.selector)
+    target?.focus({ preventScroll: true })
+    target?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+  }, [destination])
   const s = useMemo(() => analyze(review, f), [review, f])
   const periods = useMemo(() => splitGames(s), [s])
   const focus = useMemo(() => reviewFocus(s, periods), [s, periods])
