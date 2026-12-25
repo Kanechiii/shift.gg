@@ -1,5 +1,9 @@
 import { useLayoutEffect, useRef, type RefObject } from 'react'
 
+// One check for scripted motion. The stylesheet stops its own transitions with the same preference.
+export const stillMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches
+export const glide = (): ScrollBehavior => (stillMotion() ? 'auto' : 'smooth')
+
 // Track stable regions, never individual casts or chart values. Offsets describe the destination
 // even during an interrupted transform. Read every position before starting any writes.
 const groups = [
@@ -33,6 +37,7 @@ export function useReflow(container: RefObject<HTMLElement | null>, view: string
       const measured = new Map(Array.from(elements, (el) => [el, position(el)]))
       const from = last.current
       last.current = measured
+      if (stillMotion()) return
       const currentY = window.scrollY
       for (const [el, next] of measured) {
         const prev = from.get(el)

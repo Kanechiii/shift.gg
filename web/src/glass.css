@@ -191,7 +191,7 @@
   transition: transform .26s var(--sg-ease-glide), box-shadow .26s ease;
 }
 .teamTotals > button.total:nth-child(2) { --tint: var(--sg-success); }
-.teamTotals > button.total:nth-child(3) { --tint: var(--sg-data-focus); }
+.teamTotals > button.total:nth-child(3) { --tint: var(--sg-interactive); }
 .teamTotals > button.total:nth-child(4) { --tint: var(--sg-warning); }
 .teamTotals > button.total:first-child {
   --paper: var(--sg-interactive-hover);
@@ -256,7 +256,7 @@
   font-size: clamp(29px, 6.5cqw, 44px);
   letter-spacing: -.05em;
   line-height: 1.2;
-  color: var(--sg-data-other);
+  color: var(--sg-result-won);
 }
 .chartReading > div:first-of-type {
   display: flex;
@@ -279,7 +279,7 @@
   gap: 0;
   background: linear-gradient(var(--edge), var(--edge)) center / 100% 1px no-repeat;
   border-block: 1px solid var(--edge);
-  color: var(--sg-data-other);
+  color: var(--sg-result-won);
   animation: sg-settle .4s var(--sg-ease-glide);
 }
 .ticks {
@@ -307,7 +307,7 @@
   width: min(71%, 48px);
   height: 100%;
   border-radius: 14px;
-  background: color-mix(in srgb, var(--sg-data-other) 9%, transparent);
+  background: color-mix(in srgb, var(--sg-result-won) 9%, transparent);
   overflow: hidden;
   display: flex;
   align-items: end;
@@ -382,7 +382,9 @@ main.frame .card.mapCard { background: var(--sg-surface-1); }
 .shareValue { display: flex; align-items: center; gap: 10px; }
 .shareValue .shareRing { width: 36px; }
 .operatorFacts .flowButtons button { grid-template-columns: auto minmax(0, 1fr) auto; }
-.operatorFacts .flowButtons .shareRing { width: 30px; color: var(--sg-data-other); }
+.operatorFacts .flowButtons .shareRing { width: 30px; color: var(--sg-result-won); }
+:not(.teamGrid) > .op .gridrow .bar i, .operatorFacts .bars .bar i { background-color: var(--sg-data-possession); }
+.op .opIntro strong, .loadouts .loadoutRate:nth-child(2) strong { color: var(--sg-data-possession); }
 .operatorFacts .flowButtons button > small { grid-column: 2 / -1; }
 .matchChart .bar i, .groupBody .bar i { width: var(--portion); }
 .frame .bar { border-radius: var(--sg-radius-pill); }
@@ -431,7 +433,6 @@ main.frame .card.mapCard { background: var(--sg-surface-1); }
   border-radius: 16px;
   background: var(--sg-surface-2);
   padding: 6px;
-  max-height: 174px;
 }
 .frame .guidance .topics button:not([aria-pressed=true]) { border-color: transparent; background-color: transparent; }
 .guidance .topics button[aria-pressed=true] { background: var(--sg-surface-1); box-shadow: var(--sg-shadow-panel); }
@@ -529,7 +530,7 @@ main.frame .card.mapCard { background: var(--sg-surface-1); }
   .top .brand { font-size: 0; gap: 0; }
   .top .brand svg { display: block; }
   .top .brief b { min-width: 21px; padding-inline: 2px; }
-  .top:has(.source) { grid-template-rows: 34px 18px auto; }
+  .top:has(.source) { grid-template-rows: 44px 18px auto; }
   .top:has(.source) .reviewTools { grid-row: 1; }
   .top:has(.source) .source { grid-column: 1 / 3; font-size: 12px; line-height: 16px; }
 }

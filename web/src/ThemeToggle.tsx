@@ -1,4 +1,5 @@
 import { useId, useSyncExternalStore } from 'react'
+import { stillMotion } from './reflow'
 
 // The picker and a hidden review can coexist. Share only appearance for this document.
 const listeners = new Set<() => void>()
@@ -11,7 +12,7 @@ const isDark = () => document.documentElement.dataset.theme === 'dark'
 // Animate one translucent layer. Keep the dashboard live and the chart geometry fixed.
 function waveFrom(button: HTMLButtonElement) {
   document.querySelector('.themeWave')?.remove()
-  if (!button.animate || matchMedia('(forced-colors: active)').matches) return
+  if (!button.animate || stillMotion() || matchMedia('(forced-colors: active)').matches) return
 
   const bounds = button.getBoundingClientRect()
   const x = bounds.left + bounds.width / 2

@@ -4,6 +4,7 @@ import type { Evidence } from './analyze'
 import type { Count, Economy, EvidenceGroup } from './scouting'
 import { date, pct } from './Panels'
 import { MessagesSquare } from 'lucide-react'
+import { Fold } from './Fold'
 
 function Rate({
   label,
@@ -78,13 +79,8 @@ export function example(e: Evidence) {
 export function PracticeTopic({ plan, open, local }: { local: boolean; plan: Practice; open: (group: EvidenceGroup) => void }) {
   return (
     <section className="card practiceTopic" aria-label="Practice topic">
-      <div>
-        <h2>
-          <MessagesSquare size={18} />
-          Practice topic
-        </h2>
-        <p>{plan.prompt}</p>
-      </div>
+      <Fold heading={<><MessagesSquare size={18} />Practice topic</>}>
+      <p>{plan.prompt}</p>
       <div className="practiceRounds">
         {plan.rows.map((row, i) => (
           <div key={row.round.key}>
@@ -101,6 +97,7 @@ export function PracticeTopic({ plan, open, local }: { local: boolean; plan: Pra
       <button className="matches" type="button" onClick={() => open(plan)}>
         Open practice pair
       </button>
+      </Fold>
     </section>
   )
 }

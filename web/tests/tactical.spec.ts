@@ -52,7 +52,7 @@ test('agent portraits share dense positions and preserve individual cast targets
   }
 })
 
-test('desktop controls flank the map, with one action per row and compact questions', async ({ page }) => {
+test('desktop controls flank the map, with one action per row and every question in view', async ({ page }) => {
   await page.goto('/')
   const rail = page.locator('.toolbar')
   const map = page.locator('.mapCard')
@@ -63,14 +63,14 @@ test('desktop controls flank the map, with one action per row and compact questi
   await expect(page.locator('.reviewCover')).not.toContainText(/Fictional|Original concept art/)
   for (const width of [1440, 960, 390, 320]) {
     await page.setViewportSize({ width, height: 860 })
-    for (const group of ['.topics', '.reviewActions', '.jumpLinks']) {
+    for (const group of width > 900 ? ['.reviewActions', '.jumpLinks'] : ['.reviewActions']) {
       const rows = page.locator(group + ' button')
       expect(await rows.count()).toBeGreaterThan(1)
       expect(await rows.evaluateAll((buttons) => buttons.every((el, i) =>
         !i || el.getBoundingClientRect().top >= buttons[i - 1].getBoundingClientRect().bottom - 1,
       ))).toBe(true)
     }
-    expect(await page.locator('.topics').evaluate((el) => el.clientHeight < el.scrollHeight)).toBe(true)
+    expect(await page.locator('.topics').evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true)
   }
 })
 

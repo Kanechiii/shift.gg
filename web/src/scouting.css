@@ -60,11 +60,12 @@
 .teamGrid .gridrow {
   overflow-wrap: anywhere;
 }
-.teamGrid .gridrow button:last-child i,
+.teamGrid .gridrow .bar i,
 .strip .win,
 .keyRow span:first-child:before {
-  background: var(--sg-data-other);
+  background: var(--sg-result-won);
 }
+.strip .win { height: 12px; }
 .history {
   padding: 22px var(--sg-panel-inset);
   overflow-wrap: anywhere;
@@ -96,7 +97,8 @@
 }
 .strip .loss,
 .keyRow span:nth-child(2):before {
-  background: var(--sg-data-focus);
+  background: var(--sg-result-lost);
+  height: 5px;
 }
 .historyGame {
   padding: 12px 0;
@@ -117,9 +119,13 @@
   margin-top: 7px;
   gap: 2px;
 }
+.strip {
+  height: 12px;
+}
 .strip i {
   flex: 1;
-  height: 10px;
+  align-self: flex-end;
+  height: 2px;
   background: var(--sg-data-unknown);
   border-radius: 2px;
 }
@@ -204,7 +210,7 @@
   height: 5px;
 }
 .flowButtons .bar i {
-  background: var(--aqua);
+  background: var(--sg-data-unknown);
 }
 .flowCard .flowFoot {
   grid-column: 1/-1;

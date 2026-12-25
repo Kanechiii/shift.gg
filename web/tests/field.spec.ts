@@ -134,12 +134,16 @@ test('lineups can widen inline, retain square faces and return to the map', asyn
   await expect(page.locator('.mapCard')).toBeInViewport()
 })
 
-test('timing and questions share a row, with map and comparison details on demand', async ({ page }) => {
+test('timing sits under the map before the questions, with map and comparison details on demand', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('region', { name: 'Review focus' })).toHaveCount(0)
   const top = (name: string) =>
     page.getByRole('region', { name }).evaluate((n) => n.getBoundingClientRect().top)
-  expect(Math.abs((await top('Cast timing')) - (await top('Review questions')))).toBeLessThan(2)
+  const map = (await page.locator('.mapCard').boundingBox())!
+  const timing = (await page.getByRole('region', { name: 'Cast timing' }).boundingBox())!
+  expect(timing.y).toBeGreaterThan(map.y + map.height)
+  expect(Math.abs(timing.x - map.x)).toBeLessThan(2)
+  expect(await top('Review questions')).toBeGreaterThan(await top('Cast timing'))
   await expect(page.locator('.trend')).not.toBeVisible()
   await page.getByText('Compare periods', { exact: true }).click()
   await expect(page.locator('.trend')).toBeVisible()

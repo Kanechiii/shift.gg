@@ -1283,7 +1283,7 @@ article {
     gap: 14px;
   }
   .eRow {
-    grid-template-columns: 40px 1.25fr 0.6fr 0.8fr 1.3fr 1.4fr 1.8fr;
+    grid-template-columns: 46px 1.25fr 0.6fr 0.8fr 1.3fr 1.4fr 1.8fr;
     font-size: 12px;
     padding: 9px 15px;
   }
@@ -1340,7 +1340,7 @@ article {
     flex-wrap: wrap;
   }
   .eRow {
-    grid-template-columns: 30px 1fr 0.65fr 0.8fr 1.2fr 1.2fr 1.3fr;
+    grid-template-columns: 46px 1.1fr 0.65fr 0.8fr 1.2fr 1.2fr 1.3fr;
     gap: 6px;
   }
   .groupBody {
@@ -1460,16 +1460,26 @@ article {
   .evidence {
     margin-top: 14px;
   }
+  /* The headings stay available to assistive technology when rows become cards. */
   .eHead {
-    display: none;
+    position: absolute;
+    inset: 0 0 auto;
+    height: 1px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
+  .eHead span { min-width: 0; overflow: hidden; }
   .eRow.row {
     grid-template-columns: 22px 1fr auto auto;
     gap: 5px 9px;
     padding: 13px 14px;
   }
-  .row input {
+  .row .pick {
     grid-row: 1/4;
+    align-self: center;
   }
   .row > span:nth-of-type(3) {
     grid-column: 2;
@@ -1684,8 +1694,7 @@ article {
   .dot,
   .bar i,
   .strip i,
-  .keyRow span::before,
-  .brief b {
+  .keyRow span::before {
     forced-color-adjust: none;
   }
   .row.marked,
@@ -1733,4 +1742,18 @@ article {
   article p {
     break-inside: avoid;
   }
+}
+/* Honor the system setting everywhere. A browser drops a whole rule for one unknown pseudo-element,
+   so the newer ones stay separate. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  *::backdrop {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+  *::details-content { transition: none !important; }
+  ::picker(select) { animation: none !important; }
 }

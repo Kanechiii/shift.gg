@@ -214,7 +214,7 @@ test('the first phone screen includes the map profile and most of the map', asyn
   }
 })
 
-test('view changes animate the artwork, keep the controls stable and settle with either motion preference', async ({ page }) => {
+test('view changes animate the artwork, keep the controls stable and stop with reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.goto('/')
   await expect(page).toHaveTitle('shift.gg — Match review')
@@ -226,7 +226,7 @@ test('view changes animate the artwork, keep the controls stable and settle with
   await show(page, 'Utility')
   await page.getByRole('button', { name: 'Latest game, 10 casts' }).click()
   await expect(page.getByTestId('evidence-count')).toHaveText('11 rounds')
-  await expect(art).toHaveCSS('animation-name', 'sg-drift')
+  await expect(art).toHaveCSS('animation-name', 'none')
   await expect(tabs(page).locator('button').first()).toHaveCSS('transition-duration', '0s')
   await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.timeline === document.timeline).length)).toBe(0)
 })
