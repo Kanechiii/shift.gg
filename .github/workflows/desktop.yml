@@ -76,7 +76,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y xvfb xauth ./build/desktop/packages/shift.gg-*.deb
           xvfb-run -a python -m tools.desktop_smoke /opt/shift.gg/shift-gg
-      # Only people with access to this private repository can download these.
+      # Test builds for people signed in to GitHub. Judges use the assets of a release.
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: shift.gg-${{ matrix.name }}

@@ -1,4 +1,4 @@
-"""Local-only source checks, except the pre-push GitHub privacy check.
+"""Local-only source checks, except the pre-push GitHub destination check.
 
 Run from the repository root. Review staged names and diffs yourself too.
 Detection of pasted material is heuristic and hooks can be bypassed.
@@ -15,6 +15,8 @@ import subprocess
 import sys
 from xml.etree import ElementTree
 
+# The one repository its owner chose to publish. Every other destination must be private.
+PUBLIC = "kanechiii/shift.gg"
 HOOKS = (".githooks/pre-commit", ".githooks/pre-push")
 PINS = {
     # Permit only these complete run profiles, never general npm or environment fields.
@@ -368,7 +370,7 @@ def history(tips):
     print(f"Checked {len(commits)} commits including deleted files.")
 
 
-def private_github(url):
+def check_destination(url):
     match = re.fullmatch(
         r"(?:https://github\.com/|ssh://git@github\.com/|git@github\.com:)"
         r"([A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}?)(?:\.git)?/?", url,
@@ -389,10 +391,10 @@ def private_github(url):
         result = json.loads(gh("api", "repos/" + repo))
     except (OSError, subprocess.SubprocessError, ValueError):
         raise Blocked("Cannot verify destination. Check gh auth status for github.com.") from None
-    if not (isinstance(result, dict) and result.get("private") is True
-            and result.get("visibility") == "private"
-            and str(result.get("full_name")).lower() == repo.lower()):
-        raise Blocked("The exact GitHub repository must be PRIVATE.")
+    name = str(result.get("full_name")).lower() if isinstance(result, dict) else ""
+    state = (result.get("private"), result.get("visibility")) if name == repo.lower() else None
+    if state != (True, "private") and not (name == PUBLIC and state == (False, "public")):
+        raise Blocked("The exact GitHub repository must be private or the published project.")
 
 
 def pre_push(url):
@@ -405,7 +407,7 @@ def pre_push(url):
             tips.add(oid)
     if tips:
         history(tips)
-    private_github(url)
+    check_destination(url)
 
 
 def main(argv=None):

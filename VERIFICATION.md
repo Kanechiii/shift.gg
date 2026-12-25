@@ -61,7 +61,7 @@ npm.cmd --prefix web run e2e -- tests/rounds.spec.ts
 
 Follow [Setup](SETUP.md), then run `python tools/verify.py` with the virtual environment active. This excludes local inputs even if the terminal has a data path. It runs the Python, TypeScript, build, launcher and browser checks. Git checks run when the project has its own repository. For the authorized reference only, set an absolute external `STL_DATA_DIR` and run `python tools/verify.py --reference`. Private test output is suppressed. Never upload local diagnostics.
 
-In temporary repositories, clean commits passed and forced data additions failed. The tests also caught disguised records, deleted files in history, embedded settings and non-private destinations. Privacy tests use simulated GitHub responses. The hosted workflow checks full history and hook permissions, installs dependencies, builds and runs fictional tests. Review every diff before sending changes. Hosted checks run after a push.
+In temporary repositories, clean commits passed and forced data additions failed. The tests also caught disguised records, deleted files in history, embedded settings and destinations that are neither private nor the published project. Privacy tests use simulated GitHub responses. The hosted workflow checks full history and hook permissions, installs dependencies, builds and runs fictional tests. Review every diff before sending changes. Hosted checks run after a push.
 
 ## Browser integration
 
@@ -111,7 +111,7 @@ Separate runs measured peak traced Python allocations of 0.180 MiB during decomp
 
 ## Privacy and release review
 
-The development repository stays private. The following checks use synthetic fixtures or application source. They do not establish eligibility or grant publication rights.
+This repository is meant to be public for judging. The following checks use synthetic fixtures or application source. They do not establish eligibility or grant publication rights.
 
 | Check | Evidence |
 | --- | --- |
@@ -129,10 +129,10 @@ On 25 December 2026 the Linux packages were built and checked on Ubuntu 24.04 wi
 
 ### Before public release
 
-1. Have a second team member inspect a fresh source-only copy of the reviewed commit against `SOURCE_FILES.txt`. Check the artwork, fictional fixture, licenses, history and generated HTML. Record the commit and reviewer privately. Keep reports, local data, credentials, IDE state and development history out of the release copy.
+1. Have a second team member inspect a fresh source-only copy of the reviewed commit against `SOURCE_FILES.txt`. Check the artwork, fictional fixture, licenses, history and generated HTML. Record the commit and reviewer privately. Keep reports, local data, credentials and IDE state out of the repository. The development history becomes public with it.
 2. Confirm ownership and permissions for the [generated cover and workflow evidence](AI_SHOWCASE.md). The pinned cover was unchanged and had no visible official marks. The hash verifies the file identity only. Confirm JetBrains entitlement, actual tool use and [AI data settings](https://www.jetbrains.com/help/ai-assistant/how-we-handle-your-code-and-data.html) separately.
 3. Confirm team eligibility, registration and the authorized representative. Resolve [Riot registration and audit](https://developer.riotgames.com/policies/general) and [VALORANT policy](https://developer.riotgames.com/docs/valorant) questions before distribution. Retain completed team review only. Recheck the [organizer license](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md) before any private use.
-4. Obtain explicit release approval. Use the [current submission rules](https://cloud9.devpost.com/rules) to check the separate public repository, visible open-source license, free judge access, working demo or build, English description and methodology, JetBrains evidence and public YouTube demonstration. Include a direct link to the workflow story for the bonus prize. Keep the public demo fictional.
+4. Obtain explicit release approval. Use the [current submission rules](https://cloud9.devpost.com/rules) to check the public repository, visible open-source license, free judge access, working demo or build, English description and methodology, JetBrains evidence and public YouTube demonstration. Include a direct link to the workflow story for the bonus prize. Keep the public demo fictional.
 
 ## Tool record
 
