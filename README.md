@@ -10,7 +10,10 @@
   <a href="https://github.com/Kanechiii/shift.gg/actions/workflows/guard.yml"><img alt="Source guard status" src="https://github.com/Kanechiii/shift.gg/actions/workflows/guard.yml/badge.svg?branch=main"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-1a7f4e"></a>
   <br>
-  <a href="#download"><img alt="Windows, macOS and Linux" src="https://img.shields.io/badge/Windows_%7C_macOS_%7C_Linux-Desktop_app-162238"></a>
+  <img alt="Windows 10 or later" src="https://img.shields.io/badge/Windows-10_or_later-0b5cd5">
+  <img alt="macOS 13 or later" src="https://img.shields.io/badge/macOS-13_or_later-162238">
+  <img alt="Linux x64" src="https://img.shields.io/badge/Linux-x64-1a7f4e">
+  <br>
   <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-3776ab">
   <img alt="React 19" src="https://img.shields.io/badge/React-19-087ea4">
   <img alt="TypeScript 5.9" src="https://img.shields.io/badge/TypeScript-5.9-3178c6">
@@ -62,11 +65,11 @@ Get the file for your computer from the [latest release](https://github.com/Kane
 
 | Product | How we used it | What came out of it |
 | --- | --- | --- |
-| **PyCharm** | Ran the demo from a shared run configuration. Its command-line tools formatted and inspected the Python code. | An inspection warning exposed a crash in our review lab. We [reproduced it with a test](AI_SHOWCASE.md#pycharm-caught-a-problem-in-our-checking-tool) and fixed it. |
-| **WebStorm** | Frontend development in React and TypeScript | The dashboard in [`web/`](web), with shared [run configurations](.run) for its tests and build |
-| **DataGrip** | Database work with an [in-memory SQLite query](SETUP.md#pycharm-and-datagrip) over the fictional rounds | The SQL recounts the example separately from the app: 21 of 30 earlier casts inside the area and 3 of 10 latest casts |
-| **Junie** | Code review in read-only mode | It found a [100% headline with no usable positions](AI_SHOWCASE.md#junie-questioned-a-perfect-score) and a timing link that opened only half of a tie. Both now have tests. |
-| **JetBrains Air** | Planning and coding with an agent | Helped plan features and write code for the app |
+| **PyCharm** | Ran the demo from a shared run configuration. Its command-line tools formatted and inspected the Python code. | An inspection warning exposed a crash in our review lab. We reproduced it with a test and fixed it. |
+| **WebStorm** | Frontend development in React and TypeScript | The dashboard in `web/`, with shared run configurations for its tests and build |
+| **DataGrip** | Database work with an in-memory SQLite query over the fictional rounds | The SQL recounts the example separately from the app: 21 of 30 earlier casts inside the area and 3 of 10 latest casts |
+| **Junie** | Code review in read-only mode | It found a 100% headline with no usable positions and a timing link that opened only half of a tie. Both now have tests. |
+| **JetBrains Air** | Planning and coding with an agent, alongside Junie | Goals and plans for the work, and code review |
 
 ## METHODOLOGY
 
@@ -135,13 +138,6 @@ python -m scout.serve --demo
 
 ## LICENSE
 
-| Item | Source |
-| --- | --- |
-| Code and fictional matches | [MIT license](LICENSE) |
-| Coding assistance | OpenAI Codex for planning, code, tests and review. Junie and JetBrains Air as described [above](#jetbrains-tools). |
-| Portraits, textures and scenery | Original images generated with OpenAI |
-| Maps, crests and icons | Drawn as vectors in the app, with [Lucide](https://lucide.dev/) icons |
-| Bundled libraries | [Third-party notices](THIRD_PARTY_NOTICES.txt) |
-| Match data | None included. The [organizer's license](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md) and [event rules](https://cloud9.devpost.com/rules) apply separately. |
+The code and fictional matches in shift.gg are released under the MIT license.
 
 shift.gg isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
