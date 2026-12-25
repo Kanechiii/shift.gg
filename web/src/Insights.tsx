@@ -1,3 +1,4 @@
+import { Fold } from './Fold'
 import { topics, type Topic, type Finding, type Link } from './questions'
 import { Timer, MessagesSquare, ChartColumn } from 'lucide-react'
 import { pct, date, title, sideNames, ShareRing } from './Panels'
@@ -19,13 +20,8 @@ export function CastTiming({
   const absent = s.rows.filter((e) => e.state === 'No observed cast').length
   return (
     <section className="card flowCard" aria-label="Cast timing">
-      <div>
-        <h2>
-          <Timer />
-          Cast timing
-        </h2>
-        <span className="srOnly">First reliable cast during the buy phase.</span>
-      </div>
+      <Fold heading={<><Timer />Cast timing</>}>
+      <span className="srOnly">First reliable cast during the buy phase.</span>
       <div className="flowButtons">
         {bands.map(({ label, rows }, i) => (
           <button key={label} aria-pressed={selected === i} disabled={!rows.length} onClick={() => open(i)}>
@@ -49,6 +45,7 @@ export function CastTiming({
           s.rows.length > s.eligible && (s.rows.length - s.eligible) + ' excluded',
         ].filter(Boolean).join(', ')}
       </p>
+      </Fold>
     </section>
   )
 }
@@ -75,7 +72,7 @@ export function Possession({
         <p>
           {group.known
             ? 'Operator present in ' + group.yes + ' of ' + group.known + ' known rounds'
-            : 'Possession unavailable'}, {group.total - group.known} unknown
+            : 'Possession unavailable'} at buy end, {group.total - group.known} unknown
         </p>
       </div>
       <div className="flowButtons">
@@ -119,7 +116,7 @@ export function Possession({
         ))}
       </div>
       <p className="flowFoot">
-        Possession is a snapshot at buy end. Purchases are unverified. Round results cannot establish cause.
+        Rings and percentages show round wins. Possession is a snapshot at buy end. Purchases are unverified. Round results cannot establish cause.
       </p>
     </section>
   )

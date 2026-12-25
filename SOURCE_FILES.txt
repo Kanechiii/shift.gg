@@ -61,6 +61,7 @@ web/src/CoverArt.tsx
 web/src/Deck.tsx
 web/src/Detail.tsx
 web/src/FieldGuide.tsx
+web/src/Fold.tsx
 web/src/Insights.tsx
 web/src/JumpMenu.tsx
 web/src/Lineups.tsx
@@ -117,6 +118,7 @@ web/src/zero.woff
 web/src/zones.ts
 web/tests/access.spec.ts
 web/tests/coaching.spec.ts
+web/tests/design.spec.ts
 web/tests/details.spec.ts
 web/tests/field.spec.ts
 web/tests/glass.spec.ts

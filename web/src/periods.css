@@ -165,10 +165,7 @@
 }
 .periodReport td i {
   display: block;
-  border-top: 4px solid var(--sg-data-other);
-}
-.periodReport tbody tr:last-child i {
-  border-color: var(--sg-data-focus);
+  border-top: 4px solid var(--sg-data-focus);
 }
 @media screen and (max-width: 515px) {
   .periodReport,

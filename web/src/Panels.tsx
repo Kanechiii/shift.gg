@@ -2,7 +2,7 @@ import { eventsFor } from './encounters'
 import { MapProfile, SkillGuide } from './FieldGuide'
 import { kit } from './fictional'
 import { zoneCounts } from './zones'
-import { useId, useState, type CSSProperties } from 'react'
+import { useId, useState, type CSSProperties, type ReactNode } from 'react'
 import { profileFor, sprite, tint } from './Lineups'
 import {
   BarChart3,
@@ -211,6 +211,7 @@ export function Utility({
   exception,
   pair,
   help,
+  children,
 }: Props & {
   period: Period
   periods: Periods | null
@@ -221,6 +222,7 @@ export function Utility({
   pair?: () => void
   choose: (p: XY | null) => void
   help: () => void
+  children?: ReactNode
 }) {
   const [showProfile, setShowProfile] = useState(false)
   const profileId = useId()
@@ -480,44 +482,31 @@ export function Utility({
           </div>
         </div>
       </section>
+      {children}
     </div>
   )
 }
-function InventoryBreakdown({
-  s,
-  f,
-  inspect,
-  compare = false,
-}: Omit<Props, 'local'> & { compare?: boolean }) {
-  const keys = compare ? (['with', 'without'] as const) : (['with', 'without', 'unknown'] as const)
-  const labels = { with: 'With Operator', without: 'Without Operator', unknown: 'Unknown' }
+function AreaShare({ s, f, inspect }: Omit<Props, 'local'>) {
+  const labels = { with: 'With Operator', without: 'Without Operator' }
   return (
-    <div
-      className={compare ? 'inventoryBreakdown shareKey' : 'inventoryBreakdown'}
-      role="group"
-      aria-label={compare ? 'Area share by inventory' : 'Inventory at buy end'}
-    >
+    <div className="inventoryBreakdown shareKey" role="group" aria-label="Area share by inventory">
       <div>
         <strong>{title(f.map)} on {sideNames[f.side]}</strong>
         <span>
-          {compare
-            ? s.manual ? 'Inside manual area (Exploratory)' : 'Casts inside the area'
-            : `${s.rows.length} ${s.rows.length === 1 ? 'round' : 'rounds'} at buy end`}
+          {s.manual ? 'Inside manual area (Exploratory)' : 'Casts inside the area'}
         </span>
       </div>
       <div className="inventoryBars">
-        {keys.map((key) => {
-          const g = s.groups[key]
-          const n = compare ? g.hits : g.total
-          const total = compare ? g.qualified : s.rows.length
+        {(['with', 'without'] as const).map((key) => {
+          const { hits: n, qualified: total } = s.groups[key]
           return (
             <button
               key={key}
               disabled={!n}
-              onClick={() => inspect(undefined, compare ? 'Inside area' : 'All', key)}
+              onClick={() => inspect(undefined, 'Inside area', key)}
             >
               <span>{labels[key]}</span>
-              <b>{n}{compare && ' of ' + total}</b>
+              <b>{n} of {total}</b>
               <span className="bar" aria-hidden="true">
                 <i style={{ width: total ? pct(n, total) : 0 }} />
               </span>
@@ -532,16 +521,14 @@ function InventoryBreakdown({
 export function Operator({
   s,
   f,
-  inspect,
   jump,
-}: Omit<Props, 'local'> & { jump: (map: string, side: Side) => void }) {
+}: Pick<Props, 's' | 'f'> & { jump: (map: string, side: Side) => void }) {
   const groups = s.maps.flatMap((m) => [m.attacker, m.defender])
   const known = groups.reduce((a, x) => a + x.known, 0),
     positive = groups.reduce((a, x) => a + x.with, 0),
     unknown = groups.reduce((a, x) => a + x.unknown, 0)
   return (
     <section className="card op">
-      <InventoryBreakdown s={s} f={f} inspect={inspect} />
       <div className="opIntro">
         <div>
           <h2>
@@ -619,7 +606,7 @@ export function Compare({ s, f, local, looks, inspect }: Props) {
           {s.groups.unknown.total} unknown
         </button>
       </div>
-      {ok && <InventoryBreakdown s={s} f={f} inspect={inspect} compare />}
+      {ok && <AreaShare s={s} f={f} inspect={inspect} />}
       <div className="pair">
         {(['with', 'without'] as const).map((inv) => {
           const g = s.groups[inv]

@@ -2,7 +2,7 @@
 
 ## Review workspace
 
-The fictional suite checks the shift.gg package name, all eight JetBrains presets and the profile manifest. It rejects an incompatible page before serving a local review. In Chromium it checks sidebar and keyboard navigation, game and date charts, motion with either system setting, text opacity at the start of a transition and map visibility at 390 × 844. It also checks that Jump to preserves marked rounds and filters when moving to evidence, stays closed over the sample picker and works on a short touch screen.
+The fictional suite checks the shift.gg package name, all eight JetBrains presets and the profile manifest. It rejects an incompatible page before serving a local review. In Chromium it checks sidebar and keyboard navigation, game and date charts, animated and reduced motion, text opacity at the start of a transition and map visibility at 390 × 844. It also checks that Jump to preserves marked rounds and filters when moving to evidence, stays closed over the sample picker and works on a short touch screen.
 
 Rebuild the page and reinstall the Git hooks when switching to this branch. See [Setup](SETUP.md#check-the-project).
 
@@ -27,6 +27,16 @@ npm.cmd --prefix web run e2e -- tests/rendering.spec.ts -g "frame cadence" --rep
 Each timing run samples the first 500 ms after each of 14 view and period changes at 390 × 844 and 1440 × 940. The report includes the average rate, 95th percentile frame interval and count over 25 ms. Compare runs on the same idle machine. Browser frame callbacks approximate cadence. They cannot confirm that every frame reached a physical display.
 
 The suite checks that timed animations settle, selection stays consistent, dialogs hold the reading position and map controls never cover a visible point at the tested zoom levels. Frame timing is diagnostic because runner load and refresh rates vary. For a device check, try switching views and periods repeatedly, then use the keyboard to inspect a zoomed point, open the brief and return to the same place.
+
+### Design audit checks
+
+`web/tests/design.spec.ts` holds twelve checks from an audit of the redesigned dashboard. They failed on `a0bf418` before the fixes. They cover the disclaimer in every view, reduced motion including scripted effects, all twelve questions in view at five widths, table headings that never collide, focus after a zoom limit, phone target heights, folded phone sections, the finding above the map, the meaning of coral, the reload warning and the marked count in forced colors.
+
+```powershell
+npm.cmd --prefix web run e2e -- tests/design.spec.ts
+```
+
+These checks ran in Chromium only. Try a real phone, a screen reader, Firefox and Safari before release.
 
 ## Previous baseline
 

@@ -1,3 +1,4 @@
+import { useRef, useState } from 'react'
 import { WinChart } from './WinChart'
 import { Detail } from './Detail'
 import { CalendarDays, ChartNoAxesCombined, Shield, Swords, Flag, Trophy, Wallet, Layers3, ChevronDown } from 'lucide-react'
@@ -5,6 +6,8 @@ import { gameKey } from './analyze'
 import { title, date, pct, sideNames } from './Panels'
 import type { Side } from './model'
 import { count, type Overview } from './scouting'
+
+const firstGames = 5
 
 export function TeamOverview({
   team,
@@ -14,6 +17,8 @@ export function TeamOverview({
   open: (map: string, side: Side, game?: string) => void
 }) {
   const { maps, games, results, plants, loadout, history } = team
+  const [all, showAll] = useState(false)
+  const list = useRef<HTMLElement>(null)
   return (
     <>
       <div className="teamSummary">
@@ -125,7 +130,7 @@ export function TeamOverview({
             </div>
           ))}
         </section>
-        <section className="card history">
+        <section className="card history" ref={list}>
           <h2>
             <CalendarDays />
             Game history
@@ -135,7 +140,7 @@ export function TeamOverview({
             <span>Lost</span>
             <span>Unknown</span>
           </div>
-          {history.map((rows, i) => {
+          {(all ? history : history.slice(0, firstGames)).map((rows, i) => {
             const first = rows[0],
               wins = count(rows)
             return (
@@ -187,6 +192,15 @@ export function TeamOverview({
               </details>
             )
           })}
+          {!all && history.length > firstGames && (
+            <button className="more" onClick={() => {
+              showAll(true)
+              requestAnimationFrame(() =>
+                list.current?.querySelectorAll<HTMLElement>('.historyGame > summary')[firstGames]?.focus())
+            }}>
+              Show all {history.length} games <ChevronDown size={15} />
+            </button>
+          )}
         </section>
       </div>
     </>

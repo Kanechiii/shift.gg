@@ -38,6 +38,8 @@ test('a game on the chart matches the underlying round history, including on mob
   const chart = page.getByRole('region', { name: 'Win rate by game' })
   await expect(chart).toBeVisible()
   const points = chart.locator('.gamePoint')
+  await page.getByRole('button', { name: 'Show all 10 games' }).click()
+  await expect(points).toHaveCount(10)
   await expect(points).toHaveCount(await page.locator('.historyGame').count())
   await points.first().hover()
   await expect(chart).toContainText('13 of 22 won')

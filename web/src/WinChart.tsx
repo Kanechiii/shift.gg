@@ -2,6 +2,7 @@ import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Maximize2, Minimize2 } from 'lucide-react'
 import { date, pct, title } from './Panels'
 import { count, type Overview } from './scouting'
+import { stillMotion } from './reflow'
 
 type History = Overview['history']
 const pageSize = 10
@@ -80,7 +81,7 @@ export function WinChart({ history }: { history: History }) {
     if (!el || !before) return
     previous.current = null
     const after = el.getBoundingClientRect()
-    if (!after.width || !after.height || !el.animate) return
+    if (!after.width || !after.height || !el.animate || stillMotion()) return
     const x = before.left - after.left, y = before.top - after.top
     const motion = el.animate([
       { transform: 'translate(' + x + 'px,' + y + 'px) scale(' + before.width / after.width + ',' + before.height / after.height + ')', opacity: .6 },
@@ -151,7 +152,7 @@ export function WinChart({ history }: { history: History }) {
             <button
               key={index}
               className="gamePoint"
-              aria-label={(byDate ? point.when : 'Game ' + (index + 1)) + ', ' + point.name + ', ' + score(point)}
+              aria-label={(byDate ? date(point.when, true) : point.label) + ', ' + point.name + ', ' + score(point)}
               aria-pressed={active === index}
               onPointerEnter={(e) => { if (e.pointerType === 'mouse') select(index) }}
               onFocus={() => select(index)}

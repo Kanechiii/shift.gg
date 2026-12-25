@@ -1,10 +1,10 @@
 import { ThemeToggle } from './ThemeToggle'
 import { ControlHint, Detail } from './Detail'
-import { useReflow } from './reflow'
+import { glide, useReflow } from './reflow'
 import { callout } from './zones'
 import { teams } from './fictional'
 import { Crest, illustrations, Lineups } from './Lineups'
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
 import {
   Activity,
@@ -232,6 +232,15 @@ export function ReviewPage({
   const workspace = useRef<HTMLElement>(null)
   useReflow(workspace, mode + (pinned ? '-pinned' : ''))
   const views = useRef<HTMLElement>(null)
+  // Drafts live in memory. Ask before a reload or closed tab discards them.
+  useEffect(() => {
+    const warn = (event: Event) => {
+      const parked = [...drafts.current.keys()].some((key) => key !== draftKey(f))
+      if (selectedKeys.length || note || parked) event.preventDefault()
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [selectedKeys, note, f])
   // Focus the rendered destination before paint. A later animation frame could
   // take focus back from a cast the coach has already selected.
   const [destination, setDestination] = useState<{ selector: string }>()
@@ -242,7 +251,7 @@ export function ReviewPage({
     if (!destination) return
     const target = workspace.current?.querySelector<HTMLElement>(destination.selector)
     target?.focus({ preventScroll: true })
-    target?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+    target?.scrollIntoView({ block: 'start', behavior: glide() })
   }, [destination])
   const s = useMemo(() => analyze(review, f), [review, f])
   const periods = useMemo(() => splitGames(s), [s])
@@ -298,7 +307,7 @@ export function ReviewPage({
       setMode(name)
       inspect(undefined, 'All', 'All', false)
     }
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    window.scrollTo({ top: 0, behavior: glide() })
   }
   function inspectPeriod(next: Period, state = 'All', scroll = false) {
     inspect(undefined, state, 'All', scroll)
@@ -586,6 +595,9 @@ export function ReviewPage({
             </span>
           </div>
         )}
+        {mode === 'Utility' && f.agent && (
+          <p className="leadFinding" role="status" aria-label="Main finding">{focus.headline}</p>
+        )}
         {mode === 'Utility' ? (
           <Utility
             {...props}
@@ -601,7 +613,17 @@ export function ReviewPage({
             pair={pair ? addPair : undefined}
             choose={(manual) => change({ manual })}
             help={() => setDialog('help')}
-          />
+          >
+            <CastTiming
+              s={s}
+              bands={bands}
+              selected={timeBand}
+              open={(i) => {
+                inspect()
+                setTimeBand(i)
+              }}
+            />
+          </Utility>
         ) : mode === 'Operator' ? (
           <Operator
             {...props}
@@ -624,30 +646,17 @@ export function ReviewPage({
         </>
       )}
       {(mode === 'Utility' || mode === 'Compare') && (
-        <div className={mode === 'Utility' ? 'studyRow' : undefined}>
-          {mode === 'Utility' && (
-            <CastTiming
-              s={s}
-              bands={bands}
-              selected={timeBand}
-              open={(i) => {
-                inspect()
-                setTimeBand(i)
-              }}
-            />
-          )}
-          <ReviewQuestions
-            topic={topic}
-            choose={setTopic}
-            finding={findings[topic]}
-            open={({ game, state, band, group }) => {
-              if (group) return inspectGroup(group)
-              if (mode === 'Utility' && topic === 'variation') return inspectPeriod('latest', state, true)
-              inspect(game, state)
-              if (band != null) setTimeBand(band)
-            }}
-          />
-        </div>
+        <ReviewQuestions
+          topic={topic}
+          choose={setTopic}
+          finding={findings[topic]}
+          open={({ game, state, band, group }) => {
+            if (group) return inspectGroup(group)
+            if (mode === 'Utility' && topic === 'variation') return inspectPeriod('latest', state, true)
+            inspect(game, state)
+            if (band != null) setTimeBand(band)
+          }}
+        />
       )}
       {mode === 'Utility' && plan && <PracticeTopic local={local} plan={plan} open={inspectGroup} />}
       <section className="card evidence" aria-labelledby="roundEvidence">
@@ -746,19 +755,17 @@ export function ReviewPage({
             Excluded from coverage, {excluded.map(([k, v]) => k.replaceAll(' · ', ', ') + ' (' + v + ')').join(', ')}
           </div>
         )}
-        <div className="eRow eHead">
-          <span>Mark</span>
-          <span>Match date</span>
-          <span>Round</span>
-          <span>Side</span>
-          <span>Inventory</span>
-          <span>Cast origin</span>
-          <span>Evidence</span>
+        <div role="table" aria-labelledby="roundEvidence" className="evTable">
+        <div className="eRow eHead" role="row">
+          {['Mark', 'Match date', 'Round', 'Side', 'Inventory', 'Cast origin', 'Evidence'].map((name) => (
+            <span role="columnheader" key={name}>{name}</span>
+          ))}
         </div>
         {filtered.slice(0, limit).map(({ round: r, suffix, cast, state: what, reason }) => (
           <div
             className={'eRow row ' + (selectedKeys.includes(r.key) ? 'marked' : '')}
             key={r.key}
+            role="row"
             onClick={(e) => {
               // React also bubbles clicks from the preview portalled to the document body.
               const target = e.target
@@ -766,7 +773,7 @@ export function ReviewPage({
               e.currentTarget.querySelector('input')?.click()
             }}
           >
-            <input
+            <div role="cell" className="pick"><input
               type="checkbox"
               aria-label={`Mark round ${r.number} ${r.date}${suffix}, Side ${sideNames[r.side]}, Inventory ${labels[r.inventory]}, Cast origin ${what}`}
               checked={selectedKeys.includes(r.key)}
@@ -774,15 +781,15 @@ export function ReviewPage({
                 toggle(r.key)
                 if (markedOnly) jump('#roundEvidence')
               }}
-            />
-            <b>
+            /></div>
+            <b role="cell">
               {date(r.date, true)}
               {suffix}
             </b>
-            <span className="roundCode">R{String(r.number).padStart(2, '0')}</span>
-            <span>{sideNames[r.side]}</span>
-            <span>{labels[r.inventory]}</span>
-            <span>
+            <span role="cell" className="roundCode">R{String(r.number).padStart(2, '0')}</span>
+            <span role="cell">{sideNames[r.side]}</span>
+            <span role="cell">{labels[r.inventory]}</span>
+            <span role="cell">
               <i
                 className={
                   'dot ' + (what === 'Inside area' ? 'warm' : what === 'Elsewhere' ? 'cool' : 'neutral')
@@ -792,7 +799,7 @@ export function ReviewPage({
                 <><span className="srOnly">{what}, </span>{callout(r.map, cast.point) ?? what}</>
               ) : what}
             </span>
-            <small>
+            <small role="cell">
               <RoundFacts round={r} />
               <span className="castFacts">
                 {reason && !(cast?.point && s.center) && <span>{reason.replaceAll(' · ', ', ')}</span>}
@@ -802,6 +809,7 @@ export function ReviewPage({
             </small>
           </div>
         ))}
+        </div>
         {!filtered.length && (
           <p className="blank" role="status">
             {s.rows.length
@@ -930,7 +938,7 @@ export function ReviewPage({
           <button className="brief" onClick={() => setDialog('brief')}
             aria-label={'Review brief ' + selectedKeys.length + (selectedKeys.length === 1 ? ' marked round' : ' marked rounds')}>
             <ClipboardList size={16} />
-            <span className="briefName">Review brief</span>
+            <span className="briefName">Review brief </span>
             <span className="briefShort" aria-hidden="true">Brief</span>
             <b key={selectedKeys.length} className={selectedKeys.length ? undefined : 'empty'}>
               {selectedKeys.length}
@@ -1020,6 +1028,7 @@ export function ReviewPage({
           />
         )}
         {detail}
+        <Disclaimer />
       </main>
       {dialog && (
         <Modal

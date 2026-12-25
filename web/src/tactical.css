@@ -188,6 +188,7 @@ summary:focus-visible { outline: 2px solid var(--sg-focus); outline-offset: 2px;
     border-radius: var(--sg-radius-surface);
   }
   .tacticalStage > .message { grid-area: 1 / 2; }
+  .tacticalStage > .leadFinding { grid-area: 2 / 2; }
   .tacticalStage .workspace {
     grid-area: 3 / 2 / -1;
     grid-template-columns: minmax(0, 1fr) clamp(294px, 24vw, 374px);
@@ -198,7 +199,7 @@ summary:focus-visible { outline: 2px solid var(--sg-focus); outline-offset: 2px;
   .insight .trend { margin-top: 8px; }
   .insight .matchChart { padding-block: 12px; }
   .tacticalStage .mapCard .cardHead { padding-block: 10px; }
-  .tacticalStage .arena { max-height: 620px; }
+  .tacticalStage .arena { max-height: 560px; }
   .reviewCover, .reviewSkeleton .reviewCover {
     margin-block: var(--sg-space-3);
     min-height: 112px;
@@ -214,24 +215,23 @@ summary:focus-visible { outline: 2px solid var(--sg-focus); outline-offset: 2px;
 @media (min-width: 1140px) and (max-width: 1220px) {
   .periodOptions b { display: none; }
 }
-.reviewActions, .jumpLinks, .legend, .sectionLine, .evidenceActions, .historyGame .historyLinks {
+.reviewActions, .jumpLinks, .legend, .sectionLine {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--sg-space-1);
 }
-.reviewActions button, .jumpLinks button, .sectionLine button, .legend button, .evidenceActions button {
+.reviewActions button, .jumpLinks button, .sectionLine button, .legend button {
   min-height: 34px;
   white-space: nowrap;
 }
 .reviewActions { gap: 7px; }
 .reviewActions > button { min-height: 40px; margin: 0; }
-.jumpLinks button, .sectionLine button, .legend button, .evidenceActions button {
+.jumpLinks button, .sectionLine button, .legend button {
   justify-content: flex-start;
   margin: 0;
   padding-inline: 10px;
 }
 .jumpLinks b, .sectionLine b, .legend b { margin-left: auto; }
-.evidenceActions button:last-child { margin-left: 0; }
 .legend {
   padding: 9px var(--sg-panel-inset);
   gap: 4px 12px;
@@ -251,21 +251,16 @@ summary::marker { color: var(--aqua); }
 .trendDetails > div:last-child b { overflow-wrap: anywhere; }
 .guidance {
   display: grid;
-  grid-template-columns: minmax(252px, .55fr) 1.75fr;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
   gap: 10px var(--sg-space-4);
 }
 .guidance > div:first-child { grid-column: 1 / -1; }
 .guidance .topics {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 205px), 1fr));
   align-content: start;
-  max-height: 186px;
   margin: 0;
   gap: 3px;
-  overflow: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--sg-border-control) transparent;
-  padding: 3px;
 }
 .guidance .topics button {
   justify-content: flex-start;
@@ -275,7 +270,6 @@ summary::marker { color: var(--aqua); }
   border-radius: var(--sg-radius-control);
   min-height: 38px;
 }
-.guidance .topics button:focus-visible { outline-offset: -3px; }
 .guidance .finding {
   display: grid;
   justify-content: stretch;
@@ -305,7 +299,6 @@ summary::marker { color: var(--aqua); }
 }
 @media (max-width: 880px) {
   .guidance { grid-template-columns: minmax(0, 1fr); }
-  .guidance .topics { max-height: 148px; }
 }
 @media (max-width: 720px) {
   .tacticalStage .toolbar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
@@ -390,8 +383,8 @@ summary::marker { color: var(--aqua); }
   text-align: left;
 }
 .roundFacts { margin-bottom: 4px; padding: 5px 8px; }
-.roundFacts b[data-result] { font-weight: 700; color: var(--sg-success); }
-.roundFacts b[data-result="false"] { color: var(--sg-error); }
+.roundFacts b[data-result] { font-weight: 700; color: var(--sg-result-won); }
+.roundFacts b[data-result="false"] { color: var(--sg-result-lost); }
 @media screen {
   .detailPopover { animation: sg-settle var(--sg-duration-base) var(--sg-ease-glide); }
 }
@@ -501,7 +494,7 @@ header { box-shadow: 0 1px 12px #25436806; }
 }
 .zoneList button:is(:hover, :focus-visible) { background: var(--sg-selected); transform: translateX(2px); }
 .zoneList b { text-align: right; color: var(--sg-text); }
-.zoneList .bar i { background: linear-gradient(90deg, var(--sg-interactive), var(--sg-data-other)); }
+.zoneList .bar i { background: var(--sg-data-unknown); }
 @media (max-width: 480px) {
   .mapCard .legend { padding-inline: 10px; }
   .mapCard .legend button { padding-inline: 6px; gap: 4px; font-size: 12px; }

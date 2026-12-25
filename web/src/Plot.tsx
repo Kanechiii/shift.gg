@@ -1,6 +1,7 @@
 import { memo, useState, useId, useLayoutEffect, useRef } from 'react'
 import { Minus, Plus, Scan, LocateFixed, RotateCcw, ScanFace, Keyboard } from 'lucide-react'
 import { tint } from './Lineups'
+import { stillMotion } from './reflow'
 import { callout, sites } from './zones'
 import { teams } from './fictional'
 import type { Encounter } from './encounters'
@@ -186,7 +187,7 @@ function useCamera(left: number, top: number, width: number) {
     const start = previous.current
     previous.current = { left, top, width }
     const k = width / start.width
-    if (k === 1 || !layer.current?.animate) return
+    if (k === 1 || !layer.current?.animate || stillMotion()) return
     const dx = (left - start.left) * k
     const dy = (top - start.top) * k
     const motion = layer.current?.animate(
@@ -217,6 +218,8 @@ export function Plot({ encounters, points, center, all, local, map, agent, portr
   const [pan, setPan] = useState<XY>([0, 0])
   const drag = useRef<{ x: number; y: number; scale: number; id: number } | null>(null)
   const frame = useRef<HTMLDivElement>(null)
+  const zoomIn = useRef<HTMLButtonElement>(null)
+  const zoomOut = useRef<HTMLButtonElement>(null)
   function setZoom(next: number) {
     // Keep the diagram and its controls together when the sticky bar clips a scrolled map.
     const bounds = frame.current?.getBoundingClientRect()
@@ -455,6 +458,8 @@ export function Plot({ encounters, points, center, all, local, map, agent, portr
                     aria-hidden="true"
                     transform={'scale(' + size + ')'}
                   >
+                    {/* A wider invisible target helps on touchscreens. Neighbouring groups never overlap it. */}
+                    <circle r="1.27" fill="transparent" />
                     <g className="portraitFace">
                       <circle r="1.04" fill="none" stroke="var(--sg-data-other)" strokeWidth=".09" />
                       {inside > 0 && (
@@ -554,13 +559,26 @@ export function Plot({ encounters, points, center, all, local, map, agent, portr
         {choose && (
           <div className="zoom">
             <button
+              ref={zoomIn}
               aria-label="Zoom in" title="Zoom in"
               disabled={!points.length || zoom >= 2.5}
-              onClick={() => setZoom(zoom + 0.5)}
+              onClick={() => {
+                // Hand focus to the opposite control before a limit disables this one.
+                if (zoom + 0.5 >= 2.5) zoomOut.current?.focus({ preventScroll: true })
+                setZoom(zoom + 0.5)
+              }}
             >
               <Plus />
             </button>
-            <button aria-label="Zoom out" title="Zoom out" disabled={zoom === 1} onClick={() => setZoom(zoom - 0.5)}>
+            <button
+              ref={zoomOut}
+              aria-label="Zoom out" title="Zoom out"
+              disabled={zoom === 1}
+              onClick={() => {
+                if (zoom - 0.5 <= 1) zoomIn.current?.focus({ preventScroll: true })
+                setZoom(zoom - 0.5)
+              }}
+            >
               <Minus />
             </button>
             <button aria-label="Fit map" title="Fit map" disabled={!points.length} onClick={() => setZoom(1)}>

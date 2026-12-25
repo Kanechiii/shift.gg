@@ -16,6 +16,9 @@ const tokens = {
   '--sg-data-focus': '#c03b21',
   '--sg-data-other': '#09669f',
   '--sg-data-unknown': '#748398',
+  '--sg-data-possession': '#6747b5',
+  '--sg-result-won': '#00724e',
+  '--sg-result-lost': '#43556a',
   '--sg-success': '#00724e',
   '--sg-warning': '#985000',
   '--sg-error': '#b72241',
@@ -70,8 +73,8 @@ test('round outcomes and area states keep distinct analytical tokens', async ({ 
     return { won, lost, unknown, inside, elsewhere }
   })
   expect(colours).toEqual({
-    won: rgb('--sg-data-other'),
-    lost: rgb('--sg-data-focus'),
+    won: rgb('--sg-result-won'),
+    lost: rgb('--sg-result-lost'),
     unknown: rgb('--sg-data-unknown'),
     inside: rgb('--sg-data-focus'),
     elsewhere: rgb('--sg-data-other'),

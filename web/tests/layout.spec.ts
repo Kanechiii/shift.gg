@@ -28,6 +28,9 @@ for (const width of [320, 375, 440, 600, 760, 761, 820, 900, 981, 1024, 1280, 14
       await expect(button).toHaveAttribute('aria-pressed', 'true')
       await layout(page, width)
       if (tab === 'Utility') {
+        for (const name of width <= 760 ? ['Cast timing', 'Practice topic'] : [])
+          await page.getByRole('region', { name }).locator('summary').click()
+        await layout(page, width)
         await page.getByRole('button', { name: 'Open practice pair' }).click()
         await layout(page, width)
         await page.getByRole('button', { name: 'How did loadouts compare?' }).click()

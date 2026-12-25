@@ -198,12 +198,12 @@ test('comparison summary opens only located casts in the chosen group', async ({
   )
 })
 
-test('inventory mix distinguishes unknown inventory and links the selected side only', async ({ page }) => {
+test('inventory results distinguish unknown inventory and link the selected side only', async ({ page }) => {
   await page.getByRole('button', { name: 'Operator', exact: true }).click()
-  const mix = page.getByRole('group', { name: 'Inventory at buy end' })
+  const mix = page.locator('.operatorFacts')
   await expect(mix).toContainText('Meridian on Defense')
-  await expect(mix).toContainText('44 rounds')
-  await mix.getByRole('button', { name: 'Unknown 2' }).press('Enter')
+  await expect(mix).toContainText('14 of 42 known rounds at buy end, 2 unknown')
+  await mix.getByRole('button', { name: /^Show rounds with Unknown inventory/ }).press('Enter')
   await expect(page.getByLabel('Inventory', { exact: true })).toHaveValue('unknown')
   await expect(page.getByTestId('evidence-count')).toHaveText('2 rounds')
   await page.getByLabel('Side', { exact: true }).selectOption('attacker')
@@ -218,7 +218,7 @@ test('compact controls keep reset and the clear icon visible while changing view
   await expect.soft(page.getByRole('button', { name: 'Clear game period' }).locator('svg')).toBeVisible()
   const tab = page.getByRole('button', { name: 'Operator', exact: true })
   await tab.click()
-  expect.soft(await tab.evaluate((el) => getComputedStyle(el, '::after').transitionDuration)).not.toBe('0s')
+  expect.soft(await tab.evaluate((el) => getComputedStyle(el, '::after').transitionDuration)).toBe('0s')
   const reset = page.getByRole('button', { name: 'Reset filters' })
   const side = page.getByLabel('Side', { exact: true })
   await finishReflow(page)

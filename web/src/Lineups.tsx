@@ -3,6 +3,7 @@ import { ChevronDown, Maximize2, Minimize2, Shield, Swords } from 'lucide-react'
 import { teams, opposite, kit, skillCounts } from './fictional'
 import { abilities, gameKey, type Evidence, type Filters } from './analyze'
 import type { Review, Round } from './model'
+import { glide } from './reflow'
 
 const wide = '(min-width: 1140px)'
 
@@ -145,7 +146,7 @@ export function Lineups({ filters, change, input, rows, looks }: Props) {
       setExpanded(false)
       requestAnimationFrame(() => {
         panel.current?.closest('.tacticalStage')?.querySelector('.mapCard')
-          ?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+          ?.scrollIntoView({ block: 'nearest', behavior: glide() })
       })
     }
     if (!matchMedia(wide).matches && panel.current) {
@@ -186,7 +187,7 @@ export function Lineups({ filters, change, input, rows, looks }: Props) {
       </button>
       <details ref={panel} onToggle={event => { if (!event.currentTarget.open) setExpanded(false) }}>
         <summary ref={trigger}>
-          <strong>Lineups</strong>
+          <h2>Lineups</h2>
           <span>{selected ? selected.player + ' as ' + selected.agent : filters.agent}</span>
           <b>{complete ? '5v5' : 'Incomplete'}</b>
           <ChevronDown size={15} />
@@ -227,21 +228,21 @@ export function Lineups({ filters, change, input, rows, looks }: Props) {
                   const position = sprite(portrait)
                   const { observed, located } = skillCounts(rows, { agent, ability })
                   const { charges, effect } = kit[agent]
-                  const summary = effect + ', ' + charges + (charges === 1 ? ' charge' : ' charges') +
-                    '. ' + observed + ' first casts in ' + rows.length + ' rounds, ' + located + ' located.'
+                  const kitNote = effect + ', ' + charges + (charges === 1 ? ' charge' : ' charges') + '.'
+                  const counts = observed + ' first casts in ' + rows.length + ' rounds, ' + located + ' located.'
                   return (
                     <button
                       key={player}
                       aria-pressed={active}
                       data-player={player}
                       data-agent={agent}
-                      title={ability + ' — ' + summary}
-                      aria-label={player + ' as ' + agent + ', ' + ability + '. ' + summary}
+                      title={ability + ' — ' + kitNote + ' ' + counts}
+                      aria-label={[player, agent, ability, counts, kitNote].join(' ')}
                       onClick={() => choose(active ? undefined : { team: team.id, side, agent, ability })}
                     >
                       <i className="playerPhoto" style={{ backgroundPosition: position }} />
-                      <strong>{player}</strong>
-                      <span>{agent}</span>
+                      <strong>{player}</strong>{' '}
+                      <span>{agent}</span>{' '}
                       <small className="skillCount">{ability} <b>{observed}</b></small>
                       <i className="agentPhoto" style={{ backgroundPosition: position }} />
                     </button>

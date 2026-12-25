@@ -20,6 +20,7 @@ export function ReviewLoading() {
           </div>
           <div className="reviewStage tacticalStage">
             <div className="toolbar shimmer"><i /><i /><i /><i /></div>
+            <div className="leadFinding shimmer"><i className="stub" /></div>
             <div className="workspace">
               <div className="card loadingMap shimmer">
                 <i className="stub short" />

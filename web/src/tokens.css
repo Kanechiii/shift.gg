@@ -14,6 +14,10 @@
   --sg-data-focus: #c03b21;
   --sg-data-other: #09669f;
   --sg-data-unknown: #748398;
+  /* Coral and blue describe the comparison area. Possession and round wins have their own marks. */
+  --sg-data-possession: #6747b5;
+  --sg-result-won: #00724e;
+  --sg-result-lost: #43556a;
   --sg-success: #00724e;
   --sg-warning: #985000;
   --sg-error: #b72241;
@@ -100,6 +104,9 @@
     --sg-data-focus: #ff957c;
     --sg-data-other: #73d3ff;
     --sg-data-unknown: #93a8bd;
+    --sg-data-possession: #b9a3ff;
+    --sg-result-won: #72deb7;
+    --sg-result-lost: #c3d1e3;
     --sg-success: #72deb7;
     --sg-warning: #ffcc88;
     --sg-error: #ff98ac;
