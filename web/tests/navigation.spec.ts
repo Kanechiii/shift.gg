@@ -131,7 +131,7 @@ test('the header action includes its displayed shortcut and stays clear of adjac
 test('the desktop review shares one inset from the header through the evidence', async ({ page }) => {
   await page.goto('/')
   const insets = await page.evaluate(() =>
-    ['.reviewCover', '.mapCard .cardHead', '.periodRail', '.insight', '.evTitle', '.eRow'].map(
+    ['.reviewCover', '.mapCard .cardHead', '.periodRail', '.insight', '.evTitle', '.roundDeck', '.gameStrip'].map(
       (selector) => getComputedStyle(document.querySelector(selector)!).paddingLeft,
     ),
   )

@@ -2,7 +2,7 @@ import { memo, useState, useId, useLayoutEffect, useRef } from 'react'
 import { Minus, Plus, Scan, LocateFixed, RotateCcw, ScanFace, Keyboard } from 'lucide-react'
 import { tint } from './Lineups'
 import { stillMotion } from './reflow'
-import { callout, sites } from './zones'
+import { callout, floorTransform, mapFrame, sites } from './zones'
 import { teams } from './fictional'
 import type { Encounter } from './encounters'
 import portraits from './agents.webp?inline'
@@ -38,11 +38,9 @@ function areas(name: string, all: Point[]): [number, number, string][] {
 }
 
 const Arena = memo(function Arena({ name, all }: { name: string; all: Point[] }) {
-  const transform =
-    name === 'Basin' ? 'translate(100 0) scale(-1 1)' : name === 'Forge' ? 'translate(0 64) scale(1 -1)' : ''
   return (
     <g className="floorPlan" aria-hidden="true">
-      <g transform={transform}>
+      <g transform={floorTransform(name)}>
         <Deck name={name} />
         {sites.map(([x, y, w, h]) => (
           <rect
@@ -234,16 +232,7 @@ export function Plot({ encounters, points, center, all, local, map, agent, portr
   const [focusState, setFocusState] = useState<'none' | 'active' | 'touch' | 'quiet'>('none')
   const [focusedKey, setFocusedKey] = useState<string | null>(null)
   const id = useId().replace(/[^a-z0-9]/gi, '')
-  const xs = all.map((p) => p.xy[0]),
-    ys = all.map((p) => p.xy[1])
-  const mid: XY =
-    local && all.length
-      ? [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]
-      : [50, 32]
-  const width =
-    local && all.length
-      ? Math.max(30, Math.max(...xs) - Math.min(...xs) + 22, (Math.max(...ys) - Math.min(...ys) + 22) / 0.62)
-      : 106
+  const { mid, width } = mapFrame(all, local)
   const h = width * 0.62,
     u = width / 106
   const aim = zoom === 1 ? mid : (center ?? mid)

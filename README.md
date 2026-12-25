@@ -29,7 +29,11 @@ In **Team**, point to a bar, focus it or tap it to read the round counts. Expand
 
 The dashboard opens in light mode. Use the sun or moon in the top bar to change themes in the picker or review. The setting lasts until reload. Printed briefs stay light.
 
-Hover, focus or tap the team, patch, dates or team totals to see what the numbers cover. The rounded result in each evidence row shows the outcome and team loadout. Open it for context without changing the mark. Press Escape or tap outside to dismiss a preview.
+Hover, focus or tap the team, patch, dates or team totals to see what the numbers cover. Press Escape or tap outside to dismiss a preview.
+
+In **Round evidence**, each game card previews its rounds. Coral cells are inside the area, blue cells are outside it and hollow cells have no usable position. Choose a card to see only that game. Each round card shows the result, where the cast started and a violet mark when the Operator was present. Open one to see its place on the map, cast time, distance and team loadout. Opening a round does not mark it. Sort by date, distance or loadout. On phones the details open from the bottom of the screen. Swipe or use the arrows to change rounds.
+
+**Review questions** has three decks of four cards, **Change**, **Strength** and **Practice**. Choose a card to turn it over and read the answer. The last question you turn over also prints in the brief. On phones, swipe between cards.
 
 In Demo, **By area** counts the painted sites and surrounding lanes for the selected period. Choose an area to read its rounds. The 5 m test is independent and may cross a site boundary. Each lineup shows the first observed cast of its listed skill per round, including events without a reliable location. Open the agent profile for the fictional skill effect and starting charges. Available charges do not establish actual use.
 

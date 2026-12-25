@@ -1,0 +1,319 @@
+/* Round evidence. Game cards narrow the rounds, round cards open one at a time. */
+.evidence .evTitle { align-items: center; }
+.evidence .filters { gap: 8px; }
+.toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 11px;
+  border-radius: var(--sg-radius-control);
+  color: var(--sg-interactive);
+  font-size: var(--sg-type-meta);
+  font-weight: 560;
+}
+.toggle:hover:enabled, .toggle[aria-pressed='true'] { background: var(--sg-selected); }
+.toggle[aria-pressed='true'] svg { fill: currentColor; }
+
+.gameStrip {
+  /* Contains the visually hidden labels, which would otherwise widen the page. */
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(148px, 1fr);
+  gap: 10px;
+  padding: 4px var(--sg-panel-inset) 16px;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--sg-panel-inset);
+  scrollbar-width: thin;
+}
+.gameStrip button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: space-between;
+  gap: 12px 8px;
+  min-height: 74px;
+  padding: 11px 13px;
+  text-align: left;
+  scroll-snap-align: start;
+  border: 1px solid var(--sg-border-structure);
+  border-radius: 14px;
+  background: var(--sg-surface-1);
+  color: var(--sg-text);
+}
+.gameStrip button:hover:enabled { border-color: var(--sg-border-strong); }
+.gameStrip button[aria-pressed='true'] { background: var(--sg-selected); border-color: var(--sg-interactive); }
+.gameStrip b { font-size: 14px; font-weight: 650; }
+.gameStrip strong { font-size: 14px; font-weight: 650; color: var(--sg-text-secondary); }
+.gameStrip button:first-child { grid-template-columns: 1fr; align-content: center; gap: 2px; }
+.gameStrip button:first-child strong { font-size: 22px; line-height: 1.1; color: var(--sg-text); }
+.cells { grid-column: 1 / -1; display: flex; gap: 3px; }
+.cells i {
+  flex: 1 1 0;
+  max-width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: var(--sg-data-other);
+  transition: opacity var(--sg-duration-base) var(--sg-ease), transform var(--sg-duration-base) var(--sg-ease);
+}
+.cells i[data-tone='warm'] { background: var(--sg-data-focus); }
+.cells i[data-tone='neutral'] { background: none; box-shadow: inset 0 0 0 1.5px var(--sg-data-unknown); }
+.cells i[data-off] { opacity: .22; transform: scale(.7); }
+
+.roundDeck {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 336px);
+  align-items: start;
+  gap: 24px;
+  padding: 16px var(--sg-panel-inset) 8px;
+  border-top: 1px solid var(--sg-border-structure);
+}
+.roundGroups { display: grid; gap: 18px; min-width: 0; }
+.roundGroups h3 { display: flex; align-items: baseline; justify-content: space-between; margin: 0 2px 8px; font-size: 14px; }
+.roundGroups h3 small { font-size: var(--sg-type-meta); font-weight: 500; color: var(--sg-text-muted); letter-spacing: 0; }
+.roundGroups ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.roundCard {
+  position: relative;
+  border: 1px solid var(--sg-border-structure);
+  border-radius: 14px;
+  background: var(--sg-surface-1);
+}
+.roundCard:hover { border-color: var(--sg-border-strong); }
+.roundCard[data-marked] { background: var(--sg-selected); }
+.roundCard[data-current] { border-color: var(--sg-interactive); box-shadow: 0 0 0 1px var(--sg-interactive); }
+.roundFace {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  justify-content: start;
+  align-items: baseline;
+  gap: 5px 9px;
+  width: 100%;
+  min-height: 68px;
+  padding: 11px 40px 11px 13px;
+  border-radius: inherit;
+  text-align: left;
+  color: var(--sg-text);
+}
+.roundFace strong { font-size: 20px; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.roundFace > b, .paneHead > b { font-size: 13px; font-weight: 650; color: var(--sg-result-lost); }
+:is(.roundFace, .paneHead) > b[data-result='true'] { color: var(--sg-result-won); }
+.cardDate { grid-row: 3; grid-column: 1 / -1; font-size: var(--sg-type-meta); color: var(--sg-text-muted); }
+.cardPlace {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--sg-text-secondary);
+}
+.cardPlace svg { width: 14px; height: 14px; color: var(--sg-data-possession); }
+.roundCard .pick {
+  position: absolute;
+  inset: 0 0 auto auto;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  cursor: pointer;
+}
+
+.roundPane {
+  position: sticky;
+  top: calc(var(--sg-header-h) + 14px);
+  padding: 16px;
+  border-radius: 16px;
+  background: var(--sg-surface-inset);
+}
+.paneHead { display: flex; align-items: center; gap: 12px; }
+.paneHead > div { flex: 1; min-width: 0; }
+.paneHead h3 { margin: 0; font-size: 18px; }
+.paneHead span { font-size: 13px; color: var(--sg-text-secondary); }
+.castMap {
+  position: relative;
+  container-type: inline-size;
+  aspect-ratio: 1 / .62;
+  margin: 12px 0 6px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: #0d1826;
+}
+.castMap svg { display: block; width: 100%; height: 100%; }
+.castArea { fill: #ff684726; stroke: #ff8468; }
+.castMap > i {
+  position: absolute;
+  inset: -8px auto auto -8px;
+  width: 16px;
+  height: 16px;
+  border: 2.5px solid #fff;
+  border-radius: 50%;
+  background: #1c86e8;
+  box-shadow: 0 1px 6px #0009;
+  transform: translate(calc(var(--x) * 1cqw), calc(var(--y) * 1cqw));
+}
+.castMap > i[data-tone='warm'] { background: #f2583a; }
+.castMap > span { position: absolute; inset: 0; display: grid; place-items: center; background: #0d1826b8; color: #dbe7f5; font-size: 13px; }
+:is(.roundPane, .roundSheet) dl { display: grid; margin: 0; }
+:is(.roundPane, .roundSheet) dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 7px 2px;
+  border-bottom: 1px solid var(--sg-border-structure);
+  font-size: 13px;
+}
+:is(.roundPane, .roundSheet) dt { color: var(--sg-text-secondary); }
+:is(.roundPane, .roundSheet) dd { display: flex; align-items: center; gap: 7px; margin: 0; font-weight: 620; text-align: right; }
+.paneFoot { display: grid; grid-template-columns: 40px 1fr 40px; gap: 8px; margin-top: 12px; }
+.paneFoot > :is(.action, .matches) { width: 100%; min-height: 40px; margin: 0; justify-content: center; }
+.paneFoot .step {
+  display: grid;
+  place-items: center;
+  min-height: 40px;
+  border: 1px solid var(--sg-border-strong);
+  border-radius: var(--sg-radius-control);
+  color: var(--sg-interactive);
+}
+.paneFoot .step:disabled { opacity: .4; }
+.paneFoot small { grid-column: 1 / -1; text-align: center; font-size: var(--sg-type-meta); color: var(--sg-text-muted); }
+
+/* Review questions. Three decks of four cards that turn over to show the answer. */
+.guidance { margin-top: 16px; padding: 18px var(--sg-panel-inset) 20px; }
+.guideHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 14px; }
+.topicDecks { display: flex; gap: 4px; padding: 4px; border-radius: 13px; background: var(--sg-surface-inset); }
+.topicDecks button {
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 10px;
+  color: var(--sg-text-secondary);
+  font-size: 13px;
+  font-weight: 560;
+}
+.topicDecks button[aria-pressed='true'] { background: var(--sg-surface-1); color: var(--sg-interactive); box-shadow: var(--sg-shadow-panel); }
+.topics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.flashcard { display: grid; min-width: 0; perspective: 1100px; }
+.flashTurn { display: grid; min-height: 236px; transform-style: preserve-3d; }
+.flashFront, .flashBack {
+  grid-area: 1 / 1;
+  min-width: 0;
+  border: 1px solid var(--sg-border-structure);
+  border-radius: 18px;
+  backface-visibility: hidden;
+}
+.flashFront {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 18px;
+  text-align: left;
+  color: var(--sg-text);
+  background: linear-gradient(165deg, var(--sg-surface-1) 40%, var(--sg-selected));
+}
+.flashFront:hover { border-color: var(--sg-interactive); }
+.flashFront span { font-size: 19px; font-weight: 680; line-height: 1.22; letter-spacing: -.015em; text-wrap: balance; }
+.flashFront svg, .flashTitle svg { width: 17px; height: 17px; flex: none; color: var(--sg-interactive); }
+.flashFront svg { align-self: flex-end; }
+.flashBack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px 16px;
+  border-color: transparent;
+  background: var(--sg-selected);
+  transform: rotateY(180deg);
+}
+.flashTitle {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 28px;
+  text-align: left;
+  color: var(--sg-interactive);
+  font-size: 13px;
+  font-weight: 620;
+}
+.flashBack strong { display: block; font-size: 14px; font-weight: 620; line-height: 1.42; }
+.flashBack p { margin-top: 6px; font-size: 13px; line-height: 1.42; color: var(--sg-text-secondary); }
+.flashBack .matches { margin: auto 0 0; align-self: flex-start; min-height: 38px; }
+.flashcard[data-open] .flashTurn { transform: rotateY(-180deg); }
+
+/* Only transforms and opacity move, so the browser can animate without laying the page out again. */
+@media screen {
+  .flashTurn { transition: transform 460ms var(--sg-ease-glide); }
+  .flashcard { animation: card-deal 340ms var(--sg-ease-glide) backwards; animation-delay: calc(var(--i) * 38ms); }
+  .roundCard { animation: card-deal 260ms var(--sg-ease-glide) backwards; animation-delay: calc(var(--i) * 16ms); }
+  .castMap > i { transition: transform 380ms var(--sg-ease-glide); }
+  .roundPane dl, .roundSheet dl { animation: card-deal 220ms var(--sg-ease-glide); }
+  .roundFace:active, .gameStrip button:active { transform: scale(.98); }
+  .roundFace, .gameStrip button { transition: transform var(--sg-duration-fast) var(--sg-ease); }
+}
+/* Text keeps full contrast from the first frame. */
+@keyframes card-deal { from { transform: translateY(10px); } }
+@keyframes sheet-up { from { transform: translateY(100%); } }
+
+@media (max-width: 1180px) {
+  .topics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .flashTurn { min-height: 190px; }
+}
+@media (max-width: 760px) {
+  .evidence .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
+  .evidence .filters > .select { min-width: 0; overflow: clip; }
+  .evidence .filters > .select > span { white-space: normal; line-height: 1.2; }
+  .filters .matches { grid-column: 1 / -1; min-width: 0; white-space: normal; text-align: left; justify-content: space-between; }
+  .evidence :is(.toggle, .more), .evidence .filters > :is(.select, .matches) { min-height: 44px; }
+  .filters .toggle { justify-content: center; min-width: 0; padding-inline: 6px; border: 1px solid var(--sg-border-strong); }
+  .gameStrip { grid-auto-columns: 148px; padding-inline: 14px; scroll-padding-inline: 14px; scrollbar-width: none; }
+  .roundDeck { grid-template-columns: minmax(0, 1fr); padding-inline: 14px; }
+  .roundGroups ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .roundCard .pick { width: 44px; height: 44px; }
+
+  .guidance { padding-inline: 14px; }
+  .guideHead { align-items: stretch; flex-direction: column; }
+  .topicDecks button { flex: 1 1 auto; min-height: 44px; padding: 0 8px; }
+  /* Swipe between cards. The next one stays partly visible. */
+  .topics {
+    position: relative;
+    display: flex;
+    margin-inline: -14px;
+    padding-inline: 14px;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: 14px;
+    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+  }
+  .flashcard { flex: 0 0 min(86%, 340px); scroll-snap-align: center; }
+  .flashTurn { min-height: 240px; }
+
+  .roundSheet {
+    width: 100%;
+    max-width: none;
+    max-height: 90dvh;
+    margin: auto 0 0;
+    padding: 18px 16px max(16px, env(safe-area-inset-bottom));
+    overflow: hidden auto;
+    border-radius: 22px 22px 0 0;
+    touch-action: pan-y;
+  }
+  .roundSheet .close { min-width: 44px; min-height: 44px; }
+  .roundSheet .castMap { flex: none; }
+  .roundSheet dl > div { padding-block: 8px; font-size: 14px; }
+  .paneFoot { grid-template-columns: 48px 1fr 48px; }
+  .paneFoot > button { min-height: 48px; }
+  .roundSheet[open] { animation: sheet-up 300ms var(--sg-ease-glide); }
+}
+@media (forced-colors: active) {
+  .cells i, .castMap { forced-color-adjust: none; }
+  .roundCard[data-marked], .roundCard[data-current], .gameStrip [aria-pressed='true'], .topicDecks [aria-pressed='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}

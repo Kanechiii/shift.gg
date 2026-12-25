@@ -60,42 +60,36 @@ test('reduced motion stops every animation, smooth scroll and scripted transitio
   await expect(page.locator('.lightPass')).toHaveCSS('animation-name', 'none')
 })
 
-test('all twelve review questions are visible without scrolling a list', async ({ page }) => {
+test('all twelve questions sit in three decks of four', async ({ page }) => {
   for (const width of [1440, 1024, 820, 390, 320]) {
     await page.setViewportSize({ width, height: 860 })
     await page.goto('/')
-    const list = page.locator('.topics')
-    await expect(list.getByRole('button')).toHaveCount(12)
-    expect(await list.evaluate((el) => el.scrollHeight <= el.clientHeight + 1), 'questions at ' + width).toBe(true)
+    const seen = new Set<string>()
+    for (const deck of await page.locator('.topicDecks button').all()) {
+      await deck.click()
+      await expect(deck).toBeInViewport({ ratio: 1 })
+      const cards = page.locator('.flashFront span')
+      await expect(cards).toHaveCount(4)
+      for (const name of await cards.allTextContents()) seen.add(name)
+    }
+    expect(seen.size, 'questions at ' + width).toBe(12)
   }
 })
 
-test('evidence is a table with headings that never collide', async ({ page }) => {
+test('round cards are named lists grouped by game', async ({ page }) => {
   await page.goto('/')
-  const table = page.getByRole('table', { name: /Round evidence/ })
-  await expect(table.getByRole('columnheader')).toHaveCount(7)
-  for (const width of [390, 768, 820, 900, 1024, 1440]) {
-    await page.setViewportSize({ width, height: 900 })
-    await expect(table.getByRole('columnheader', { name: 'Cast origin' })).toHaveCount(1)
-    await expect(table.getByRole('row').nth(1).getByRole('cell')).toHaveCount(7)
-    if (width < 761) continue
-    const gaps = await table.getByRole('columnheader').evaluateAll((cells) => {
-      const text = cells.map((cell) => {
-        const range = document.createRange()
-        range.selectNodeContents(cell)
-        return range.getBoundingClientRect()
-      })
-      return text.slice(1).map((box, i) => box.left - text[i].right)
-    })
-    expect(Math.min(...gaps), 'heading gap at ' + width).toBeGreaterThanOrEqual(4)
-  }
+  const games = page.locator('.roundGroups').getByRole('region', { name: /^Game on Nov/ })
+  await expect(games).toHaveCount(2)
+  await expect(games.first().getByRole('listitem')).toHaveCount(11)
+  await expect(games.first().getByRole('listitem').first().getByRole('button')).toHaveAccessibleName(/Round 1 Won Nov 2 Inside area, Site A/)
 })
 
 test('evidence actions share a row and desktop columns end close together', async ({ page }) => {
   for (const width of [1280, 1440]) {
     await page.setViewportSize({ width, height: 900 })
     await page.goto('/')
-    const y = await page.locator('.evidenceActions button').evaluateAll((all) => all.map((el) => el.getBoundingClientRect().top))
+    const y = await page.locator('.evidence .filters > *').evaluateAll((all) => all.map((el) => el.getBoundingClientRect().top))
+    expect(y).toHaveLength(4)
     expect(Math.max(...y) - Math.min(...y)).toBeLessThan(2)
     await finishReflow(page)
     await settled(page)

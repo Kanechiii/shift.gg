@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test'
+import { ask } from './ask'
+import { topics } from '../src/questions'
 
 test('the latest game opens exactly its latest evidence and respects manual and single game limits', async ({
   page,
@@ -13,7 +15,7 @@ test('the latest game opens exactly its latest evidence and respects manual and 
   await page.getByRole('button', { name: 'Earlier games, 30 casts' }).click()
   await focus.getByRole('button', { name: 'Open 7 exceptions' }).press('Enter')
   await expect(page.getByTestId('evidence-count')).toHaveText('7 rounds')
-  await expect(page.locator('.eRow.row').filter({ hasText: 'Nov 16' })).toHaveCount(7)
+  await expect(page.locator('.roundCard').filter({ hasText: 'Nov 16' })).toHaveCount(7)
   await expect(page.getByLabel('Evidence type')).toHaveValue('Elsewhere')
   await page.locator('svg.arena g[aria-label]').first().press('Enter')
   await expect(focus).toContainText('Exploratory')
@@ -39,7 +41,7 @@ test('period consistency stays fixed while inspecting a layer and leaves manual 
   await expect(trend).toContainText(distance)
   const paper = page.getByTestId('print')
   await expect(paper).toContainText(distance)
-  await page.getByRole('button', { name: 'How consistent were casts?' }).click()
+  await ask(page, 'How consistent were casts?')
   await expect(page.locator('.finding')).toContainText(distance)
   await expect(paper).toContainText(distance)
   const text = await trend.innerText()
@@ -99,12 +101,12 @@ test('coaching questions open exact denominators, clear stale filters and make n
     ['How consistent were casts?', 'Check reliable casts', 40],
     ['How did loadouts compare?', 'Check known inventory', 42],
   ] as const) {
-    await q.getByRole('button', { name: topic }).click()
+    await ask(page, topic)
     await q.getByRole('button', { name: label }).press('Enter')
     await expect(page.getByTestId('evidence-count')).toHaveText(count + ' rounds')
     await expect(page.getByLabel('Inventory', { exact: true })).toHaveValue('All')
-    if (count === 10) await expect(page.locator('.eRow.row').filter({ hasText: 'Nov 16' })).toHaveCount(10)
-    if (count === 40) await expect(page.locator('.eRow.row').first()).toContainText('m from centre')
+    if (count === 10) await expect(page.locator('.roundCard').filter({ hasText: 'Nov 16' })).toHaveCount(10)
+    if (count === 40) await expect(page.locator('.roundPane')).toContainText(/From centre\d+\.\d m/)
     await page.getByRole('button', { name: 'Clear evidence group' }).click()
     await expect(page.getByTestId('evidence-count')).toHaveText('44 rounds')
   }
@@ -125,15 +127,14 @@ test('coaches can trace the supporting and contrary casts on a narrow screen wit
     ['Across other matches?', '3 higher, 0 tied, 0 lower', 'Check other matches', 30],
     ['What challenges the change?', '9 of 30 earlier', 'Review counterexamples', 12],
   ] as const) {
-    await q.getByRole('button', { name: topic }).press('Enter')
+    await ask(page, topic)
     await expect(q).toContainText(summary)
     await q.getByRole('button', { name: action }).press('Enter')
     await expect(count).toHaveText(total + ' rounds')
     await expect(page.getByLabel('Inventory', { exact: true })).toHaveValue('All')
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320)
   }
-  await page.getByRole('button', { name: 'Show more rounds' }).click()
-  const rows = page.locator('.eRow.row')
+  const rows = page.locator('.roundCard')
   await expect(rows.filter({ hasText: 'Elsewhere' })).toHaveCount(9)
   await expect(rows.filter({ hasText: 'Nov 16' }).filter({ hasText: 'Inside area' })).toHaveCount(3)
   expect(requests).toEqual([])
@@ -142,18 +143,18 @@ test('coaches can trace the supporting and contrary casts on a narrow screen wit
 test('ranked examples preserve pair order and all automatic advice clears on a manual area', async ({ page }) => {
   await page.goto('/')
   const q = page.getByRole('region', { name: 'Review questions' })
-  await q.getByRole('button', { name: 'What should we practise first?' }).click()
+  await ask(page, 'What should we practise first?')
   await q.getByRole('button', { name: 'Open ranked pairs' }).click()
-  const rows = page.locator('.eRow.row')
+  const rows = page.locator('.roundCard')
   await expect(rows).toHaveCount(6)
-  await expect(rows.locator('.roundCode')).toHaveText(['R04', 'R20', 'R15', 'R17', 'R19', 'R15'])
+  await expect(rows.locator('strong')).toHaveText(['Round 4', 'Round 20', 'Round 15', 'Round 17', 'Round 19', 'Round 15'])
   await expect(page.getByTestId('print')).toContainText('2026-11-02 R4')
   await page.locator('svg.arena g[aria-label]').first().press('Enter')
   await expect(page.getByRole('button', { name: 'Clear evidence group' })).toHaveCount(0)
   for (const topic of ['What challenges the change?', 'Across other matches?', 'How strong is the evidence?', 'What should we practise first?']) {
-    await q.getByRole('button', { name: topic }).click()
+    await ask(page, topic)
     await expect(q.locator('.finding')).toContainText('exploratory')
-    await expect(q.locator('.finding button')).toHaveCount(0)
+    await expect(q.locator('.finding .matches')).toHaveCount(0)
     await expect(page.getByTestId('print')).not.toContainText('2026-11-02 R4')
   }
 })
@@ -169,10 +170,13 @@ test('practice opens a time-matched pair without changing coach marks or drafts'
   await page.keyboard.press('Escape')
   await practice.getByRole('button', { name: 'Open practice pair' }).press('Enter')
   await expect(page.getByTestId('evidence-count')).toHaveText('2 rounds')
-  const rows = page.locator('.eRow.row')
-  await expect(rows.first()).toContainText('R04')
-  await expect(rows.last()).toContainText('R20')
-  await expect(rows.filter({ hasText: '14.6s' })).toHaveCount(2)
+  const rows = page.locator('.roundCard')
+  await expect(rows.first()).toContainText('Round 4')
+  await expect(rows.last()).toContainText('Round 20')
+  for (const row of await rows.all()) {
+    await row.locator('.roundFace').click()
+    await expect(page.locator('.roundPane')).toContainText('+14.6 s')
+  }
   await page.getByRole('button', { name: /Review brief/ }).click()
   await expect(page.getByRole('dialog').getByTestId('marked-round')).toHaveCount(1)
   await expect(page.getByLabel('Coach note')).toHaveValue('Check the team call.')
@@ -186,7 +190,7 @@ test('review brief separates suggested examples, marked rounds and notes on a si
   page,
 }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Could one cast change it?' }).click()
+  await ask(page, 'Could one cast change it?')
   await page.getByRole('button', { name: 'Pair examples' }).click()
   const note = 'Ask the team to recall the two calls independently.'
   await page.getByLabel('Coach note').fill(note)
@@ -225,7 +229,7 @@ test('review brief separates suggested examples, marked rounds and notes on a si
 test('brief drops suggested practice and automatic comparisons for a manual area', async ({ page }) => {
   await page.goto('/')
   await page.locator('svg.arena g[aria-label]').first().press('Enter')
-  await page.getByRole('button', { name: 'How consistent were casts?' }).click()
+  await ask(page, 'How consistent were casts?')
   const paper = page.getByTestId('print')
   await expect(paper).toContainText('Exploratory selection', { timeout: 1500 })
   await expect(paper).not.toContainText(/Practice topic|Median distance|range comparison unchanged/)
@@ -239,12 +243,10 @@ test('every fictional coaching question fits with the marked pair and disclaimer
   const note = 'Confirm who called the change before the next team review.'
   await page.getByLabel('Coach note').fill(note)
   await page.keyboard.press('Escape')
-  const topics = page.locator('.topics button')
-  await expect(topics).toHaveCount(12)
   const paper = page.getByTestId('print')
-  for (const button of await topics.all()) {
-    await button.click()
-    const topic = await button.innerText()
+  expect(Object.keys(topics)).toHaveLength(12)
+  for (const topic of Object.values(topics)) {
+    await ask(page, topic)
     await page.emulateMedia({ media: 'print' })
     await expect(paper.getByRole('heading', { name: topic, exact: true })).toBeVisible()
     await expect(paper).toContainText(note)
@@ -262,7 +264,7 @@ test('tied timing leaders open both bands and clear the previous evidence filter
   await page.getByLabel('Ability', { exact: true }).selectOption({ label: 'Orbit (Smoke)' })
   await page.getByLabel('Inventory', { exact: true }).selectOption('unknown')
   const q = page.getByRole('region', { name: 'Review questions' })
-  await q.getByRole('button', { name: 'When were casts recorded?' }).click()
+  await ask(page, 'When were casts recorded?')
   await expect(q).toContainText('tied at 12 of 24')
   await q.getByRole('button', { name: 'Review timing' }).press('Enter')
   await expect(page.getByTestId('evidence-count')).toHaveText('24 rounds')

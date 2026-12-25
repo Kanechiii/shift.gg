@@ -17,7 +17,7 @@ test('the dashboard uses slashed zeroes in controls, metrics and evidence', asyn
     })
   })
   expect(slash).toEqual([true, false])
-  for (const selector of ['.metric strong', '.periodOptions button', '.mapGuide', '.eRow', 'select']) {
+  for (const selector of ['.metric strong', '.periodOptions button', '.mapGuide', '.roundCard', 'select']) {
     await expect(page.locator(selector).first()).toHaveCSS('font-variant-numeric', /slashed-zero/)
   }
 })
@@ -52,7 +52,7 @@ test('agent portraits share dense positions and preserve individual cast targets
   }
 })
 
-test('desktop controls flank the map, with one action per row and every question in view', async ({ page }) => {
+test('desktop controls flank the map, with one action per row and every question deck in view', async ({ page }) => {
   await page.goto('/')
   const rail = page.locator('.toolbar')
   const map = page.locator('.mapCard')
@@ -70,7 +70,7 @@ test('desktop controls flank the map, with one action per row and every question
         !i || el.getBoundingClientRect().top >= buttons[i - 1].getBoundingClientRect().bottom - 1,
       ))).toBe(true)
     }
-    expect(await page.locator('.topics').evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true)
+    await expect(page.locator('.topicDecks button')).toHaveCount(3)
   }
 })
 

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { ask } from './ask'
 
 const period = (page: Page, label: string) =>
   page
@@ -48,8 +49,8 @@ test('switch periods at fixed scale, inspect matching evidence and preserve save
   await expect(page.locator('.metric strong')).toHaveText('30%')
   await page.getByRole('button', { name: 'Beyond 5 m 7' }).click()
   await expect(counts).toHaveText('7 rounds')
-  await expect(page.locator('.eRow.row')).toHaveCount(7)
-  await expect(page.locator('.eRow.row').filter({ hasText: 'Nov 16' })).toHaveCount(7)
+  await expect(page.locator('.roundCard')).toHaveCount(7)
+  await expect(page.locator('.roundCard').filter({ hasText: 'Nov 16' })).toHaveCount(7)
   await page.getByRole('button', { name: 'Clear game period' }).click()
   await expect(counts).toHaveText('16 rounds')
   await expect(pins).toHaveCount(40)
@@ -95,18 +96,17 @@ test('open the matching latest rounds from the variation question without a netw
   const requests: string[] = []
   page.on('request', (r) => requests.push(r.url()))
   const guidance = page.getByRole('region', { name: 'Review questions' })
-  const question = guidance.getByRole('button', { name: 'Outside the earlier range?' })
   await period(page, 'Earlier games').click()
-  await question.click()
+  await ask(page, 'Outside the earlier range?')
   await expect(guidance).toContainText('below')
   await guidance.getByRole('button', { name: 'Inspect 7 exceptions' }).click()
   await expect(page.getByTestId('evidence-count')).toHaveText('7 rounds')
-  await expect(page.locator('.eRow.row').filter({ hasText: 'Nov 16' })).toHaveCount(7)
+  await expect(page.locator('.roundCard').filter({ hasText: 'Nov 16' })).toHaveCount(7)
   await expect(period(page, 'Latest game')).toHaveAttribute('aria-pressed', 'true')
   await page.locator('svg.arena').getByRole('button').last().press('Enter')
-  await question.click()
+  await ask(page, 'Outside the earlier range?')
   await expect(guidance).toContainText('Manual area')
-  await expect(guidance.locator('.finding button')).toHaveCount(0)
+  await expect(guidance.locator('.finding .matches')).toHaveCount(0)
   expect(requests).toEqual([])
 })
 
@@ -114,7 +114,7 @@ test('the brief compares both periods on screen and on paper, even when one laye
   page,
 }) => {
   await period(page, 'Latest game').click()
-  await page.getByRole('button', { name: 'Outside the earlier range?' }).click()
+  await ask(page, 'Outside the earlier range?')
   await page.getByRole('button', { name: 'Pair examples' }).click()
   const note = 'Check coverage and compare the two rounds.'
   await page.getByLabel('Coach note').fill(note)
@@ -154,7 +154,7 @@ test('manual findings are qualified everywhere including the printed table', asy
   await page.locator('svg.arena').getByRole('button').last().press('Enter')
   const q = page.locator('.finding')
   await expect(q).toContainText(/exploratory/i)
-  await expect(q.locator('button')).toHaveCount(0)
+  await expect(q.locator('.matches')).toHaveCount(0)
   const paper = page.getByTestId('print')
   await expect(paper.locator('caption')).toContainText(/manual/i)
   await expect(paper).not.toContainText(
@@ -170,7 +170,7 @@ test('mobile period counts and evidence fields are accessible', async ({ page })
   await latest.click()
   await expect(page.locator('.periodRail').getByRole('status')).toHaveAccessibleName('Game period summary')
   expect(await page.locator('.periodRail').ariaSnapshot()).toContain('10 casts across 1 game')
-  const row = await page.locator('.eRow.row').first().ariaSnapshot()
+  const row = await page.locator('.roundCard').first().ariaSnapshot()
   for (const label of ['Side', 'Inventory', 'Cast origin']) expect(row).toContain(label)
 })
 

@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { referenceEnabled } from './reference'
+import { ask } from './ask'
 
 test.use({ serviceWorkers: 'block', trace: 'off', screenshot: 'off', video: 'off' })
 
@@ -51,9 +52,9 @@ test('authorized local review supports contrasting marked rounds and an unavaila
     const latest = await pins.count()
     expect(earlier > 0 && latest > 0 && earlier + latest === total).toBe(true)
     await expect(page.locator('svg.arena .floorPlan, svg.arena .areaName')).toHaveCount(0)
-    await page.getByRole('button', { name: 'Outside the earlier range?' }).click()
+    await ask(page, 'Outside the earlier range?')
     await expect(page.locator('.finding strong')).not.toBeEmpty()
-    await page.getByRole('button', { name: 'When were casts recorded?' }).click()
+    await ask(page, 'When were casts recorded?')
     await page.getByRole('button', { name: 'Review timing' }).click()
     await expect(page.getByRole('button', { name: 'Clear time filter' })).toBeVisible()
     await page.getByRole('button', { name: 'Pair examples', exact: true }).click()

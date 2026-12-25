@@ -429,14 +429,6 @@ main.frame .card.mapCard { background: var(--sg-surface-1); }
 }
 .bars[data-columns] strong { text-align: center; }
 .insight .trendDetails summary { color: var(--sg-interactive); font-weight: 560; }
-.frame .guidance .topics {
-  border-radius: 16px;
-  background: var(--sg-surface-2);
-  padding: 6px;
-}
-.frame .guidance .topics button:not([aria-pressed=true]) { border-color: transparent; background-color: transparent; }
-.guidance .topics button[aria-pressed=true] { background: var(--sg-surface-1); box-shadow: var(--sg-shadow-panel); }
-.guidance .finding { border: none; border-radius: 16px; }
 .frame footer { padding: 18px 0 22px; line-height: 1.5; }
 @media (max-width: 580px) {
   .frame .inventoryBars { gap: 6px; }

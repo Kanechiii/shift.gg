@@ -236,11 +236,11 @@ test('the first frame keeps the headline, finding and brief at full contrast', a
   await page.goto('/')
   // Freeze the opening frame without depending on processor speed or the display refresh rate.
   await page.addStyleTag({
-    content: '.metric, .findingCopy, .reviewCover h1, dialog[open] { animation-play-state: paused !important }',
+    content: '.metric, .flashcard, .roundCard, .reviewCover h1, dialog[open] { animation-play-state: paused !important }',
   })
   await show(page, 'Team')
   await show(page, 'Utility')
-  for (const selector of ['.reviewCover h1', '.metric', '.findingCopy']) {
+  for (const selector of ['.reviewCover h1', '.metric', '.flashcard', '.roundCard']) {
     await expect(page.locator(selector).first()).toHaveCSS('opacity', '1')
   }
   await brief(page).click()
