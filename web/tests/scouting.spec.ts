@@ -27,7 +27,7 @@ test('timing drill-down is reversible and keeps marks without changing the map s
   const timing = page.getByRole('region', { name: 'Cast timing' })
   await timing.getByRole('button').nth(1).click()
   await expect(page.getByTestId('evidence-count')).toHaveText('16 rounds')
-  await expect(page.getByRole('button', { name: /Centre on/ })).toHaveCount(40)
+  await expect(page.getByRole('button', { name: /Center on/ })).toHaveCount(40)
   await page.getByRole('button', { name: 'Clear time filter' }).click()
   await expect(page.getByTestId('evidence-count')).toHaveText('44 rounds')
   await expect(page.getByLabel('Mark round').first()).toBeChecked()
@@ -141,8 +141,8 @@ test('game history opens just that side and keeps the full analysis sample', asy
   await expect(page.getByTestId('evidence-count')).toHaveText('44 rounds')
 })
 
-test('review shortcuts keep filters and focus across all three detail views', async ({ page }) => {
-  for (const view of ['Utility', 'Operator', 'Compare']) {
+test('review shortcuts keep filters and focus in the Operator and Compare views', async ({ page }) => {
+  for (const view of ['Operator', 'Compare']) {
     await page.getByRole('button', { name: view, exact: true }).click()
     await expect(page.getByRole('heading', { level: 1 })).toBeInViewport()
     const jump = page.getByRole('group', { name: 'Jump to section' })
@@ -163,7 +163,7 @@ test('marked-only evidence is reversible and a chart opens its own rows', async 
   const marked = page.getByRole('button', { name: 'Marked only' })
   await marked.click()
   await expect(page.getByTestId('evidence-count')).toHaveText('1 round')
-  await page.getByRole('button', { name: 'Open 7 exceptions' }).click()
+  await page.getByRole('button', { name: 'Review the 7 exceptions' }).click()
   await expect(marked).toHaveAttribute('aria-pressed', 'false')
   await expect(page.getByTestId('evidence-count')).toHaveText('7 rounds')
   await page.getByRole('button', { name: 'Clear evidence filters' }).click()

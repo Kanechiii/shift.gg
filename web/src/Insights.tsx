@@ -1,6 +1,6 @@
 import { Fold } from './Fold'
 import { topics, type Topic, type Finding, type Link } from './questions'
-import { Timer, MessagesSquare, ChartColumn } from 'lucide-react'
+import { Timer, MessagesSquare, ChartColumn, ChevronDown } from 'lucide-react'
 import { pct, date, title, sideNames, ShareRing } from './Panels'
 import { gameKey, type Summary, type Match, type Filters } from './analyze'
 import type { timing, profile } from './scouting'
@@ -142,6 +142,14 @@ export function ReviewQuestions({
           Review questions
         </h2>
       </div>
+      {/* Twelve rows would push the answer off a phone screen. The list keeps every question one tap away. */}
+      <label className="select topicPicker">
+        <span>{topics[topic]}</span>
+        <ChevronDown className="chevron" size={14} />
+        <select aria-label="Review question" value={topic} onChange={(e) => choose(e.currentTarget.value as Topic)}>
+          {(Object.keys(topics) as Topic[]).map((key) => <option key={key} value={key}>{topics[key]}</option>)}
+        </select>
+      </label>
       <div className="topics">
         {(Object.keys(topics) as Topic[]).map((key) => (
           <button key={key} aria-pressed={topic === key} onClick={() => choose(key)}>

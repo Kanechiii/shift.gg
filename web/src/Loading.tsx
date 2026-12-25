@@ -12,7 +12,7 @@ export function ReviewLoading() {
           <i className="actionsSkeleton" aria-hidden="true" />
         </div>
       </header>
-      <main className="frame" aria-busy="true">
+      <main className="frame" data-view="Utility" aria-busy="true">
         <div className="reviewSkeleton" aria-hidden="true">
           <div className="titleRow cover reviewCover shimmer">
             <div className="teamBanner"><Mark /></div>
@@ -20,15 +20,12 @@ export function ReviewLoading() {
           </div>
           <div className="reviewStage tacticalStage">
             <div className="toolbar shimmer"><i /><i /><i /><i /></div>
-            <div className="leadFinding shimmer"><i className="stub" /></div>
-            <div className="workspace">
-              <div className="card loadingMap shimmer">
-                <i className="stub short" />
-                <div className="mapPlaceholder" />
+            <div className="stage">
+              <div className="say loadingCopy shimmer">
+                <i className="stub heading" /><i className="stub" /><i className="stub short" />
               </div>
-              <div className="card loadingCopy shimmer">
-                <i className="stub short" /><i className="stub heading" />
-                <i className="stub" /><i className="stub short" />
+              <div className="mapCard loadingMap shimmer">
+                <div className="mapPlaceholder" />
               </div>
             </div>
           </div>

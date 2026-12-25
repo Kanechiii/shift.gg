@@ -56,7 +56,7 @@ function takeClosest(before: ReturnType<typeof candidates>, after: ReturnType<ty
 }
 
 const prompts = {
-  within: 'Compare the two repeats. Ask teammates to recall each call independently, then practise a shared description.',
+  within: 'Compare the two repeats. Ask teammates to recall each call independently, then practice a shared description.',
   below: 'Compare the earlier inside cast with the latest outside cast. Was the change planned? Rehearse the team call.',
   above: 'Compare the earlier outside cast with the latest inside cast. What cue did the team use? Rehearse that call.',
 }

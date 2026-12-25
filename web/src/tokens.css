@@ -81,7 +81,8 @@
 
 /* Printing always uses the light palette. The page starts light even on dark systems. */
 @media screen {
-  :root[data-theme='dark'] {
+  /* The Utility stage stays dark in both themes, so it reads the same tokens. */
+  :root[data-theme='dark'], .stage {
     color-scheme: dark;
     --sg-bg: #0c1119;
     --sg-surface-0: #101721;

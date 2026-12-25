@@ -38,7 +38,7 @@ test('both team crests stay clear of match selection at tablet widths', async ({
       const filters = document.querySelector('.reviewCover .scope')!.getBoundingClientRect()
       return marks.every(mark => {
         const box = mark.getBoundingClientRect()
-        return box.left >= filters.right || box.bottom <= filters.top
+        return box.right <= filters.left || box.left >= filters.right || box.bottom <= filters.top
       })
     }), { message: 'Crest overlaps the filters at ' + width + 'px' }).toBe(true)
   }
@@ -139,7 +139,7 @@ test('compact comparison actions and review questions fit on one line at phone w
   await page.evaluate(() => document.fonts.ready)
   const actions = page.locator('.sectionLine button, .topics button')
   await expect(actions).toHaveCount(16)
-  for (const width of [320, 375, 390, 430, 480, 600]) {
+  for (const width of [320, 375, 390, 430, 480, 600, 641, 720]) {
     await page.setViewportSize({ width, height: 780 })
     const wrapped = await actions.evaluateAll((buttons) => buttons.filter((button) => {
       const text = [...button.childNodes].find((node) => node.nodeType === Node.TEXT_NODE && node.textContent?.trim())
@@ -214,5 +214,23 @@ test('chart lengths are accurate from the first frame during view changes', asyn
   for (const bar of await bars.all()) {
     const delta = await bar.evaluate((el) => Math.abs(el.getBoundingClientRect().width - parseFloat(getComputedStyle(el).width)))
     expect(delta).toBeLessThan(1)
+  }
+})
+
+test('the zoom buttons stay under the pointer when the cast details close', async ({ page }) => {
+  await page.goto('/')
+  for (const width of [390, 820, 1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 844 })
+    await finishReflow(page)
+    const fit = page.getByRole('button', { name: 'Fit map' })
+    await page.getByRole('button', { name: 'Zoom in' }).click()
+    const map = page.locator('svg.arena')
+    const offset = async () => (await fit.boundingBox())!.y - (await map.boundingBox())!.y
+    const rest = await offset()
+    await map.locator('g[tabindex]').first().focus()
+    await expect(page.locator('.tooltip')).toBeVisible()
+    expect(await offset(), width + 'px').toBeCloseTo(rest, 0)
+    await fit.click()
+    await expect(page.getByRole('button', { name: 'Zoom out' })).toBeDisabled()
   }
 })

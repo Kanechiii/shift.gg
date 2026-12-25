@@ -191,9 +191,9 @@ test('focus chooses the latest exceptions or repeats, and reports coverage separ
   expect(focus.headline).toContain('60–80%')
   expect(focus.coverage).toContain('40 of 44')
   expect(focus.coverage).toContain('4 games')
-  expect(focus.link).toMatchObject({ label: 'Open 7 exceptions', state: 'Elsewhere' })
+  expect(focus.link).toMatchObject({ label: 'Review the 7 exceptions', state: 'Elsewhere' })
   expect(reviewFocus(sample([...earlier, ...game(3, 10)])).link).toMatchObject({
-    label: 'Open 10 repeats',
+    label: 'Review the 10 repeats',
     state: 'Inside area',
   })
   const within = reviewFocus(sample([...earlier, ...game(3, 7)]))
