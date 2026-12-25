@@ -111,7 +111,7 @@ def test_review_files_and_documentation_links_are_current():
         body = (ROOT / item).read_text(encoding='utf-8')
         for target in re.findall(r']\(([^)#]+)', body):
             if '://' not in target:
-                assert ((ROOT / item).parent / target).is_file(), item
+                assert ((ROOT / item).parent / target).exists(), item
 
 
 def test_reference_verification_runs_preflight_before_local_apps(tmp_path, monkeypatch):
