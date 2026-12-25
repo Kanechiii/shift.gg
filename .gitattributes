@@ -1,5 +1,6 @@
 * text=auto
 /.githooks/* text eol=lf
+/desktop/icon.png binary
 /web/src/demo.json text eol=lf
 /web/src/cover.webp binary
 /web/src/agents.webp binary

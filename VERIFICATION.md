@@ -123,6 +123,10 @@ The development repository stays private. The following checks use synthetic fix
 
 On 18 December 2026, `npm audit` covered 112 packages and `pip-audit` checked 13 installed Python distributions, including pip. Neither reported a known advisory. Repeat both checks against the versions used for release. Repository alert panels were unavailable during this review.
 
+### Desktop packages
+
+On 25 December 2026 the Linux packages were built and checked on Ubuntu 24.04 with a virtual display. The installed `.deb` and the unpacked AppImage each opened four views, explained a wrong folder, kept marks when a switch was canceled, imported generated matches and stopped the local service afterwards. With the clock moved past the cutoff, the packaged service refused match data. See [Desktop packages](docs/desktop.md) for the other systems and what still needs a real computer.
+
 ### Before public release
 
 1. Have a second team member inspect a fresh source-only copy of the reviewed commit against `SOURCE_FILES.txt`. Check the artwork, fictional fixture, licenses, history and generated HTML. Record the commit and reviewer privately. Keep reports, local data, credentials, IDE state and development history out of the release copy.

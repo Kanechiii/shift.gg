@@ -24,6 +24,7 @@ PINS = {
     ".run/shift.gg Web Build.run.xml": "132a8f63e538493329cd5a720eff1419d6ec25037f5df841847675dd8a00b3b6",
     ".run/shift.gg Web Tests.run.xml": "0a3fe1531e80835d92e5957f2014e408440449fe88282e9604e06e5854e06195",
     ".aiignore": "71b4e2f573b1cb4512e6195b30fba594a94fdd7844f6327271dbb3a08cc0e673",
+    "desktop/icon.png": "628bbc2706e5167db8f2692a3bef4e2c257bc8c1c74028e6928aafba6868d89f",
     "web/src/demo.json": "c2804cbf43903f1a6fce25ffa19163219bc7935b84e8feab1d734642bf5d767b",
     "web/src/agents.webp": "7d41b937693d20a6c4613b24626340d64c94494d3fdb98d66c9331a8e179613c",
     "web/src/atlas.webp": "d01545be0d684bb21f2d01d98ec418bdaf8bb81d0ad447112b5570afc38d7bab",
@@ -66,6 +67,10 @@ RETIRED_PROFILES = {
 # Required and optional top-level fields in the few editable JSON files.
 CONFIG = {
     "schema/review.json": ({"type", "properties", "required"}, {"additionalProperties", "$schema", "$defs"}),
+    "desktop/package.json": (
+        {"name", "version", "private", "description", "author", "license", "homepage", "desktopName", "main",
+         "scripts", "devDependencies", "build"}, set()),
+    "desktop/package-lock.json": ({"lockfileVersion", "packages"}, {"name", "version", "requires"}),
     "web/package.json": ({"name", "private", "scripts", "dependencies"}, {"version", "type", "devDependencies"}),
     "web/package-lock.json": ({"lockfileVersion", "packages"}, {"name", "version", "requires"}),
     "web/tsconfig.json": ({"compilerOptions"}, {"include", "exclude", "files", "extends", "references"}),
@@ -73,8 +78,9 @@ CONFIG = {
 FILES = {
     ".gitignore", ".gitattributes", "README.md", "AGENTS.md", "AI_SHOWCASE.md",
     "SETUP.md", "SOURCE_FILES.txt", "LICENSE", "VERIFICATION.md", "THIRD_PARTY_NOTICES.txt",
-    "requirements.txt", "requirements-dev.txt", ".github/pull_request_template.md",
-    ".github/workflows/guard.yml", "tools/shift.gg.xml", "web/index.html",
+    "requirements.txt", "requirements-dev.txt", "requirements-desktop.txt", ".github/pull_request_template.md",
+    ".github/workflows/guard.yml", ".github/workflows/desktop.yml", "desktop/main.cjs", "desktop/smoke.cjs",
+    "tools/shift.gg.xml", "web/index.html",
     "web/playwright.config.ts", "web/vite.config.ts", *HOOKS, *CONFIG, *PINS,
 }
 SOURCE = re.compile(
