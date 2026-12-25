@@ -1,0 +1,215 @@
+/* The review brief. The dialog and the printed page share one structure. */
+dialog .sourceLine,
+article .sourceLine {
+  margin: 3px 0 0;
+  font-size: var(--sg-type-meta);
+}
+.briefClaim {
+  margin: 18px 0;
+}
+.briefClaim strong {
+  display: block;
+  font-size: var(--sg-type-workspace);
+  font-weight: 650;
+  line-height: var(--sg-leading-tight);
+  letter-spacing: -0.02em;
+}
+.briefRows {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr) max-content max-content;
+  column-gap: 14px;
+}
+.briefRows div {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+  align-items: center;
+  padding: 5px 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+.briefRows b {
+  font-weight: 500;
+}
+.briefRows strong,
+.briefRows span:not(.briefBar) {
+  text-align: right;
+}
+.briefBar {
+  background: var(--sg-surface-inset);
+  border-radius: 3px;
+}
+/* A border still prints when the browser leaves background colors out. */
+.briefBar i {
+  display: block;
+  border-top: 10px solid var(--sg-data-unknown);
+  border-radius: 3px;
+}
+[data-latest] .briefBar i {
+  border-color: var(--sg-data-focus);
+}
+[data-latest] b {
+  font-weight: 700;
+}
+[data-latest] b::after {
+  content: ' (latest)';
+}
+dialog .briefLimits,
+article .briefLimits {
+  font-size: var(--sg-type-meta);
+  color: var(--muted);
+}
+.briefRounds table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+  text-align: left;
+  overflow-wrap: normal;
+  font-variant-numeric: tabular-nums slashed-zero;
+}
+.briefRounds thead {
+  font-size: var(--sg-type-meta);
+  color: var(--muted);
+}
+.briefRounds th,
+.briefRounds td {
+  padding: 7px 10px 7px 0;
+  border-bottom: 1px solid var(--edge);
+}
+.briefRounds thead th {
+  font-weight: 500;
+}
+.briefRounds tbody th {
+  font-weight: 600;
+}
+.briefRounds :is(th, td):last-child {
+  padding-right: 0;
+}
+.removeMark {
+  width: 36px;
+  height: 36px;
+  color: var(--sg-text-secondary);
+  border-radius: var(--sg-radius-control);
+}
+.removeMark:hover {
+  color: var(--sg-error-text);
+  background: var(--sg-error-surface);
+}
+/* Possession stays on the printed page. A phone has no room for the column. */
+@media screen and (max-width: 480px) {
+  .briefRounds :is(th, td):nth-child(4) {
+    display: none;
+  }
+}
+article {
+  display: none;
+}
+@media print {
+  @page {
+    margin: 16mm;
+  }
+  body,
+  html {
+    background: white !important;
+    color: #111 !important;
+    color-scheme: light;
+  }
+  header,
+  main,
+  dialog,
+  dialog::backdrop {
+    display: none !important;
+  }
+  article[data-testid='print'] {
+    display: flex;
+    flex-direction: column;
+    color: #111;
+  }
+  article h1 {
+    margin: 0 0 14pt;
+    padding-bottom: 6pt;
+    border-bottom: 1.5pt solid #111;
+    font-size: 11pt;
+    letter-spacing: 0;
+  }
+  article h2 {
+    font-size: 15pt;
+  }
+  article h3 {
+    margin: 18pt 0 5pt;
+    font-size: 11.5pt;
+    break-after: avoid;
+  }
+  article p {
+    margin: 3pt 0;
+    color: #222;
+    font-size: 11pt;
+    line-height: 1.45;
+    break-inside: avoid;
+  }
+  article .sourceLine {
+    font-size: 9.5pt;
+  }
+  .briefClaim {
+    margin: 18pt 0 0;
+  }
+  .briefClaim strong {
+    font-size: 21pt;
+  }
+  .briefClaim p {
+    font-size: 12pt;
+  }
+  .briefRows div {
+    padding: 3.5pt 0;
+    font-size: 11pt;
+    break-inside: avoid;
+  }
+  .briefBar {
+    outline: 1px solid #ccc;
+  }
+  .briefBar i {
+    border-top-width: 11pt;
+  }
+  .briefRounds table {
+    font-size: 11pt;
+  }
+  .briefRounds thead {
+    color: #444;
+    font-size: 9.5pt;
+  }
+  .briefRounds tr {
+    break-inside: avoid;
+  }
+  .briefRounds th,
+  .briefRounds td {
+    padding-block: 5pt;
+    border-color: #ccc;
+  }
+  .briefNote {
+    padding-left: 10pt;
+    border-left: 3pt solid #111;
+    margin-top: 18pt;
+  }
+  .briefNote h3 {
+    margin-top: 0;
+  }
+  .printedNote {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  /* Method and legal text close the page, after everything a coach acts on. */
+  article .briefLimits {
+    order: 1;
+    margin-top: 20pt;
+    color: #444;
+    font-size: 8.5pt;
+  }
+  article footer {
+    order: 2;
+    break-inside: avoid;
+    padding: 4pt 0 0;
+    color: #444;
+    font-size: 8pt;
+    line-height: 1.35;
+  }
+}

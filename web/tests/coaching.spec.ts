@@ -39,11 +39,9 @@ test('period consistency stays fixed while inspecting a layer and leaves manual 
   await expect(trend).toContainText('Median distance')
   const distance = /Earlier .*placed.*2\.7 m.*Latest .*25\.0 m/
   await expect(trend).toContainText(distance)
-  const paper = page.getByTestId('print')
-  await expect(paper).toContainText(distance)
   await ask(page, 'How consistent were casts?')
   await expect(page.locator('.finding')).toContainText(distance)
-  await expect(paper).toContainText(distance)
+  await expect(page.getByTestId('print')).toContainText(distance)
   const text = await trend.innerText()
   await page.getByRole('button', { name: 'Latest game, 10 casts' }).click()
   await expect(trend).toHaveText(text, { useInnerText: true })
@@ -186,7 +184,7 @@ test('practice opens a time-matched pair without changing coach marks or drafts'
   await expect(page.getByRole('button', { name: 'Clear evidence group' })).toHaveCount(0)
 })
 
-test('review brief separates suggested examples, marked rounds and notes on a single A4 page', async ({
+test('the brief states one finding, then the rounds to watch and the note, on a single A4 page', async ({
   page,
 }) => {
   await page.goto('/')
@@ -197,23 +195,15 @@ test('review brief separates suggested examples, marked rounds and notes on a si
   const paper = page.getByTestId('print')
   for (const view of [page.getByRole('dialog'), paper]) {
     for (const text of [
-      '3 of 10 inside',
-      '60–80%',
+      'Usual Tripwire area used less often',
+      '3 of 10 casts in the latest game (30%). Earlier games ranged from 60% to 80%.',
       '20–40%',
-      'Timing spread',
-      'Median distance',
-      'Suggested practice examples',
-      'Nov 2, 2026, R4',
-      'Nov 16, 2026, R20',
-      '13,800',
-      '12 of 21',
-      '2 of 21',
-      '6 of 12',
-      'Small sample',
-      'Marked rounds (2)',
+      'Rounds to watch (2)',
     ]) {
       await expect(view).toContainText(text, { timeout: 1500 })
     }
+    // Detail that has its own view stays off the brief.
+    await expect(view).not.toContainText(/loadout|Possession|Median|Coverage/)
     const marks = view.getByTestId('marked-round')
     await expect(marks).toHaveCount(2)
     await expect(marks.first()).toContainText('Round 12')
@@ -226,15 +216,39 @@ test('review brief separates suggested examples, marked rounds and notes on a si
   expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(1)
 })
 
+test('the brief suggests a pair until the coach marks a round', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: /Review brief/ }).click()
+  for (const view of [page.getByRole('dialog'), page.getByTestId('print')]) {
+    await expect(view.getByTestId('suggested-round')).toHaveText([/Nov 2, Round 4.*14\.6 s.*Inside/, /Nov 16, Round 20.*14\.6 s.*Outside/])
+    await expect(view.getByTestId('marked-round')).toHaveCount(0)
+  }
+  await expect(page.getByRole('dialog')).toContainText('Mark rounds in Round evidence to replace these.')
+  await expect(page.getByTestId('print')).not.toContainText('Mark rounds')
+  await page.keyboard.press('Escape')
+  await page.getByLabel('Mark round').first().check()
+  await expect(page.getByTestId('print').getByTestId('suggested-round')).toHaveCount(0)
+  await expect(page.getByTestId('print').getByTestId('marked-round')).toHaveCount(1)
+})
+
+test('an unsettled comparison says so in plain words on the brief', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('Map', { exact: true }).selectOption('Forge')
+  const paper = page.getByTestId('print')
+  await expect(paper).toContainText('No clear change yet')
+  await expect(paper).toContainText('Moving one cast across the boundary could change how the latest game compares.')
+  await expect(paper).not.toContainText(/used (less|more) often/)
+  await expect(paper.getByTestId('suggested-round')).toHaveCount(0)
+})
+
 test('brief drops suggested practice and automatic comparisons for a manual area', async ({ page }) => {
   await page.goto('/')
   await page.locator('svg.arena g[aria-label]').first().press('Enter')
   await ask(page, 'How consistent were casts?')
   const paper = page.getByTestId('print')
   await expect(paper).toContainText('Exploratory selection', { timeout: 1500 })
-  await expect(paper).not.toContainText(/Practice topic|Median distance|range comparison unchanged/)
-  await expect(paper).toContainText('Manual area (Exploratory)')
-  await expect(paper).toContainText('13,800')
+  await expect(paper).not.toContainText(/Suggested|Median distance|usual area|used (less|more) often|\(latest\)/i)
+  await expect(paper).toContainText('Casts inside the manual area')
 })
 
 test('every fictional coaching question fits with the marked pair and disclaimer on A4', async ({ page }) => {
@@ -248,7 +262,7 @@ test('every fictional coaching question fits with the marked pair and disclaimer
   for (const topic of Object.values(topics)) {
     await ask(page, topic)
     await page.emulateMedia({ media: 'print' })
-    await expect(paper.getByRole('heading', { name: topic, exact: true })).toBeVisible()
+    await expect(paper.getByRole('heading', { name: topic === topics.area ? 'What to check' : topic, exact: true })).toBeVisible()
     await expect(paper).toContainText(note)
     await expect(paper.locator('footer')).toBeVisible()
     const pdf = await page.pdf({ format: 'A4' })

@@ -244,7 +244,7 @@ function timingComparison({ earlierTimes, latest, small, gaps }: Periods) {
   return `Latest median ${time.toFixed(1)} s, ${relation} the range of earlier game medians (${span} s). `
 }
 
-export function consistencyText(periods: Periods) {
+function consistencyText(periods: Periods) {
   const { earlier, latest } = periods
   const spread = (x: number | null) => (x == null ? 'unavailable' : spreadLabel(x))
   return `Timing spread ${spread(earlier.timeSpread)} → ${spread(latest.timeSpread)}. Median distance ${distanceLabel(periods)}.`

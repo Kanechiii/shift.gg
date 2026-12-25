@@ -516,15 +516,6 @@
     column-gap: 5px;
   }
 }
-@media print {
-  article footer {
-    break-inside: avoid;
-    color: #444;
-    font-size: 9pt;
-    padding: 12pt 0 0;
-  }
-}
-
 .unavailable [role='alert'] svg {
   color: var(--sg-warning);
 }
@@ -609,26 +600,6 @@
   .toolbar.operatorToolbar .select:nth-child(2) {
     grid-column: 2 / 3;
   }
-}
-
-dialog .markedRound {
-  display: flow-root;
-  padding: 10px 12px;
-  background: var(--sg-surface-inset);
-  border-inline-start: 2px solid var(--sg-interactive);
-  border-radius: var(--sg-radius-compact);
-}
-.removeMark {
-  float: right;
-  width: 36px;
-  height: 36px;
-  margin-left: var(--sg-space-2);
-  color: var(--sg-text-secondary);
-  border-radius: var(--sg-radius-control);
-}
-.removeMark:hover {
-  color: var(--sg-error-text);
-  background: var(--sg-error-surface);
 }
 
 /* The Operator view uses every round. Compare uses located casts in each group. */
