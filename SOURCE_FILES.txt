@@ -56,6 +56,7 @@ web/index.html
 web/package-lock.json
 web/package.json
 web/playwright.config.ts
+web/src/Brief.tsx
 web/src/Coaching.tsx
 web/src/CoverArt.tsx
 web/src/Deck.tsx
@@ -78,6 +79,7 @@ web/src/agents.webp
 web/src/analyze.test.ts
 web/src/analyze.ts
 web/src/atlas.webp
+web/src/brief.css
 web/src/cards.css
 web/src/coaching.css
 web/src/coaching.test.ts

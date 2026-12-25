@@ -6,7 +6,7 @@ async function layout(page: Page, width: number) {
     const out: string[] = []
     if (document.documentElement.scrollWidth > w) out.push('page')
     for (const el of document.querySelectorAll<HTMLElement>(
-      'header,.card,.gridrow,.flowButtons,.finding,dialog,button,.evTitle,.topicDecks,.trend,.periodRail,.periodOptions,.periodReport,.titleRow,.scope,.roundCard,.roundDeck,.roundPane,.filters,.plot,.practiceRounds,.loadoutRate',
+      'header,.card,.gridrow,.flowButtons,.finding,dialog,button,.evTitle,.topicDecks,.trend,.periodRail,.periodOptions,.briefRows,.briefRounds,.titleRow,.scope,.roundCard,.roundDeck,.roundPane,.filters,.plot,.practiceRounds,.loadoutRate',
     )) {
       const b = el.getBoundingClientRect()
       if (!b.width || !b.height) continue

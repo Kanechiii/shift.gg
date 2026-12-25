@@ -23,7 +23,7 @@ In five fresh offline Chromium sessions, both paths produced identical marked ro
 
 In a read-only review, Junie flagged a case where the headline could say **100%** even though the latest game had no usable positions. We reproduced it with three fictional earlier casts inside the area and two latest casts missing their coordinates.
 
-The three earlier casts could tell us where to draw the circle. They could tell us nothing about whether the team used it again. Now the latest share shows a dash, the printed brief says **0/2 reliable**, and the suggested action disappears. A [Chromium regression](web/tests/plots.spec.ts) checks all three outcomes.
+The three earlier casts could tell us where to draw the circle. They could tell us nothing about whether the team used it again. Now the latest share shows a dash, the printed brief says **0 of 2 located**, and the suggested action disappears. A [Chromium regression](web/tests/plots.spec.ts) checks all three outcomes.
 
 Junie also spotted a tie in the timing review. Two time bands had 12 casts each. The link opened only the first 12. [The regression](web/tests/coaching.spec.ts) checks that both bands open in round order and clearing the filter restores all 33 rounds.
 
@@ -40,7 +40,7 @@ We used Codex to build a [reproducible check](tools/review_lab.py) for PyCharm. 
 
 At three metres, four earlier casts and two latest casts fell outside the smaller circle. The latest share remained lower at every radius we tried. That gives a coach a reason to review the placements. It leaves the team's intent open.
 
-Then we repeated Junie's question on this larger example. We withheld all ten latest positions in memory. SQLite returned no percentage. The dashboard showed a dash and hid **Pair examples**. The brief read **0/11 reliable**. Why eleven? Ten rounds had a cast with a missing position and one had no recorded cast. The brief measures coverage across eligible rounds. The inventory check still counted four Operator rounds out of eleven.
+Then we repeated Junie's question on this larger example. We withheld all ten latest positions in memory. SQLite returned no percentage. The dashboard showed a dash and hid **Pair examples**. The brief read **0 of 11 located**. Why eleven? Ten rounds had a cast with a missing position and one had no recorded cast. The brief measures coverage across eligible rounds. The inventory check still counted four Operator rounds out of eleven.
 
 ## PyCharm caught a problem in our checking tool
 

@@ -90,7 +90,7 @@ test('coach questions change with the evidence and never send a request', async 
   expect(outbound).toEqual([])
 })
 
-test('the brief carries team totals, chosen question, evidence, cautions and the coach note to paper', async ({
+test('the brief carries the finding, chosen question, evidence, cautions and the coach note to paper', async ({
   page,
 }) => {
   await ask(page, 'When were casts recorded?')
@@ -99,20 +99,16 @@ test('the brief carries team totals, chosen question, evidence, cautions and the
   const paper = page.getByTestId('print')
   await page.getByLabel('Coach note').fill('Review the two examples independently.')
   for (const text of [
-    'Team summary',
-    '10 games',
-    '220 rounds',
-    '53 of 110',
-    '24 of 40',
+    'Meridian Defense, Vesper Tripwire',
+    '40 of 44 rounds have a located cast',
     'When were casts recorded?',
-    '14 of 42',
-    'Unknown inventory, 2 rounds',
-    'Estimated cast origins only',
+    '24 of 40 qualifying casts',
+    'Positions are estimates. Counts cannot establish cause.',
   ]) {
     await expect(modal).toContainText(text)
     await expect(paper).toContainText(text)
   }
-  await expect(modal.getByTestId('marked-round').first()).toContainText('loadout')
+  await expect(modal.getByTestId('marked-round').first()).toContainText('Won')
   await page.emulateMedia({ media: 'print' })
   await expect(paper).toBeVisible()
   await expect(page.locator('header')).toBeHidden()

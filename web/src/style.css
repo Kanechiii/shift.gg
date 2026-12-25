@@ -149,8 +149,7 @@ nav,
 .comparisonInfo,
 .opHead b,
 .gridrow button span:first-child,
-.matchChoice,
-.briefRows div {
+.matchChoice {
   display: flex;
   align-items: center;
 }
@@ -477,8 +476,7 @@ select option {
 .coverage,
 .evTitle,
 .sectionLine,
-.opIntro,
-.briefRows div {
+.opIntro {
   justify-content: space-between;
   gap: 12px;
 }
@@ -1165,12 +1163,6 @@ article p {
 dialog .select {
   margin: 8px 0;
 }
-.briefRows div {
-  margin: 7px 0;
-  font-size: 13px;
-  border-bottom: 1px solid var(--edge);
-  padding-bottom: 6px;
-}
 .note {
   display: block;
   font-size: 13px;
@@ -1204,9 +1196,6 @@ textarea::placeholder {
 }
 .dialogHint {
   margin: 12px 0 0;
-}
-article {
-  display: none;
 }
 @media screen {
   dialog[open] {
@@ -1621,42 +1610,6 @@ article {
   .periodOptions button[aria-pressed='true'] {
     outline: 2px solid Highlight;
     outline-offset: -2px;
-  }
-}
-@media print {
-  @page {
-    margin: 17mm;
-  }
-  body,
-  html {
-    background: white !important;
-    color: #111 !important;
-    color-scheme: light;
-  }
-  header,
-  main,
-  dialog,
-  dialog::backdrop {
-    display: none !important;
-  }
-  article {
-    display: block;
-  }
-  article p,
-  article div {
-    color: #222 !important;
-    font-size: 11pt;
-  }
-  .printedNote {
-    white-space: pre-wrap;
-    overflow-wrap: anywhere;
-  }
-  article h1 {
-    font-size: 24pt;
-    margin-bottom: 16px;
-  }
-  article p {
-    break-inside: avoid;
   }
 }
 /* Honor the system setting everywhere. A browser drops a whole rule for one unknown pseudo-element,

@@ -120,50 +120,6 @@ export function takeaway(s: Summary) {
     ').'
   )
 }
-export function PeriodReport({ periods, manual }: { periods: Periods; manual: boolean }) {
-  const { earlier, latest, change, range, small } = periods
-  return (
-    <table className="periodReport">
-      <caption>
-        {manual && 'Manual area (Exploratory), '}All selected games. Median time from round start
-      </caption>
-      <thead>
-        <tr>
-          <th scope="col">Period</th>
-          <th scope="col">Inside</th>
-          <th scope="col">Coverage</th>
-          <th scope="col">Median</th>
-        </tr>
-      </thead>
-      <tbody>
-        {[earlier, latest].map((group, index) => (
-          <tr key={index}>
-            <th scope="row">{index === 0 ? 'Earlier' : 'Latest'}</th>
-            <td>
-              {group.hits} of {group.points.length} <b>{Math.round(group.rate)}%</b>
-              <span aria-hidden="true">
-                <i style={{ width: group.rate + '%' }} />
-              </span>
-            </td>
-            <td>
-              {group.points.length} of {group.eligible}
-            </td>
-            <td>{group.median.toFixed(1)} s</td>
-          </tr>
-        ))}
-      </tbody>
-      <tfoot>
-        <tr>
-          <td colSpan={4}>
-            {!manual && 'Area change ' + changeLabel(change) + ', '}Earlier range {rangeLabel(range)}
-            {small && ', Small sample'}
-          </td>
-        </tr>
-      </tfoot>
-    </table>
-  )
-}
-
 function LatestCoverage({
   s,
   open,

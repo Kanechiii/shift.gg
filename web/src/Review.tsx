@@ -36,14 +36,15 @@ import {
 } from 'lucide-react'
 import { abilities, analyze, defaults, gameKey, perspective, pool, selected, uniq } from './analyze'
 import type { Filters, Match } from './analyze'
-import { Compare, Operator, Utility, PeriodReport, date, title, takeaway, sideNames } from './Panels'
+import { Compare, Operator, Utility, date, title } from './Panels'
 import { periodLabels, splitGames, type Period } from './periods'
 import { contrast, practice } from './contrast'
 import type { Review, Round, Side } from './model'
-import { overview, timing, profile, facts, type EvidenceGroup } from './scouting'
-import { Loadouts, LoadoutBrief, PracticeTopic, PracticeBrief } from './Coaching'
-import { consistencyText, questions, reviewFocus, topics, type Topic } from './questions'
+import { overview, timing, profile, type EvidenceGroup } from './scouting'
+import { Loadouts, PracticeTopic } from './Coaching'
+import { questions, reviewFocus, type Topic } from './questions'
 import { CastTiming, Possession, ReviewQuestions } from './Insights'
+import { BriefRounds, BriefSummary } from './Brief'
 import { TeamOverview } from './Overview'
 import { arrange, GameStrip, inventoryLabels, nextPage, orders, RoundDeck, type Order } from './Rounds'
 import { JumpMenu } from './JumpMenu'
@@ -352,154 +353,20 @@ export function ReviewPage({
     mark(removing ? selectedKeys.filter((k) => k !== key) : [...selectedKeys, key])
   }
   // Print and the editor share this analysis. Switching a visible layer, marking a row or
-  // typing a note should not rebuild the tables for the full selection.
+  // typing a note should not rebuild it.
   const briefSummary = useMemo(() => (
-    <>
-      <div className="sourceLine">
-        {local ? 'Local data. Keep private' : 'Fictional data'}, {event && event + ', '}
-        {team}, Patch {f.patch}, {f.focused ? 'One game on ' + f.focused.label :
-          f.matches.length + (f.matches.length === 1 ? ' match' : ' matches')}
-      </div>
-      <h3>Team summary</h3>
-      <p>
-        {totals.games} {totals.games === 1 ? 'game' : 'games'} across {totals.maps.length}{' '}
-        {totals.maps.length === 1 ? 'map' : 'maps'}, {totals.results.total} rounds. Round wins,{' '}
-        {totals.results.known ? totals.results.yes + ' of ' + totals.results.known : 'Unavailable'}. Attack
-        plants {totals.plants.known ? totals.plants.yes + ' of ' + totals.plants.known : 'Unavailable'}. Mean
-        team loadout {totals.loadout.mean?.toLocaleString('en-US') ?? 'Unavailable'} ({totals.loadout.known}{' '}
-        observed).
-      </p>
-      {review.warnings.length > 0 && <p>{warningText}</p>}
-      <h3>
-        {title(f.map)} on {sideNames[f.side]},{' '}
-        {f.ability ? title(f.agent) + ' ' + title(f.ability) : 'No ability selected'}
-      </h3>
-      <p>
-        <b>{focus.headline}.</b>{' '}
-        {!s.center || (!s.manual && !s.heldOut) ? takeaway(s) : focus.reason}{' '}
-        {topic !== 'quality' && findings.quality.answer}
-      </p>
-      <p>
-        {periods
-          ? (f.manual ? 'Manual area (Exploratory)' : 'Automatic area') +
-            ', 5 m radius, ' +
-            s.hits +
-            ' of ' +
-            s.points.length +
-            ' qualifying rounds inside across all selected games. '
-          : ''}
-        {s.points.length > 0 &&
-          'Cast timing, ' + bands.map((b) => b.label + ' (' + b.rows.length + ')').join(', ')}
-      </p>
-      {periods && <PeriodReport periods={periods} manual={s.manual} />}
-      {periods && !s.manual && topic !== 'consistency' && (
-        <p>Earlier → latest, {consistencyText(periods)}</p>
-      )}
-      <div className="briefRows">
-        {s.matches.map((m) => (
-          <div key={gameKey(m)}>
-            <b>
-              {date(m.date, true)}
-              {m.suffix}
-            </b>
-            <span>
-              {s.center && m.qualified
-                ? m.hits + ' of ' + m.qualified + ' inside'
-                : m.eligible
-                  ? m.qualified + ' of ' + m.eligible + ' reliable'
-                  : 'No eligible rounds'}
-            </span>
-          </div>
-        ))}
-      </div>
-      <h3>{topics[topic]}</h3>
-      <p>
-        {findings[topic].answer} {findings[topic].advice}
-      </p>
-      {plan && <PracticeBrief plan={plan} />}
-      <h3>Possession and utility</h3>
-      <p>
-        {stats.possession.known
-          ? 'Operator present in ' +
-            stats.possession.yes +
-            ' of ' +
-            stats.possession.known +
-            ' known rounds at buy end.'
-          : 'Possession unavailable.'}{' '}
-        Purchases are unverified.
-      </p>
-      {inventoryStates.map(([key, text]) => {
-        const g = s.groups[key as keyof typeof labels]
-        const wins = stats.outcomes[key as keyof typeof labels]
-        return (
-          <p key={key}>
-            {text}, {g.total} rounds,{' '}
-            {wins.known ? wins.yes + ' of ' + wins.known + ' won' : 'results unavailable'},{' '}
-            {g.eligible ? g.qualified + ' of ' + g.eligible + ' coverage' : 'no eligible casts'}
-            {s.center && g.qualified ? ', ' + g.hits + ' of ' + g.qualified + ' inside' : ''}
-          </p>
-        )
-      })}
-      {(['with', 'without'] as const).map((k) => {
-        const g = s.groups[k]
-        return (
-          g.dominant && (
-            <p key={k}>
-              {labels[k]}, {date(g.dominant.date)}
-              {g.dominant.suffix} supplied {g.dominant.hits} of {g.hits} in-area casts.
-            </p>
-          )
-        )
-      })}
-      <LoadoutBrief economy={stats.economy} />
-      <p className="caution">
-        {s.label === 'Insufficient coverage'
-          ? 'Operator comparison unavailable. '
-          : s.warning
-            ? 'Operator comparison, ' + s.warning + '. '
-            : ''}
-        Estimated cast origins only. Unknown inventory is separate. These counts cannot establish cause.
-      </p>
-    </>
-  ), [local, source, event, team, f, totals, review.warnings, warningText, focus, s, topic, findings, periods, bands, plan, stats])
-  const brief = (editable: boolean) => (
-    <>
-      {briefSummary}
-      <h3>Marked rounds ({marked.length})</h3>
-      {pair && pair.every((e) => selectedKeys.includes(e.round.key)) && (
-        <p>
-          The pair shows the first repeat from the earlier game with the most hits and the latest game’s first
-          exception.
-        </p>
-      )}
-      {!marked.length && <p>Mark contrasting rounds in Round evidence to add them here.</p>}
-      {marked.map((e, index) => (
-        <p className="markedRound" data-testid="marked-round" key={e.round.key}>
-          {editable && (
-            <button
-              className="removeMark"
-              title="Remove from brief"
-              aria-label={`Remove ${date(e.round.date)}${e.suffix} round ${e.round.number} from brief`}
-              onClick={(event) => {
-                const body = event.currentTarget.closest('dialog')
-                toggle(e.round.key)
-                requestAnimationFrame(() => {
-                  const remaining = body?.querySelectorAll<HTMLButtonElement>('.removeMark')
-                  const next = remaining?.[index] ?? remaining?.[index - 1] ?? body?.querySelector('textarea')
-                  next?.focus()
-                })
-              }}
-            >
-              <X size={16} aria-hidden="true" />
-            </button>
-          )}
-          {date(e.round.date)}
-          {e.suffix}, Round {e.round.number}, {e.state}, {labels[e.round.inventory]}, {facts(e.round)}
-          {e.cast?.point && ' at +' + e.cast.second.toFixed(1) + 's'}
-        </p>
-      ))}
-    </>
-  )
+    <BriefSummary s={s} f={f} team={team} event={event} local={local} span={range} focus={focus}
+      periods={periods} topic={topic} finding={findings[topic]} warnings={warningText} />
+  ), [s, f, team, event, local, range, focus, periods, topic, findings, warningText])
+  function removeMark(key: string, button: HTMLButtonElement, index: number) {
+    const body = button.closest('dialog')
+    toggle(key)
+    requestAnimationFrame(() => {
+      const remaining = body?.querySelectorAll<HTMLButtonElement>('.removeMark')
+      const next = remaining?.[index] ?? remaining?.[index - 1] ?? body?.querySelector('textarea')
+      next?.focus()
+    })
+  }
   const props = { s, f, inspect, local, looks }
   const excluded = Object.entries(
     scope.rows.reduce<Record<string, number>>((out, e) => {
@@ -1127,7 +994,8 @@ export function ReviewPage({
             </>
           ) : (
             <>
-              {brief(true)}
+              {briefSummary}
+              <BriefRounds marked={marked} plan={plan} remove={removeMark} />
               <label className="note">
                 Coach note
                 <textarea
@@ -1147,12 +1015,13 @@ export function ReviewPage({
       )}
       <article data-testid="print">
         <h1>shift.gg review brief</h1>
-        {brief(false)}
+        {briefSummary}
+        <BriefRounds marked={marked} plan={plan} />
         {note && (
-          <>
+          <section className="briefNote">
             <h3>Coach note</h3>
             <p className="printedNote">{note}</p>
-          </>
+          </section>
         )}
         <Disclaimer />
       </article>

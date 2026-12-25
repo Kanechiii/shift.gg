@@ -110,7 +110,7 @@ test('open the matching latest rounds from the variation question without a netw
   expect(requests).toEqual([])
 })
 
-test('the brief compares both periods on screen and on paper, even when one layer is active', async ({
+test('the brief sets the latest game against each earlier one on screen and on paper, even when one layer is active', async ({
   page,
 }) => {
   await period(page, 'Latest game').click()
@@ -119,19 +119,16 @@ test('the brief compares both periods on screen and on paper, even when one laye
   const note = 'Check coverage and compare the two rounds.'
   await page.getByLabel('Coach note').fill(note)
   for (const view of [page.getByRole('dialog'), page.getByTestId('print')]) {
-    const table = view.locator('table.periodReport')
-    await expect(table).toContainText('All selected games')
-    const earlier = table.locator('tbody tr').first()
-    const latest = table.locator('tbody tr').last()
-    for (const text of ['Earlier', '21 of 30', '70%', '30 of 33', '8.8 s'])
-      await expect(earlier).toContainText(text)
-    for (const text of ['Latest', '3 of 10', '30%', '10 of 11', '10.6 s']) await expect(latest).toContainText(text)
-    await expect(view).toContainText('−40 pp')
+    await expect(view.locator('.briefRows div')).toHaveText([
+      /Nov 2.*7 of 10.*70%/, /Nov 6.*8 of 10.*80%/, /Nov 12.*6 of 10.*60%/, /Nov 16.*3 of 10.*30%/,
+    ])
+    await expect(view.locator('[data-latest]')).toHaveCount(1)
+    await expect(view.locator('[data-latest]')).toContainText('Nov 16')
     await expect(view.getByTestId('marked-round')).toHaveCount(2)
   }
   await page.keyboard.press('Escape')
   await page.emulateMedia({ media: 'print' })
-  await expect(page.getByTestId('print').getByRole('table')).toBeVisible()
+  await expect(page.getByTestId('print').locator('.briefRows')).toBeVisible()
   await expect(page.getByTestId('print')).toContainText(note)
   const pdf = await page.pdf({ format: 'A4' })
   expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(1)
@@ -140,25 +137,25 @@ test('the brief compares both periods on screen and on paper, even when one laye
 test('the brief labels exploratory results and removes stale comparisons for one game', async ({ page }) => {
   const paper = page.getByTestId('print')
   await page.locator('svg.arena').getByRole('button').last().press('Enter')
-  await expect(paper).toContainText('Manual area (Exploratory)')
+  await expect(paper).toContainText('Exploratory selection')
   await page.getByRole('button', { name: '4 matches' }).click()
   const boxes = page.getByRole('dialog').getByRole('checkbox')
   for (let i = 3; i > 0; i--) await boxes.nth(i).uncheck()
   await page.getByRole('button', { name: 'Done' }).click()
-  await expect(paper.locator('.periodReport')).toHaveCount(0)
+  await expect(paper.locator('[data-latest]')).toHaveCount(0)
   await expect(paper).not.toContainText('Exploratory')
   await expect(paper).toContainText('Choose two games')
 })
 
-test('manual findings are qualified everywhere including the printed table', async ({ page }) => {
+test('manual findings are qualified everywhere including the printed games', async ({ page }) => {
   await page.locator('svg.arena').getByRole('button').last().press('Enter')
   const q = page.locator('.finding')
   await expect(q).toContainText(/exploratory/i)
   await expect(q.locator('.matches')).toHaveCount(0)
   const paper = page.getByTestId('print')
-  await expect(paper.locator('caption')).toContainText(/manual/i)
+  await expect(paper.locator('.briefGames h3')).toContainText(/manual/i)
   await expect(paper).not.toContainText(
-    /rose from|fell from|held at|Area change|recent observations were inside/,
+    /used (less|more) often|rose from|fell from|held at|Area change|recent observations were inside/,
   )
   await expect(page.locator('.trend')).not.toContainText(' pp')
 })

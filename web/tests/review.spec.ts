@@ -74,8 +74,8 @@ test('mark contrasting rounds by origin, print both and restore the automatic ar
   await page.getByRole('button', { name: /Review brief/ }).click()
   const rows = page.getByRole('dialog').getByTestId('marked-round')
   await expect(rows).toHaveCount(2)
-  await expect(rows.filter({ hasText: 'Inside area' })).toHaveCount(1)
-  await expect(rows.filter({ hasText: 'Elsewhere' })).toHaveCount(1)
+  await expect(rows.filter({ hasText: 'Inside' })).toHaveCount(1)
+  await expect(rows.filter({ hasText: 'Outside' })).toHaveCount(1)
   await page.evaluate(() => {
     window.print = () => {
       document.title = 'Printed'
