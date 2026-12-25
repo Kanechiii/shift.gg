@@ -8,17 +8,26 @@
 /* Team totals read as one metric strip: label, value, then its denominator. */
 .teamTotals {
   gap: 0;
-  padding: 0;
+  padding: 4px;
 }
-.teamTotals > div {
+.teamTotals > .total {
+  display: block;
+  text-align: left;
+  line-height: 1.4;
+  background: transparent;
+  font-weight: 560;
+  border-radius: calc(var(--sg-radius-surface) - 4px);
   min-width: 0;
   padding: 20px var(--sg-panel-inset);
-  border-left: 1px solid var(--edge);
 }
-.teamTotals > div:first-child {
-  border-left: 0;
+.teamTotals > .total:is(:hover, [aria-describedby]) {
+  background: var(--sg-selected);
+  box-shadow: none;
 }
-.teamTotals div,
+.teamTotals > .total:focus-visible {
+  outline-offset: -2px;
+}
+.teamTotals .total,
 .teamGrid p,
 .keyRow,
 .historyGame span,
@@ -51,11 +60,12 @@
 .teamGrid .gridrow {
   overflow-wrap: anywhere;
 }
-.teamGrid .gridrow button:last-child i,
+.teamGrid .gridrow .bar i,
 .strip .win,
 .keyRow span:first-child:before {
-  background: var(--sg-data-other);
+  background: var(--sg-result-won);
 }
+.strip .win { height: 12px; }
 .history {
   padding: 22px var(--sg-panel-inset);
   overflow-wrap: anywhere;
@@ -87,14 +97,18 @@
 }
 .strip .loss,
 .keyRow span:nth-child(2):before {
-  background: var(--sg-data-focus);
+  background: var(--sg-result-lost);
+  height: 5px;
 }
 .historyGame {
   padding: 12px 0;
   border-top: 1px solid var(--edge);
   font-size: 13px;
 }
-.historyGame > div:first-child {
+.historyGame > summary {
+  display: flex;
+  align-items: center;
+  cursor: pointer;
   flex-wrap: wrap;
   gap: 3px 10px;
 }
@@ -105,9 +119,13 @@
   margin-top: 7px;
   gap: 2px;
 }
+.strip {
+  height: 12px;
+}
 .strip i {
   flex: 1;
-  height: 10px;
+  align-self: flex-end;
+  height: 2px;
   background: var(--sg-data-unknown);
   border-radius: 2px;
 }
@@ -115,7 +133,7 @@
   .teamGrid {
     grid-template-columns: minmax(0, 1fr);
   }
-  .teamTotals > div {
+  .teamTotals > .total {
     padding: 18px;
   }
 }
@@ -123,26 +141,20 @@
   .teamTotals {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .teamTotals > div:nth-child(odd) {
-    border-left: 0;
-  }
-  .teamTotals > div:nth-child(n + 3) {
-    border-top: 1px solid var(--edge);
-  }
   .history {
     padding: 18px;
   }
 }
 @media (max-width: 440px) {
-  .teamTotals > div {
+  .teamTotals > .total {
     padding: 14px;
   }
-  .teamTotals div {
+  .teamTotals .total {
     font-size: 12px;
   }
 }
 .metricGrid {
-  background: radial-gradient(ellipse at 50% 47%, #1e2a39 0%, #11171f 67%, #0f141b);
+  background: radial-gradient(ellipse at 50% 47%, #fff, var(--sg-surface-inset));
 }
 .flowCard {
   display: grid;
@@ -167,15 +179,15 @@
   align-items: stretch;
   text-align: left;
   font-weight: 520;
-  background: #1a2029;
+  background: var(--sg-surface-1);
   padding: 13px 16px;
-  border: 1px solid #303743;
+  border: 1px solid var(--sg-border-structure);
   border-radius: var(--sg-radius-surface);
 }
 .flowButtons button:hover:not(:disabled),
 .flowButtons [aria-pressed='true'] {
   border-color: var(--sg-interactive);
-  background: #192834;
+  background: var(--sg-selected-strong);
 }
 .flowButtons span:first-child {
   display: flex;
@@ -198,7 +210,7 @@
   height: 5px;
 }
 .flowButtons .bar i {
-  background: var(--aqua);
+  background: var(--sg-data-unknown);
 }
 .flowCard .flowFoot {
   grid-column: 1/-1;
@@ -229,11 +241,6 @@
   .flowButtons strong {
     font-size: 15px;
   }
-}
-.roundFacts {
-  font-weight: 540;
-  color: #e1e5ee;
-  margin-bottom: 2px;
 }
 .operatorFacts .bars {
   min-width: 0;
@@ -282,19 +289,19 @@
   padding: 9px 13px;
   border-radius: 20px;
   min-height: 38px;
-  border: 1px solid #343d4b;
-  color: #c2cbda;
+  border: 1px solid var(--sg-border-strong);
+  color: var(--sg-text-secondary);
 }
 .topics button:hover {
-  background: #242a34;
+  background: var(--sg-surface-3);
 }
 .topics button[aria-pressed='true'] {
-  background: #65d6fb14;
+  background: var(--sg-selected);
   border-color: var(--sg-interactive);
   color: var(--sg-text);
 }
 .finding {
-  background: #19222e;
+  background: var(--sg-selected);
   border-left: 3px solid var(--aqua);
   border-radius: 0 var(--sg-radius-surface) var(--sg-radius-surface) 0;
   padding: 16px 18px;

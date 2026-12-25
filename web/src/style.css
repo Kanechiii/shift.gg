@@ -1,3 +1,11 @@
+/* The bundled Inter subset has no OpenType zero alternate. Use an original one-glyph face. */
+@font-face {
+  font-family: 'Shift Zero';
+  src: url('./zero.woff') format('woff');
+  font-weight: 400 800;
+  unicode-range: U+0030;
+  font-display: swap;
+}
 @font-face {
   font-family: Inter;
   src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
@@ -5,25 +13,26 @@
   font-display: swap;
 }
 :root {
-  color-scheme: dark;
+  color-scheme: light;
   /* Legacy aliases. New rules use the semantic --sg-* tokens from tokens.css directly. */
   --bg: var(--sg-bg);
   --card: var(--sg-surface-1);
   --soft: var(--sg-surface-2);
   --edge: var(--sg-border-structure);
-  --line: #252b34;
+  --line: var(--sg-border-structure);
   --text: var(--sg-text);
   --muted: var(--sg-text-secondary);
   --accent: var(--sg-data-focus);
   --aqua: var(--sg-data-other);
   font:
-    14px/1.5 Inter,
+    14px/1.5 'Shift Zero', Inter,
     Arial,
     sans-serif;
   font-weight: 450;
   color: var(--text);
   background: var(--bg);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums slashed-zero;
+  font-feature-settings: "zero" 1;
   /* Reserve the scrollbar so switching between short and long views never shifts the layout. */
   scrollbar-gutter: stable;
 }
@@ -72,7 +81,7 @@ svg {
   flex-shrink: 0;
 }
 button:hover {
-  color: #fff;
+  color: var(--sg-text);
 }
 button:disabled {
   opacity: 0.48;
@@ -170,7 +179,7 @@ h3 {
   margin: auto;
 }
 
-/* Application bar: identity and provenance, the four views, then guide, jump menu and brief. */
+/* Application bar: identity and provenance, the four views, then guide, theme, jump menu and brief. */
 header {
   position: sticky;
   top: 0;
@@ -180,8 +189,8 @@ header {
 }
 .top {
   display: grid;
-  grid-template-columns: auto auto minmax(0, 1fr) auto auto auto;
-  grid-template-areas: 'brand source nav help jump brief';
+  grid-template-columns: auto auto minmax(0, 1fr) repeat(4, auto);
+  grid-template-areas: 'brand source nav help theme jump brief';
   align-items: center;
   column-gap: var(--sg-space-3);
   height: var(--sg-header-h);
@@ -205,25 +214,23 @@ header {
   font-size: var(--sg-type-meta);
   font-weight: 560;
   gap: 7px;
-  color: #c3cad6;
+  color: var(--sg-text-secondary);
   white-space: nowrap;
 }
 header .source {
-  padding-left: var(--sg-space-3);
-  border-left: 1px solid var(--sg-border-strong);
+  justify-self: start;
+  background: var(--sg-surface-inset);
+  color: var(--sg-text-secondary);
+  padding: 2px 9px;
+  border-radius: var(--sg-radius-pill);
   line-height: 20px;
 }
-.source i,
 .dot {
   width: 7px;
   height: 7px;
   display: inline-block;
   border-radius: 50%;
   flex-shrink: 0;
-}
-.source i {
-  background: var(--sg-warning);
-  box-shadow: 0 0 0 3px #f4bc5926;
 }
 nav {
   grid-area: nav;
@@ -243,7 +250,7 @@ nav::before {
   transition: transform var(--sg-duration-glide) var(--sg-ease-glide);
   background: linear-gradient(180deg, var(--sg-selected-strong), var(--sg-selected));
   border-radius: var(--sg-radius-surface);
-  box-shadow: inset 0 0 0 1px #65d6fb29;
+  box-shadow: inset 0 0 0 1px #1963d015;
   pointer-events: none;
 }
 /* Slide the selection plate. Change the text color once, without repainting every frame. */
@@ -266,7 +273,7 @@ nav svg,
   stroke-width: 1.85;
 }
 nav button[aria-pressed='true'] {
-  color: #fff;
+  color: var(--sg-text);
 }
 nav button[aria-pressed='true'] svg {
   color: var(--sg-interactive);
@@ -309,7 +316,7 @@ nav button:active:not(:disabled) {
   border-radius: var(--sg-radius-control);
 }
 .ghost:hover {
-  background: #ffffff0c;
+  background: var(--sg-hover);
 }
 .help {
   grid-area: help;
@@ -328,7 +335,7 @@ nav button:active:not(:disabled) {
 .reset {
   background: var(--soft);
   border: 1px solid var(--sg-border-strong);
-  border-radius: var(--sg-radius-surface);
+  border-radius: var(--sg-radius-control);
   min-height: 38px;
   gap: 8px;
   font-size: 13px;
@@ -341,7 +348,7 @@ nav button:active:not(:disabled) {
   position: relative;
   min-height: 36px;
   padding: 0 6px 0 12px;
-  color: #fff;
+  color: var(--sg-text);
   font-weight: 580;
 }
 /* Fixed-width count slot: marking rounds never changes the button width (up to 99 rounds). */
@@ -378,7 +385,7 @@ nav button:active:not(:disabled) {
 }
 .patch,
 .range {
-  border-left: 1px solid #3a414d;
+  border-left: 1px solid var(--sg-border-strong);
   padding-left: 18px;
   color: var(--muted);
 }
@@ -414,15 +421,10 @@ nav button:active:not(:disabled) {
   text-overflow: ellipsis;
   min-width: 0;
 }
-.select .selectName {
-  flex: none;
-  color: var(--sg-text-muted);
-  font-weight: 500;
-}
 .select svg {
   width: 16px;
   height: 16px;
-  color: #acb7c7;
+  color: var(--sg-text-secondary);
 }
 .select .chevron {
   width: 14px;
@@ -439,7 +441,7 @@ nav button:active:not(:disabled) {
 }
 select option {
   color: var(--text);
-  background: #1a2029;
+  background: var(--sg-surface-1);
 }
 .reset {
   background: none;
@@ -464,6 +466,7 @@ select option {
 }
 .card {
   background: var(--card);
+  box-shadow: var(--sg-shadow-panel);
   border: 1px solid var(--edge);
   border-radius: var(--sg-radius-surface);
   overflow: hidden;
@@ -492,7 +495,6 @@ select option {
   font-size: 16px;
 }
 .muted,
-.keyHint,
 .subhead > span,
 .sourceLine,
 .gridrow small,
@@ -516,10 +518,10 @@ select option {
   overflow: hidden;
   display: grid;
   place-items: center;
-  background-color: #10151d;
+  background-color: #edf3fa;
   background-image:
     linear-gradient(#6e87b011 1px, transparent 1px), linear-gradient(90deg, #6e87b011 1px, transparent 1px),
-    radial-gradient(ellipse at 50% 47%, #1e2a39 0%, #11171f 67%, #0f141b);
+    radial-gradient(ellipse at 50% 47%, #f7faff 0%, #edf3fa 67%, #e8eff7);
   background-position: center;
   background-size:
     30px 30px,
@@ -535,12 +537,12 @@ select option {
   min-height: 0;
   max-height: clamp(400px, 51svh, 555px);
 }
-.arena g[tabindex]:focus-visible circle:first-child {
+.arena g[tabindex]:focus-visible > circle:first-child {
   stroke: var(--sg-focus);
   stroke-width: 2px;
   vector-effect: non-scaling-stroke;
 }
-.arena g[role='button']:hover circle:last-child {
+.arena g[role='button']:hover > circle:last-child {
   stroke: white;
   stroke-width: 0.28;
 }
@@ -596,7 +598,7 @@ select option {
 .zoom svg { width: 16px; }
 .emptyMap {
   position: absolute;
-  background: #10151de8;
+  background: var(--sg-glass);
   border-radius: var(--sg-radius-control);
   padding: 6px 10px;
   text-align: center;
@@ -612,7 +614,7 @@ select option {
 .mapGuide .tooltip { color: var(--sg-text); }
 .mapGuide [role='status'] {
   color: var(--aqua);
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums slashed-zero;
 }
 @container (max-width: 610px) {
   .mapBar { padding-inline: var(--sg-space-3); }
@@ -641,7 +643,7 @@ select option {
 }
 .legend button,
 .sectionLine button {
-  color: #c1c9d5;
+  color: var(--sg-text-secondary);
   font-size: 12px;
   gap: 7px;
   min-height: 32px;
@@ -653,33 +655,28 @@ select option {
 }
 .legend button:hover,
 .sectionLine button:hover:not(:disabled) {
-  color: #fff;
+  color: var(--sg-text);
   background: var(--sg-hover);
   border-color: var(--sg-border-strong);
 }
 .comparisonInfo button:hover {
-  color: #fff;
+  color: var(--sg-text);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 .legend b,
 .sectionLine b {
-  color: #eef1f6;
+  color: var(--sg-text);
   font-weight: 640;
 }
 .warm {
   background: var(--sg-data-focus);
-  box-shadow: 0 0 9px #ff6a4966;
 }
 .cool {
   background: var(--sg-data-other);
-  box-shadow: 0 0 9px #65d6fb55;
 }
 .neutral {
-  background: #8591a1;
-}
-.keyHint {
-  margin-left: auto;
+  background: var(--sg-data-unknown);
 }
 
 /* Headline observation beside the map */
@@ -742,7 +739,7 @@ select option {
 }
 .takeaway {
   font-size: 14px;
-  color: #c8d0dd;
+  color: var(--sg-text-secondary);
   line-height: 1.56;
 }
 .matchChart {
@@ -763,33 +760,30 @@ select option {
 }
 .bars button {
   display: grid;
-  grid-template-columns: 56px 1fr 44px 15px;
+  grid-template-columns: 56px 1fr 60px;
   gap: 10px;
   text-align: left;
   align-items: center;
   min-height: 34px;
   border-radius: var(--sg-radius-control);
-  color: #c4ccd7;
+  color: var(--sg-text-secondary);
   font-size: 13px;
   font-weight: 450;
 }
 .bars button:hover {
   background: var(--sg-hover);
-  color: #fff;
+  color: var(--sg-text);
 }
 .bars button strong {
   font-weight: 590;
   text-align: right;
   color: var(--text);
 }
-.bars button svg {
-  color: #8793a6;
-}
 .bar {
   height: 7px;
   display: block;
   border-radius: 3px;
-  background: #2c333d;
+  background: var(--sg-border-deco);
   overflow: hidden;
 }
 .bar i {
@@ -823,13 +817,6 @@ select option {
   color: var(--sg-on-interactive);
   box-shadow: var(--sg-shadow-cyan);
 }
-.insight .action {
-  position: relative;
-}
-.insight .action svg:last-child {
-  position: absolute;
-  right: 16px;
-}
 
 /* Round evidence */
 .evidence {
@@ -857,7 +844,7 @@ select option {
 .filters .select {
   min-height: 34px;
   font-size: 12px;
-  background: #1a1f27;
+  background: var(--sg-surface-2);
   padding: 0 11px;
 }
 /* Active evidence filters read as removable chips, distinct from the filter menus. */
@@ -875,21 +862,21 @@ select option {
 }
 .eRow {
   display: grid;
-  grid-template-columns: 48px 1.2fr 0.8fr 0.85fr 1.3fr 1.4fr 2fr;
+  grid-template-columns: 48px 1.2fr 0.8fr 0.85fr 1.18fr 1.25fr 2.65fr;
   gap: 10px;
   align-items: center;
   min-height: 48px;
   padding: 8px var(--sg-panel-inset);
   border-top: 1px solid var(--line);
   font-size: 13px;
-  color: #d5dae4;
+  color: var(--sg-text);
 }
 .eRow b {
   font-weight: 540;
 }
 .eHead {
-  background: #171c24;
-  color: #a4afbe;
+  background: var(--sg-surface-2);
+  color: var(--sg-text-secondary);
   font-size: var(--sg-type-meta);
   text-transform: uppercase;
   letter-spacing: 0.06em;
@@ -912,7 +899,7 @@ select option {
   font-size: 12px;
   color: var(--muted);
 }
-.row span {
+.row > span {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -940,12 +927,12 @@ input[type='checkbox'] {
   padding: 0 14px;
   border: 1px solid var(--sg-border-strong);
   border-radius: var(--sg-radius-control);
-  color: #d4dae4;
+  color: var(--sg-text-secondary);
   font-size: 13px;
 }
 footer {
   font-size: var(--sg-type-meta);
-  color: #909aaa;
+  color: var(--sg-text-muted);
   line-height: 1.65;
   padding: 24px 0 32px;
   max-width: 1060px;
@@ -956,7 +943,7 @@ footer {
 .blank,
 .exclusions {
   padding: 12px 20px;
-  color: #cdd3da;
+  color: var(--sg-text-secondary);
   font-size: 13px;
 }
 .message {
@@ -980,7 +967,7 @@ footer {
   align-items: center;
   color: var(--text);
   background: var(--sg-selected);
-  border-color: #65d6fb33;
+  border-color: var(--sg-border-strong);
 }
 .draftNotice button {
   color: var(--aqua);
@@ -1009,7 +996,7 @@ footer {
 .group .cardHead strong {
   color: var(--accent);
   font-size: 22px;
-  font-variant-numeric: tabular-nums;
+  font-variant-numeric: tabular-nums slashed-zero;
 }
 .opIntro p {
   color: var(--muted);
@@ -1027,15 +1014,15 @@ footer {
 .opHead b {
   gap: 7px;
   font-size: 13px;
-  color: #c9d1df;
+  color: var(--sg-text-secondary);
 }
 .gridrow button {
   align-items: stretch;
   flex-direction: column;
   gap: 7px;
   text-align: left;
-  background: #1a2029;
-  border: 1px solid #303743;
+  background: var(--sg-surface-1);
+  border: 1px solid var(--sg-border-structure);
   padding: 12px 15px;
   border-radius: var(--sg-radius-surface);
 }
@@ -1067,6 +1054,7 @@ footer {
   font-size: 13px;
   padding: 8px 10px 8px 14px;
   background: var(--card);
+  box-shadow: var(--sg-shadow-panel);
   border: 1px solid var(--edge);
   border-radius: var(--sg-radius-surface);
 }
@@ -1075,7 +1063,7 @@ footer {
   align-items: center;
   gap: 6px;
   font-size: 12px;
-  color: #ffc88e;
+  color: var(--sg-warning-text);
   font-weight: 610;
 }
 .comparisonInfo > span.ok {
@@ -1114,7 +1102,7 @@ footer {
   display: flex;
   gap: 8px;
   align-items: center;
-  color: #efc591;
+  color: var(--sg-warning-text);
 }
 
 /* Keep the background at its reading position. The root already reserves the scrollbar gutter. */
@@ -1140,7 +1128,7 @@ dialog[open] {
   flex-direction: column;
 }
 dialog::backdrop {
-  background: rgba(3, 6, 12, 0.73);
+  background: rgba(20, 39, 67, 0.3);
 }
 .dialogHead {
   flex: none;
@@ -1198,7 +1186,7 @@ article h3 {
 }
 dialog p,
 article p {
-  color: #b6c0cf;
+  color: var(--sg-text-secondary);
   font-size: 13px;
   line-height: 1.65;
   margin: 6px 0;
@@ -1211,7 +1199,7 @@ article p {
   font-size: 13px;
 }
 .matchChoice:has(:checked) {
-  color: #fff;
+  color: var(--sg-text);
 }
 .matchChoice span {
   margin-left: auto;
@@ -1263,7 +1251,7 @@ textarea::placeholder {
 article {
   display: none;
 }
-@media (prefers-reduced-motion: no-preference) {
+@media screen {
   dialog[open] {
     animation: sg-rise var(--sg-duration-dialog) var(--sg-ease);
   }
@@ -1294,11 +1282,8 @@ article {
     padding: 19px;
     gap: 14px;
   }
-  .keyHint {
-    display: none;
-  }
   .eRow {
-    grid-template-columns: 40px 1.25fr 0.6fr 0.8fr 1.3fr 1.4fr 1.8fr;
+    grid-template-columns: 46px 1.25fr 0.6fr 0.8fr 1.3fr 1.4fr 1.8fr;
     font-size: 12px;
     padding: 9px 15px;
   }
@@ -1310,11 +1295,6 @@ article {
   }
   .metric {
     margin: 16px 0 10px;
-  }
-}
-@media (min-width: 761px) and (max-width: 980px) {
-  nav button svg {
-    display: none;
   }
 }
 @media (min-width: 761px) and (max-width: 900px) {
@@ -1360,7 +1340,7 @@ article {
     flex-wrap: wrap;
   }
   .eRow {
-    grid-template-columns: 30px 1fr 0.65fr 0.8fr 1.2fr 1.2fr 1.3fr;
+    grid-template-columns: 46px 1.1fr 0.65fr 0.8fr 1.2fr 1.2fr 1.3fr;
     gap: 6px;
   }
   .groupBody {
@@ -1386,28 +1366,23 @@ article {
   /* Two-row bar: identity with provenance beside review actions, then four equal view tabs. */
   .top {
     height: auto;
-    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    grid-template-columns: minmax(0, 1fr) repeat(4, auto);
     grid-template-areas:
-      'brand help jump brief'
-      'source help jump brief'
-      'nav nav nav nav';
+      'brand help theme jump brief'
+      'source help theme jump brief'
+      'nav nav nav nav nav';
     column-gap: 8px;
     padding-top: 10px;
   }
-  .brand {
+  header .brand {
     align-self: end;
   }
   header .source {
     align-self: start;
     margin-top: 2px;
-    padding-left: 0;
-    border-left: 0;
+    padding: 0 7px;
     line-height: 18px;
     gap: 6px;
-  }
-  .source i {
-    width: 6px;
-    height: 6px;
   }
   nav {
     width: 100%;
@@ -1485,21 +1460,31 @@ article {
   .evidence {
     margin-top: 14px;
   }
+  /* The headings stay available to assistive technology when rows become cards. */
   .eHead {
-    display: none;
+    position: absolute;
+    inset: 0 0 auto;
+    height: 1px;
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
+  .eHead span { min-width: 0; overflow: hidden; }
   .eRow.row {
     grid-template-columns: 22px 1fr auto auto;
     gap: 5px 9px;
     padding: 13px 14px;
   }
-  .row input {
+  .row .pick {
     grid-row: 1/4;
+    align-self: center;
   }
-  .row span:nth-of-type(3) {
+  .row > span:nth-of-type(3) {
     grid-column: 2;
   }
-  .row span:nth-of-type(4) {
+  .row > span:nth-of-type(4) {
     grid-column: 3/5;
     justify-self: end;
   }
@@ -1671,9 +1656,6 @@ article {
   }
 }
 @media (max-width: 355px) {
-  .toolbar .selectName {
-    display: none;
-  }
   .brand {
     font-size: 16px;
   }
@@ -1703,15 +1685,6 @@ article {
     scroll-margin-top: var(--sg-space-4);
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    transition: none !important;
-    animation: none !important;
-    scroll-behavior: auto !important;
-  }
-}
 /* High-contrast modes replace backgrounds, so selection and data marks need explicit treatment. */
 @media (forced-colors: active) {
   nav button[aria-pressed='true']::after {
@@ -1721,9 +1694,7 @@ article {
   .dot,
   .bar i,
   .strip i,
-  .keyRow span::before,
-  .source i,
-  .brief b {
+  .keyRow span::before {
     forced-color-adjust: none;
   }
   .row.marked,
@@ -1771,4 +1742,18 @@ article {
   article p {
     break-inside: avoid;
   }
+}
+/* Honor the system setting everywhere. A browser drops a whole rule for one unknown pseudo-element,
+   so the newer ones stay separate. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  *::backdrop {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+  *::details-content { transition: none !important; }
+  ::picker(select) { animation: none !important; }
 }

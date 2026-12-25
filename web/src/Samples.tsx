@@ -1,3 +1,4 @@
+import { ThemeToggle } from './ThemeToggle'
 import { CoverArt } from './CoverArt'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ArrowRight, CalendarDays, Database, RotateCcw } from 'lucide-react'
@@ -21,8 +22,9 @@ function PickerFrame({ children, loading = false }: { children: ReactNode; loadi
         {loading ? (
           <span className="source" role="status">Loading matches…</span>
         ) : (
-          <span className="source"><i />Local data</span>
+          <span className="source">Local data</span>
         )}
+        {loading ? <span className="themeToggle shimmer" aria-hidden="true" /> : <ThemeToggle />}
       </div>
       <section className="card indexCard" aria-busy={loading}>
         <div className="cover titleRow">
@@ -164,7 +166,7 @@ function Picker({
               .map(([id, name]) => (
                 <option key={id} value={id}>
                   {name}
-                  {[...teams.values()].filter((v) => v === name).length > 1 ? ' · ' + id : ''}
+                  {[...teams.values()].filter((v) => v === name).length > 1 ? ', ' + id : ''}
                 </option>
               ))}
           </select>
@@ -212,7 +214,7 @@ function Picker({
               {date(item.date, true)}
             </span>
             <span>{item.stage || 'Completed'}</span>
-            <strong>{item.maps.map(title).join(' · ')}</strong>
+            <strong>{item.maps.map(title).join(', ')}</strong>
           </label>
         ))}
       </div>

@@ -8,6 +8,7 @@ export interface Filters {
   side: Side
   agent: string
   ability: string
+  focused?: { game: string; label: string; back: Filters }
   manual: XY | null
 }
 export type State =
@@ -50,6 +51,12 @@ export type Summary = {
   label: string
 }
 export const uniq = <T>(vals: T[]) => [...new Set(vals)]
+export function perspective(input: Review, game?: string): Review {
+  if (!game || !input.opponents) return input
+  const rows = [...input.rounds, ...input.opponents].filter(r => gameKey(r) === game)
+  return { source: input.source, warnings: input.warnings, rounds: rows }
+}
+
 export function pool(review: Review, f: Filters) {
   return review.rounds.filter(
     (r) => r.teamId === f.team && r.patch === f.patch && f.matches.includes(r.match),
@@ -163,7 +170,7 @@ function gameOrder(rounds: Round[], review: Review, { team, patch }: Filters) {
     for (const [date, games] of days) {
       const known = knownOrder(date, games)
       const keys = known ? [...games.values()].sort(compareGames).map(gameKey) : [...games.keys()].sort()
-      keys.forEach((key, i) => labels.set(key, known ? ' · G' + (i + 1) : ' · Game ' + alias(i)))
+      keys.forEach((key, i) => labels.set(key, known ? ' G' + (i + 1) : ' Game ' + alias(i)))
     }
   }
   return { labels, ordered }
@@ -203,7 +210,8 @@ export function analyze(review: Review, f: Filters): Summary {
   const rows: Evidence[] = rounds.map((round) => {
     const suffix = labels.get(gameKey(round)) ?? ''
     const reason =
-      round.issue || (!f.agent ? 'Select an ability' : !round.agents.includes(f.agent) ? 'Agent absent' : '')
+      round.issue || (!f.agent ? 'Select an ability' : !round.agents.includes(f.agent) ? 'Agent absent' :
+        !f.ability ? 'No recorded ability' : '')
     if (reason) {
       excluded[reason] = (excluded[reason] ?? 0) + 1
       return { round, suffix, reason, state: 'Excluded' }

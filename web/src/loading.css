@@ -4,12 +4,12 @@
   overflow: hidden;
   pointer-events: none;
 }
-@media screen and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+@media screen and (forced-colors: none) {
   .shimmer::after {
     content: '';
     position: absolute;
     inset: 0;
-    background: linear-gradient(105deg, transparent 30%, #aeefff08 42%, #aeefff19 50%, #aeefff08 58%, transparent 70%);
+    background: linear-gradient(105deg, transparent 30%, #ffffff33 42%, #ffffffad 50%, #ffffff33 58%, transparent 70%);
     transform: translateX(-100%);
     animation: sg-shimmer 1450ms ease-in-out 180ms 3;
     pointer-events: none;
@@ -62,10 +62,9 @@
 .reviewSkeleton .cover .short { width: 17%; }
 .reviewSkeleton .cover .heading { width: 30%; }
 .reviewSkeleton .toolbar {
-  grid-template-columns: 1fr 1fr 1.5fr 0.6fr 1.6fr;
+  grid-template-columns: 1fr 1fr 1.5fr 0.6fr;
 }
 .reviewSkeleton .toolbar i { height: 40px; background: var(--sg-surface-2); }
-.loadingFocus,
 .loadingCopy,
 .loadingMap {
   display: grid;
@@ -73,13 +72,6 @@
   gap: var(--sg-space-4);
   padding: var(--sg-panel-inset);
 }
-.loadingFocus {
-  margin-bottom: var(--sg-space-4);
-  min-height: 80px;
-  align-content: center;
-  gap: var(--sg-space-3);
-}
-.loadingFocus .stub:last-child { display: none; }
 .mapPlaceholder {
   background: var(--sg-surface-inset);
   aspect-ratio: 100 / 62;
@@ -87,11 +79,6 @@
 }
 @media (max-width: 1000px) {
   .reviewSkeleton .toolbar { grid-template-columns: 1fr 1fr 1.5fr 0.6fr; }
-  .reviewSkeleton .toolbar i:last-child { grid-column: 1 / -1; }
-}
-@media (max-width: 880px) {
-  .loadingFocus { min-height: 126px; margin-bottom: var(--sg-space-2); }
-  .loadingFocus .stub:last-child { display: block; width: 68%; }
 }
 @media (max-width: 760px) {
   .navSkeleton { margin-top: var(--sg-space-1); }
@@ -99,9 +86,6 @@
 }
 @media (max-width: 640px) {
   .reviewSkeleton .toolbar { grid-template-columns: 1fr 1fr; }
-}
-@media (max-width: 520px) {
-  .loadingFocus { min-height: 166px; }
 }
 @media (forced-colors: active) {
   .stub, .fieldPlaceholder, .reviewSkeleton .toolbar i, .mapPlaceholder {

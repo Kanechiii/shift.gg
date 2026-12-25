@@ -1,6 +1,12 @@
+import { eventsFor } from './encounters'
+import { MapProfile, SkillGuide } from './FieldGuide'
+import { kit } from './fictional'
+import { zoneCounts } from './zones'
+import { useId, useState, type CSSProperties, type ReactNode } from 'react'
+import { profileFor, sprite, tint } from './Lineups'
 import {
   BarChart3,
-  ArrowUpRight,
+  ChevronDown,
   CircleHelp,
   Crosshair,
   Flag,
@@ -41,9 +47,21 @@ type Props = {
   s: Summary
   f: Filters
   local: boolean
+  looks?: Map<string, number>
   inspect: (m?: Match, state?: string, inv?: string) => void
 }
-const chartColor = (n: number) => (n === 0 ? '#778495' : 'var(--sg-data-focus)')
+export function ShareRing({ part, total }: { part: number; total: number }) {
+  // Keep the actual proportion fixed through the entrance. Unknown is an empty track.
+  const share = total ? 100 * part / total : 0
+  return (
+    <svg className="shareRing" viewBox="0 0 100 100" aria-hidden="true" fill="none" strokeWidth="11">
+      <circle cx="50" cy="50" r="43" stroke="var(--sg-border-deco)" />
+      {total > 0 && <circle className="shareArc" cx="50" cy="50" r="43" stroke="currentColor"
+        transform="rotate(-90 50 50)" pathLength="100" strokeDasharray={share + ' 100'} />}
+    </svg>
+  )
+}
+
 function Breakdown({
   matches,
   inspect,
@@ -57,7 +75,8 @@ function Breakdown({
 }) {
   const max = Math.max(1, ...matches.map((m) => m.qualified))
   return (
-    <div className="bars">
+    <div className="bars" data-columns={!inv && matches.length >= 2 && matches.length <= 5 &&
+      matches.every((m) => !m.suffix && m.date !== 'Undated') || undefined}>
       {matches.map((m) => (
         <button key={gameKey(m)} onClick={() => inspect(m, 'All', inv)}>
           <span>
@@ -66,20 +85,10 @@ function Breakdown({
             {m.suffix}
           </span>
           <span className="bar">
-            <i
-              style={{
-                background: chartColor(m.hits),
-                width: area
-                  ? pct(m.hits, m.qualified) === '—'
-                    ? '0'
-                    : pct(m.hits, m.qualified)
-                  : pct(m.qualified, max),
-              }}
-            />
+            <i style={{ '--portion': (area ? (m.qualified ? m.hits / m.qualified : 0) : m.qualified / max) * 100 + '%' } as CSSProperties} />
           </span>
-          <strong>{area ? (m.qualified ? m.hits + '/' + m.qualified : '—') : m.qualified}</strong>
+          <strong>{area ? (m.qualified ? m.hits + ' of ' + m.qualified : '—') : m.qualified}</strong>
           <span className="srOnly">Match {m.match}</span>
-          <ArrowUpRight size={14} />
         </button>
       ))}
     </div>
@@ -93,7 +102,7 @@ export function takeaway(s: Summary) {
   const before = s.hits - last.hits,
     prior = s.points.length - last.qualified
   if (!last.qualified)
-    return `Latest share unavailable. ${before}/${prior} earlier casts were inside the region used to place the area.`
+    return `Latest share unavailable. ${before} of ${prior} earlier casts were inside the region used to place the area.`
   if (!prior) return 'No earlier location is available.'
   const earlier = pct(before, prior)
   const latest = pct(last.hits, last.qualified)
@@ -106,7 +115,7 @@ export function takeaway(s: Summary) {
     trend +
     ' (latest game ' +
     last.hits +
-    '/' +
+    ' of ' +
     last.qualified +
     ').'
   )
@@ -116,7 +125,7 @@ export function PeriodReport({ periods, manual }: { periods: Periods; manual: bo
   return (
     <table className="periodReport">
       <caption>
-        {manual && 'Manual area · Exploratory · '}All selected games · Median time from round start
+        {manual && 'Manual area (Exploratory), '}All selected games. Median time from round start
       </caption>
       <thead>
         <tr>
@@ -131,13 +140,13 @@ export function PeriodReport({ periods, manual }: { periods: Periods; manual: bo
           <tr key={index}>
             <th scope="row">{index === 0 ? 'Earlier' : 'Latest'}</th>
             <td>
-              {group.hits}/{group.points.length} <b>{Math.round(group.rate)}%</b>
+              {group.hits} of {group.points.length} <b>{Math.round(group.rate)}%</b>
               <span aria-hidden="true">
                 <i style={{ width: group.rate + '%' }} />
               </span>
             </td>
             <td>
-              {group.points.length}/{group.eligible}
+              {group.points.length} of {group.eligible}
             </td>
             <td>{group.median.toFixed(1)} s</td>
           </tr>
@@ -146,8 +155,8 @@ export function PeriodReport({ periods, manual }: { periods: Periods; manual: bo
       <tfoot>
         <tr>
           <td colSpan={4}>
-            {!manual && 'Area change ' + changeLabel(change) + ' · '}Earlier range · {rangeLabel(range)}
-            {small && ' · Small sample'}
+            {!manual && 'Area change ' + changeLabel(change) + ', '}Earlier range {rangeLabel(range)}
+            {small && ', Small sample'}
           </td>
         </tr>
       </tfoot>
@@ -171,18 +180,16 @@ function LatestCoverage({
   return (
     <div className="latestCoverage" role="group" aria-label="Latest game coverage">
       <span>
-        {match.qualified}/{match.eligible} {match.eligible === 1 ? 'round' : 'rounds'} located
+        {match.qualified} of {match.eligible} {match.eligible === 1 ? 'round' : 'rounds'} located
       </span>
       {unlocated > 0 && (
         <button type="button" onClick={() => open(match, 'Unreliable position')}>
           {unlocated} unreliable {unlocated === 1 ? 'position' : 'positions'}
-          <ArrowUpRight size={14} aria-hidden="true" />
         </button>
       )}
       {unobserved > 0 && (
         <button type="button" onClick={() => open(match, 'No observed cast')}>
           {unobserved} without an observed cast
-          <ArrowUpRight size={14} aria-hidden="true" />
         </button>
       )}
     </div>
@@ -193,25 +200,41 @@ export function Utility({
   s,
   f,
   local,
+  looks,
   inspect,
   choose,
   period,
   periods,
   scope,
   inspectPeriod,
+  inspectZone,
+  exception,
   pair,
   help,
+  children,
 }: Props & {
   period: Period
   periods: Periods | null
   scope: Pick<Summary, 'rows' | 'matches' | 'points' | 'eligible' | 'hits'>
+  exception?: { label: string; open: () => void }
+  inspectZone: (label: string) => void
   inspectPeriod: (next: Period, state?: string, scroll?: boolean) => void
   pair?: () => void
   choose: (p: XY | null) => void
   help: () => void
+  children?: ReactNode
 }) {
+  const [showProfile, setShowProfile] = useState(false)
+  const profileId = useId()
+  const portrait = looks?.get(f.agent)
+  const profile = !local ? profileFor(f) : portrait === undefined ? undefined : {
+    agent: title(f.agent), player: '', ability: title(f.ability) || 'No recorded ability',
+    team: scope.rows[0]?.round.team, backgroundPosition: sprite(portrait),
+  }
   const count = (key: Period) => (key === 'all' ? s.points.length : (periods?.[key].points.length ?? 0))
   const casts = (n: number) => n + (n === 1 ? ' cast' : ' casts')
+  const skill = local ? undefined : kit[f.agent]
+  const zones = local ? [] : zoneCounts(f.map, scope.points)
   const latest = !!s.center && !s.manual && period !== 'earlier'
   const metric = latest
     ? s.heldOut
@@ -223,16 +246,47 @@ export function Utility({
       <section className="card mapCard">
         <div className="cardHead">
           <h2>
-            <MapPin />
-            {title(f.map)}
+            {local ? <><MapPin />{title(f.map)}</> : <MapProfile map={f.map} />}
           </h2>
           <span className="muted">
-            Estimated cast origin
+            {profile ? (
+              <button
+                className="profileTrigger"
+                aria-label={(profile.player ? profile.player + ' as ' : '') + profile.agent + ' profile'}
+                aria-expanded={showProfile}
+                aria-controls={showProfile ? profileId : undefined}
+                onClick={() => setShowProfile((visible) => !visible)}
+              >
+                <i className="agentPhoto" style={{ backgroundPosition: profile.backgroundPosition, filter: tint(portrait) }} />
+                {profile.player && <span>{profile.player} as </span>}{profile.agent}
+                <ChevronDown size={14} />
+              </button>
+            ) : 'Estimated cast origin'}
             <button className="ghost" aria-label="How locations work" onClick={help}>
               <CircleHelp size={15} />
             </button>
           </span>
         </div>
+        {profile && showProfile && (
+          <section className="duoProfile" key={profile.agent} id={profileId} aria-label={local ? 'Agent profile' : 'Player and agent'}>
+            <div>
+              {profile.player && <i className="playerPhoto" style={{ backgroundPosition: profile.backgroundPosition, filter: tint(portrait) }} />}
+              <strong>{profile.player || sideNames[f.side]}</strong>
+              {profile.team}
+            </div>
+            <div>
+              <b>{periodLabels[period]}</b>
+              <strong>{scope.eligible ? scope.points.length + ' of ' + scope.eligible : '—'}</strong>
+              Rounds located
+            </div>
+            <div>
+              <i className="agentPhoto" style={{ backgroundPosition: profile.backgroundPosition, filter: tint(portrait) }} />
+              <strong>{profile.agent}</strong>
+              {profile.ability}
+            </div>
+            {skill && <SkillGuide agent={profile.agent} ability={profile.ability} />}
+          </section>
+        )}
         {periods && (
           <div className="periodRail">
             <div className="periodOptions" data-period={period} role="group" aria-label="Game period">
@@ -252,16 +306,19 @@ export function Utility({
               ))}
             </div>
             <span role="status" aria-label="Game period summary" aria-live="polite" aria-atomic="true">
-              {casts(scope.points.length)} · {scope.matches.length}{' '}
+              {casts(scope.points.length)} across {scope.matches.length}{' '}
               {scope.matches.length === 1 ? 'game' : 'games'}
             </span>
           </div>
         )}
         <Plot
-          key={JSON.stringify([f.map, f.side, f.matches, f.agent, f.ability, f.patch])}
+          key={JSON.stringify([f.focused?.game, f.team, f.map, f.side, f.matches, f.agent, f.ability, f.patch])}
+          encounters={local ? undefined : eventsFor(scope.rows)}
           points={scope.points}
           all={s.points}
           map={f.map}
+          agent={f.agent}
+          portrait={portrait}
           local={local}
           center={s.center}
           choose={choose}
@@ -271,16 +328,13 @@ export function Utility({
           {s.center && (
             <button onClick={() => inspectPeriod(period, 'Inside area', true)}>
               <i className="dot warm" />
-              Inside area <b>{scope.hits}</b>
+              Within 5 m <b>{scope.hits}</b>
             </button>
           )}
           <button onClick={() => inspectPeriod(period, s.center ? 'Elsewhere' : 'Observed', true)}>
             <i className="dot cool" />
-            {s.center ? 'Elsewhere' : 'Observed'} <b>{scope.points.length - scope.hits}</b>
+            {s.center ? 'Beyond 5 m' : 'Observed'} <b>{scope.points.length - scope.hits}</b>
           </button>
-          <span className="keyHint">
-            {s.center ? 'Select a point to move the area' : 'Select more games to compare'}
-          </span>
         </div>
       </section>
       <section className="card insight">
@@ -301,7 +355,10 @@ export function Utility({
             </button>
           </div>
           <div className="metric" key={period}>
-            <strong>{metric ? pct(metric.hits, metric.qualified) : '—'}</strong>
+            <div className="ringValue">
+              <ShareRing part={metric?.hits ?? 0} total={metric?.qualified ?? 0} />
+              <strong>{metric ? pct(metric.hits, metric.qualified) : '—'}</strong>
+            </div>
             <span>
               {metric ? (
                 <>
@@ -324,41 +381,47 @@ export function Utility({
             />
           )}
           {periods ? (
-            <div className="trend" role="group" aria-label="Earlier games vs latest game">
-              <div>
-                <span>Earlier → latest</span>
-                <b>
-                  {Math.round(periods.earlier.rate)}% → {Math.round(periods.latest.rate)}%{' '}
-                  {!s.manual && <em title="Change in percentage points">{changeLabel(periods.change)}</em>}
-                </b>
-              </div>
-              <div>
-                <span>Earlier range</span>
-                <b>{rangeLabel(periods.range)}</b>
-              </div>
-              <div>
-                <span>Median cast time</span>
-                <b>
-                  {periods.earlier.median.toFixed(1)} s → {periods.latest.median.toFixed(1)} s
-                </b>
-              </div>
-              <div>
-                <span>Timing spread</span>
-                <b>
-                  {spreadLabel(periods.earlier.timeSpread)} → {spreadLabel(periods.latest.timeSpread)}
-                </b>
-              </div>
-              {!s.manual && (
+            <details className="periodCompare">
+              <summary>Compare periods</summary>
+              <div className="trend" role="group" aria-label="Earlier games vs latest game">
                 <div>
-                  <span>Median distance</span>
-                  <b>{distanceLabel(periods)}</b>
+                  <span>Earlier → latest</span>
+                  <b>
+                    {Math.round(periods.earlier.rate)}% → {Math.round(periods.latest.rate)}%{' '}
+                    {!s.manual && <em title="Change in percentage points">{changeLabel(periods.change)}</em>}
+                  </b>
                 </div>
-              )}
-              {f.manual && <small>Manual area · Exploratory comparison</small>}
-              {periods.small && (
-                <small>Small sample · Fewer than ten reliable casts in at least one game</small>
-              )}
-            </div>
+                <div>
+                  <span>Earlier range</span>
+                  <b>{rangeLabel(periods.range)}</b>
+                </div>
+                <details className="trendDetails">
+                  <summary>Timing{!s.manual && ' and distance'}</summary>
+                  <div>
+                    <span>Median cast time</span>
+                    <b>
+                      {periods.earlier.median.toFixed(1)} s → {periods.latest.median.toFixed(1)} s
+                    </b>
+                  </div>
+                  <div>
+                    <span>Timing spread</span>
+                    <b>
+                      {spreadLabel(periods.earlier.timeSpread)} → {spreadLabel(periods.latest.timeSpread)}
+                    </b>
+                  </div>
+                  {!s.manual && (
+                    <div>
+                      <span>Median distance</span>
+                      <b>{distanceLabel(periods)}</b>
+                    </div>
+                  )}
+                </details>
+                {f.manual && <small>Manual area (Exploratory)</small>}
+                {periods.small && (
+                  <small>Small sample. Fewer than ten reliable casts in at least one game</small>
+                )}
+              </div>
+            </details>
           ) : (
             <p className="takeaway">{takeaway(s)}</p>
           )}
@@ -369,16 +432,32 @@ export function Utility({
               <BarChart3 size={17} />
               By game
             </h3>
-            <span>{s.center ? 'Inside / casts' : 'Casts'}</span>
+            <span>{s.center ? 'Within 5 m' : 'Casts'}</span>
           </div>
           <Breakdown matches={s.matches} inspect={inspect} area={!!s.center} />
         </div>
+        {zones.length > 0 && (
+          <div className="zoneList" role="group" aria-label="Casts by map area">
+            <div className="subhead">
+              <h3><MapPin size={17} />By area</h3>
+              <span>{periodLabels[period]}</span>
+            </div>
+            {zones.map(([name, count]) => (
+              <button key={name} onClick={() => inspectZone(name)}>
+                {name}
+                <span className="bar"><i style={{ width: 100 * count / scope.points.length + '%' }} /></span>
+                <b>{count}</b>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="insightBottom">
+          {exception && <button className="exception" onClick={exception.open}>{exception.label}</button>}
           <div className="coverage">
             <span>Cast coverage</span>
             <b>
               {scope.eligible
-                ? scope.points.length + ' / ' + scope.eligible + ' rounds'
+                ? scope.points.length + ' of ' + scope.eligible + ' rounds'
                 : 'No eligible rounds'}
             </b>
           </div>
@@ -388,7 +467,7 @@ export function Utility({
               onClick={() => inspectPeriod(period, 'All', true)}
             >
               <ScanSearch size={17} />
-              Review rounds {!pair && <ArrowUpRight size={16} />}
+              Review rounds
             </button>
             {pair && (
               <button
@@ -397,50 +476,37 @@ export function Utility({
                 onClick={pair}
                 title="Add one earlier repeat and one recent exception to your brief"
               >
-                Pair examples <ArrowUpRight size={16} />
+                Pair examples
               </button>
             )}
           </div>
         </div>
       </section>
+      {children}
     </div>
   )
 }
-function InventoryBreakdown({
-  s,
-  f,
-  inspect,
-  compare = false,
-}: Omit<Props, 'local'> & { compare?: boolean }) {
-  const keys = compare ? (['with', 'without'] as const) : (['with', 'without', 'unknown'] as const)
-  const labels = { with: 'With Operator', without: 'Without Operator', unknown: 'Unknown' }
+function AreaShare({ s, f, inspect }: Omit<Props, 'local'>) {
+  const labels = { with: 'With Operator', without: 'Without Operator' }
   return (
-    <div
-      className={compare ? 'inventoryBreakdown shareKey' : 'inventoryBreakdown'}
-      role="group"
-      aria-label={compare ? 'Area share by inventory' : 'Inventory at buy end'}
-    >
+    <div className="inventoryBreakdown shareKey" role="group" aria-label="Area share by inventory">
       <div>
-        <strong>{title(f.map)} · {sideNames[f.side]}</strong>
+        <strong>{title(f.map)} on {sideNames[f.side]}</strong>
         <span>
-          {compare
-            ? s.manual ? 'Inside manual area · Exploratory' : 'Inside area / located casts'
-            : `${s.rows.length} ${s.rows.length === 1 ? 'round' : 'rounds'} at buy end`}
+          {s.manual ? 'Inside manual area (Exploratory)' : 'Casts inside the area'}
         </span>
       </div>
       <div className="inventoryBars">
-        {keys.map((key) => {
-          const g = s.groups[key]
-          const n = compare ? g.hits : g.total
-          const total = compare ? g.qualified : s.rows.length
+        {(['with', 'without'] as const).map((key) => {
+          const { hits: n, qualified: total } = s.groups[key]
           return (
             <button
               key={key}
               disabled={!n}
-              onClick={() => inspect(undefined, compare ? 'Inside area' : 'All', key)}
+              onClick={() => inspect(undefined, 'Inside area', key)}
             >
               <span>{labels[key]}</span>
-              <b>{n}{compare && '/' + total}</b>
+              <b>{n} of {total}</b>
               <span className="bar" aria-hidden="true">
                 <i style={{ width: total ? pct(n, total) : 0 }} />
               </span>
@@ -455,26 +521,23 @@ function InventoryBreakdown({
 export function Operator({
   s,
   f,
-  inspect,
   jump,
-}: Omit<Props, 'local'> & { jump: (map: string, side: Side) => void }) {
+}: Pick<Props, 's' | 'f'> & { jump: (map: string, side: Side) => void }) {
   const groups = s.maps.flatMap((m) => [m.attacker, m.defender])
   const known = groups.reduce((a, x) => a + x.known, 0),
     positive = groups.reduce((a, x) => a + x.with, 0),
     unknown = groups.reduce((a, x) => a + x.unknown, 0)
   return (
     <section className="card op">
-      <InventoryBreakdown s={s} f={f} inspect={inspect} />
       <div className="opIntro">
         <div>
           <h2>
             <Crosshair />
             Possession by map
           </h2>
-          <p>Inventory when buying ends. Select a cell to compare utility.</p>
         </div>
         <span>
-          <strong>{known ? positive + '/' + known : '—'}</strong> known rounds · {unknown} unknown
+          <strong>{known ? positive + ' of ' + known : '—'}</strong> known rounds, {unknown} unknown
         </span>
       </div>
       <div className="gridrow opHead">
@@ -503,8 +566,7 @@ export function Operator({
               >
                 <span>
                   <span className="srOnly">{title(m.map)} {sideNames[side].toLowerCase()} </span>
-                  <b>{pct(t.with, t.known)}</b> {t.known ? t.with + '/' + t.known : ''}{' '}
-                  <ArrowUpRight size={14} />
+                  <b>{pct(t.with, t.known)}</b> {t.known ? t.with + ' of ' + t.known : ''}{' '}
                 </span>
                 <span className="bar">
                   <i style={{ width: t.known ? pct(t.with, t.known) : '0' }} />
@@ -520,7 +582,7 @@ export function Operator({
   )
 }
 
-export function Compare({ s, f, local, inspect }: Props) {
+export function Compare({ s, f, local, looks, inspect }: Props) {
   const ok = s.label !== 'Insufficient coverage'
   const flag = (g: Group) =>
     g.dominant && (
@@ -535,16 +597,16 @@ export function Compare({ s, f, local, inspect }: Props) {
       <div className="comparisonInfo">
         <span className={ok && !s.warning ? 'ok' : undefined}>
           {ok && !s.warning ? <Info aria-hidden="true" /> : <TriangleAlert aria-hidden="true" />}
-          {!ok ? 'Insufficient coverage' : s.warning || 'Same area · both groups'}
+          {!ok ? 'Insufficient coverage' : s.warning || 'Same area in both groups'}
         </span>
         {ok
           ? 'Compare location shares only. Possession can be recorded after the cast.'
           : 'Select a map, side and ability with qualifying casts in both groups.'}
         <button onClick={() => inspect(undefined, 'All', 'unknown')}>
-          {s.groups.unknown.total} unknown <ArrowUpRight size={14} />
+          {s.groups.unknown.total} unknown
         </button>
       </div>
-      {ok && <InventoryBreakdown s={s} f={f} inspect={inspect} compare />}
+      {ok && <AreaShare s={s} f={f} inspect={inspect} />}
       <div className="pair">
         {(['with', 'without'] as const).map((inv) => {
           const g = s.groups[inv]
@@ -552,12 +614,18 @@ export function Compare({ s, f, local, inspect }: Props) {
             <section className="card group" key={inv}>
               <div className="cardHead">
                 <h2>{title(inv)} Operator</h2>
-                <strong>{ok ? pct(g.hits, g.qualified) : '—'}</strong>
+                <div className="shareValue">
+                  {ok && <ShareRing part={g.hits} total={g.qualified} />}
+                  <strong>{ok ? pct(g.hits, g.qualified) : '—'}</strong>
+                </div>
               </div>
               <Plot
+                key={JSON.stringify([f.focused?.game, f.team, f.map, f.side, f.matches, f.agent, f.ability])}
                 points={s.points.filter((p) => p.round.inventory === inv)}
                 all={s.points}
                 map={f.map}
+                agent={f.agent}
+                portrait={looks?.get(f.agent)}
                 local={local}
                 center={s.center}
                 manual={!!f.manual}
@@ -566,11 +634,10 @@ export function Compare({ s, f, local, inspect }: Props) {
                 <div className="sectionLine">
                   <button onClick={() => inspect(undefined, 'Inside area', inv)} disabled={!s.center}>
                     <i className="dot warm" />
-                    Inside area <b>{s.center && g.qualified ? g.hits + '/' + g.qualified : '—'}</b>
+                    Within 5 m <b>{s.center && g.qualified ? g.hits + ' of ' + g.qualified : '—'}</b>
                   </button>
                   <button onClick={() => inspect(undefined, 'All', inv)}>
-                    Coverage <b>{g.eligible ? g.qualified + '/' + g.eligible : '—'}</b>
-                    <ArrowUpRight size={14} />
+                    Coverage <b>{g.eligible ? g.qualified + ' of ' + g.eligible : '—'}</b>
                   </button>
                 </div>
                 <Breakdown matches={g.matches} inspect={inspect} inv={inv} area={!!s.center} />

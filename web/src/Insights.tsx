@@ -1,6 +1,7 @@
+import { Fold } from './Fold'
 import { topics, type Topic, type Finding, type Link } from './questions'
-import { Timer, ArrowUpRight, MessagesSquare, ChartColumn } from 'lucide-react'
-import { pct, date, title, sideNames } from './Panels'
+import { Timer, MessagesSquare, ChartColumn } from 'lucide-react'
+import { pct, date, title, sideNames, ShareRing } from './Panels'
 import { gameKey, type Summary, type Match, type Filters } from './analyze'
 import type { timing, profile } from './scouting'
 
@@ -19,19 +20,13 @@ export function CastTiming({
   const absent = s.rows.filter((e) => e.state === 'No observed cast').length
   return (
     <section className="card flowCard" aria-label="Cast timing">
-      <div>
-        <h2>
-          <Timer />
-          Cast timing
-        </h2>
-        <p>First reliable cast after round start, before buying ends.</p>
-      </div>
+      <Fold heading={<><Timer />Cast timing</>}>
+      <span className="srOnly">First reliable cast during the buy phase.</span>
       <div className="flowButtons">
         {bands.map(({ label, rows }, i) => (
           <button key={label} aria-pressed={selected === i} disabled={!rows.length} onClick={() => open(i)}>
             <span>
               {label}
-              <ArrowUpRight size={14} />
             </span>
             <strong>
               {rows.length} <small>{s.points.length ? 'of ' + s.points.length : 'casts'}</small>
@@ -43,9 +38,14 @@ export function CastTiming({
         ))}
       </div>
       <p className="flowFoot">
-        {s.eligible} eligible · {absent} without an observed cast · {missing} unreliable positions ·{' '}
-        {s.rows.length - s.eligible} excluded
+        {[
+          s.eligible + ' eligible',
+          absent > 0 && absent + ' without an observed cast',
+          missing > 0 && missing + ' unlocated',
+          s.rows.length > s.eligible && (s.rows.length - s.eligible) + ' excluded',
+        ].filter(Boolean).join(', ')}
       </p>
+      </Fold>
     </section>
   )
 }
@@ -67,13 +67,12 @@ export function Possession({
       <div>
         <h2>
           <ChartColumn />
-          {title(f.map)} · {sideNames[f.side]}
+          {title(f.map)} on {sideNames[f.side]}
         </h2>
         <p>
           {group.known
-            ? 'Operator present in ' + group.yes + '/' + group.known + ' known rounds'
-            : 'Possession unavailable'}{' '}
-          · {group.total - group.known} unknown
+            ? 'Operator present in ' + group.yes + ' of ' + group.known + ' known rounds'
+            : 'Possession unavailable'} at buy end, {group.total - group.known} unknown
         </p>
       </div>
       <div className="flowButtons">
@@ -81,17 +80,17 @@ export function Possession({
           const results = stats.outcomes[key]
           return (
             <button key={key} disabled={!results.total} onClick={() => inspect(undefined, 'All', key)}>
+              <ShareRing part={results.yes} total={results.known} />
               <span>
                 <span className="srOnly">{key === 'unknown' ? 'Show rounds with ' : 'Show rounds '}</span>
                 {stockLabels[key]}
-                <ArrowUpRight size={14} />
               </span>
               <strong>
                 {pct(results.yes, results.known)}{' '}
-                <small>{results.known ? 'won · ' + results.yes + '/' + results.known : 'No results'}</small>
+                <small>{results.known ? 'won ' + results.yes + ' of ' + results.known : 'No results'}</small>
               </strong>
-              <small>
-                {results.known > 0 && results.known < 10 ? 'Small sample · ' : ''}
+              <small className={results.known === results.total && results.known >= 10 ? 'srOnly' : undefined}>
+                {results.known > 0 && results.known < 10 ? 'Small sample, ' : ''}
                 {results.total - results.known} unknown results
               </small>
             </button>
@@ -100,7 +99,6 @@ export function Possession({
       </div>
       <div>
         <h3>Possession by game</h3>
-        <p>Choose a game to inspect its rounds.</p>
       </div>
       <div className="bars">
         {stats.games.map(({ game, possession: p }) => (
@@ -113,13 +111,12 @@ export function Possession({
             <span className="bar">
               <i style={{ width: p.known ? pct(p.yes, p.known) : 0 }} />
             </span>
-            <strong>{p.known ? p.yes + '/' + p.known : '—'}</strong>
-            <ArrowUpRight size={14} />
+            <strong>{p.known ? p.yes + ' of ' + p.known : '—'}</strong>
           </button>
         ))}
       </div>
       <p className="flowFoot">
-        Possession is a snapshot at buy end. Purchases are unverified. Round results cannot establish cause.
+        Rings and percentages show round wins. Possession is a snapshot at buy end. Purchases are unverified. Round results cannot establish cause.
       </p>
     </section>
   )
@@ -144,7 +141,6 @@ export function ReviewQuestions({
           <MessagesSquare />
           Review questions
         </h2>
-        <span>Local calculations · Coach review</span>
       </div>
       <div className="topics">
         {(Object.keys(topics) as Topic[]).map((key) => (
@@ -163,7 +159,6 @@ export function ReviewQuestions({
         {link && (
           <button className="matches" onClick={() => open(link)}>
             {link.label}
-            <ArrowUpRight size={15} />
           </button>
         )}
       </div>

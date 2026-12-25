@@ -1,5 +1,5 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { ArrowUpRight, Search, X, type LucideIcon } from 'lucide-react'
+import { Search, X, type LucideIcon } from 'lucide-react'
 
 type Destination = { label: string; icon: LucideIcon; go: () => void }
 
@@ -112,7 +112,6 @@ function Destinations({ items, dismiss }: { items: Destination[]; dismiss: () =>
           >
             <item.icon size={18} aria-hidden="true" />
             {item.label}
-            <ArrowUpRight size={17} aria-hidden="true" />
           </div>
         ))}
       </div>

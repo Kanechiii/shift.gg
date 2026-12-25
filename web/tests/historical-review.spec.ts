@@ -78,6 +78,7 @@ test('failed selection stays in the picker, with no demo fallback', async ({ pag
   await expect(page.getByRole('alert')).toContainText('Could not load')
   await expect(page.getByTestId('print')).toHaveCount(0)
   await expect(page.locator('body')).not.toContainText('Fictional data')
+  await expect(page.locator('.lineups, .portrait, .areaName')).toHaveCount(0)
 })
 test('long labels fit on a phone and the eight-series cap is enforced', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 780 })
@@ -108,8 +109,8 @@ test('pair gives the chronological contrast and keeps existing marks', async ({ 
   await page.getByRole('button', { name: 'Pair examples', exact: true }).click()
   const rows = page.getByRole('dialog').getByTestId('marked-round')
   await expect(rows).toHaveCount(2)
-  await expect(rows.first()).toContainText('Nov 6 · Round 12 · Inside area')
-  await expect(rows.last()).toContainText('Nov 16 · Round 15 · Elsewhere')
+  await expect(rows.first()).toContainText('Nov 6, Round 12, Inside area')
+  await expect(rows.last()).toContainText('Nov 16, Round 15, Elsewhere')
   await page.getByLabel('Coach note').fill('Preserve me')
   await page.keyboard.press('Escape')
   await page.getByLabel('Mark round').first().check()

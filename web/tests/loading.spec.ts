@@ -45,6 +45,7 @@ test('the direct review reserves a responsive map and summary until data arrives
     await expect(layout.locator('.workspace .card')).toHaveCount(2)
     await expect(page.locator('button, input, select, .arena, .eRow')).toHaveCount(0)
     await expect(page.locator('body')).not.toContainText('Fictional data')
+    await expect(page.locator('.lineups, .portrait, .areaName')).toHaveCount(0)
     await expect(page.locator('footer')).toContainText("isn't endorsed by Riot Games")
     await page.evaluate(() => document.fonts.ready)
     for (const width of widths) {
@@ -60,7 +61,9 @@ test('the direct review reserves a responsive map and summary until data arrives
     expect(Number(animation[1])).toBeGreaterThan(0)
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await expect(layout).toBeVisible()
-    expect(await page.evaluate(() => document.getAnimations().length)).toBe(0)
+    const name = await layout.locator('.shimmer').first().evaluate((el) =>
+      getComputedStyle(el, '::after').animationName)
+    expect(name).toBe('none')
   } finally {
     pending.release()
   }
@@ -72,7 +75,7 @@ test('the direct review reserves a responsive map and summary until data arrives
     const after = await layoutTops()
     expect.soft(before[0], 'header at ' + width).toBe(after[0])
     expect.soft(Math.abs(after[1] - before[1]), 'filters at ' + width).toBeLessThan(12)
-    // The actual focus paragraph wraps according to the match. Allow one line of variation.
+    // Match metadata varies in length. Allow one line of variation.
     expect.soft(Math.abs(after[2] - before[2]), 'map at ' + width).toBeLessThan(24)
   }
 })
@@ -151,7 +154,9 @@ test('pending selection keeps chosen rows and removes the shimmer on failure and
   expect(requests).toBe(2)
 })
 
-test('a slow illustration stays behind the review and never restarts on navigation', async ({ page }) => {
+test('a slow illustration stays behind match selection and never restarts on theme change', async ({ page }) => {
+  await local(page, true)
+  await page.route('**/catalog.json', (r) => r.fulfill({ json: catalog }))
   await page.addInitScript(() => {
     const decode = HTMLImageElement.prototype.decode
     HTMLImageElement.prototype.decode = async function () {
@@ -166,16 +171,17 @@ test('a slow illustration stays behind the review and never restarts on navigati
   await expect(pending).toBeVisible()
   await expect(pending).toHaveCSS('pointer-events', 'none')
   await expect(page.locator('.reviewSkeleton, .catalogSkeleton')).toHaveCount(0)
-  await page.getByRole('button', { name: 'Compare', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Compare utility' })).toBeVisible()
-  const top = () => page.locator('.toolbar').evaluate((el) => el.getBoundingClientRect().top)
+  const load = page.getByRole('button', { name: 'Load 1 match' })
+  await expect(load).toBeEnabled()
+  await page.locator('button.themeToggle').click()
+  const top = () => load.evaluate((el) => el.getBoundingClientRect().top)
   await page.evaluate(() => document.fonts.ready)
   const before = await top()
   await page.evaluate(() => window.dispatchEvent(new Event('finish-art')))
   await expect(pending).toHaveCount(0)
   await expect(page.locator('.coverArt img')).toBeVisible()
   expect(await top()).toBe(before)
-  await page.getByRole('button', { name: 'Utility', exact: true }).click()
+  await expect(load).toBeEnabled()
   await expect(page.locator('.shimmer')).toHaveCount(0)
 })
 

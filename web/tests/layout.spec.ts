@@ -5,7 +5,7 @@ async function layout(page: Page, width: number) {
     const out: string[] = []
     if (document.documentElement.scrollWidth > w) out.push('page')
     for (const el of document.querySelectorAll<HTMLElement>(
-      'header,.card,.gridrow,.flowButtons,.finding,dialog,button,.evTitle,.topics,.trend,.periodRail,.periodOptions,.periodReport,.titleRow,.scope,.eRow,.filters,.plot,.focusText,.practiceRounds,.loadoutRate',
+      'header,.card,.gridrow,.flowButtons,.finding,dialog,button,.evTitle,.topics,.trend,.periodRail,.periodOptions,.periodReport,.titleRow,.scope,.eRow,.filters,.plot,.practiceRounds,.loadoutRate',
     )) {
       const b = el.getBoundingClientRect()
       if (!b.width || !b.height) continue
@@ -21,12 +21,16 @@ for (const width of [320, 375, 440, 600, 760, 761, 820, 900, 981, 1024, 1280, 14
   test('all views fit and controls are reachable at ' + width + ' px', async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
     await page.goto('/')
+    if (width >= 761) await expect(page.locator('.viewRail nav button > svg:visible')).toHaveCount(4)
     for (const tab of ['Team', 'Utility', 'Operator', 'Compare']) {
       const button = page.getByRole('button', { name: tab, exact: true })
       await button.click()
       await expect(button).toHaveAttribute('aria-pressed', 'true')
       await layout(page, width)
       if (tab === 'Utility') {
+        for (const name of width <= 760 ? ['Cast timing', 'Practice topic'] : [])
+          await page.getByRole('region', { name }).locator('summary').click()
+        await layout(page, width)
         await page.getByRole('button', { name: 'Open practice pair' }).click()
         await layout(page, width)
         await page.getByRole('button', { name: 'How did loadouts compare?' }).click()
@@ -55,8 +59,9 @@ for (const width of [320, 375, 440, 600, 760, 761, 820, 900, 981, 1024, 1280, 14
 test('the original illustration and typeface load directly from the offline build', async ({ page }) => {
   await page.goto('/')
   expect(
-    await page.locator('.coverArt img').evaluate(async (node) => {
-      const image = node as HTMLImageElement
+    await page.locator('.floorPlan image').evaluate(async (node) => {
+      const image = new Image()
+      image.src = node.getAttribute('href') ?? ''
       if (!image.src.startsWith('data:image/webp;base64,')) return false
       await image.decode()
       await document.fonts.ready
@@ -73,11 +78,11 @@ test('guide, origin legend, evidence filters, pagination and compare callouts wo
     await page.getByRole('button', { name: 'Back to review' }).click()
   }
   const n = page.getByTestId('evidence-count')
-  await page.getByRole('button', { name: /Inside area 24/ }).click()
+  await page.getByRole('button', { name: /Within 5 m 24/ }).click()
   await expect(n).toHaveText('24 rounds')
   await page.getByRole('button', { name: 'Show more rounds' }).click()
   await expect(page.locator('.eRow.row')).toHaveCount(20)
-  await page.getByRole('button', { name: /Elsewhere 16/ }).click()
+  await page.getByRole('button', { name: /Beyond 5 m 16/ }).click()
   await expect(n).toHaveText('16 rounds')
   await page.getByRole('button', { name: 'Review rounds' }).click()
   await expect(n).toHaveText('44 rounds')
@@ -91,7 +96,7 @@ test('guide, origin legend, evidence filters, pagination and compare callouts wo
   const group = page.locator('.group').first()
   await group.getByRole('button', { name: /Coverage/ }).click()
   await expect(n).toHaveText('14 rounds')
-  await group.getByRole('button', { name: /Inside area/ }).click()
+  await group.getByRole('button', { name: /Within 5 m/ }).click()
   await expect(n).toHaveText('8 rounds')
   await group.getByRole('button', { name: /Inspect Nov 2/ }).click()
   await expect(n).toHaveText('3 rounds')

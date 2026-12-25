@@ -32,7 +32,9 @@ npm.cmd --prefix web exec -- playwright install chromium
 
 The verifier builds the app and runs fictional tests on port 4261. It checks the index, full Git history and active hooks. Five symlink tests can skip on Windows accounts lacking that permission. Set `$root` and `$py` again in each new terminal.
 
-Select the [existing interpreter](https://www.jetbrains.com/help/pycharm/configuring-python-interpreter.html) at `.venv\Scripts\python.exe`. In the run selector, **shift.gg Verify** runs the same fictional checks (module `tools.verify`, no parameters). Then run **shift.gg Demo**. Confirm **Fictional data** and try **Pair examples**. After editing the frontend, run `npm.cmd --prefix web run build`.
+Select the [existing interpreter](https://www.jetbrains.com/help/pycharm/configuring-python-interpreter.html) at `.venv\Scripts\python.exe`. In the run selector, **shift.gg Verify** runs the same fictional checks (module `tools.verify`, no parameters). Then run **shift.gg Demo**. Confirm **Demo** and try **Pair examples**. After editing the frontend, run `npm.cmd --prefix web run build`.
+
+The demo launcher compares the built page with the offline fixtures and artwork before opening it. A stale page needs a rebuild. The synthetic supplement in `web/src/duel.json` comes from `python -m scout.demo`. Regeneration is for changes to the synthetic scenario only. Review the complete diff and the exact file digest before updating a pin. This workflow accepts no match files or input paths.
 
 ## Share the fictional case across JetBrains IDEs
 

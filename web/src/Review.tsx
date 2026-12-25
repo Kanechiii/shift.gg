@@ -1,12 +1,16 @@
-import { CoverArt } from './CoverArt'
-import { useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ThemeToggle } from './ThemeToggle'
+import { ControlHint, Detail } from './Detail'
+import { glide, useReflow } from './reflow'
+import { callout } from './zones'
+import { teams } from './fictional'
+import { Crest, illustrations, Lineups } from './Lineups'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
 import {
   Activity,
   ArrowUp,
   Bookmark,
   ChartNoAxesCombined,
-  ArrowUpRight,
   CalendarDays,
   Check,
   ChevronDown,
@@ -15,9 +19,13 @@ import {
   FileText,
   GitCompareArrows,
   HelpCircle,
+  History,
+  Info,
   Layers3,
   Map as MapIcon,
   MessagesSquare,
+  PanelLeftClose,
+  PanelLeftOpen,
   Printer,
   RotateCcw,
   Shield,
@@ -26,14 +34,14 @@ import {
   TriangleAlert,
   X,
 } from 'lucide-react'
-import { distance, abilities, analyze, defaults, gameKey, pool, selected, uniq } from './analyze'
+import { distance, abilities, analyze, defaults, gameKey, perspective, pool, selected, uniq } from './analyze'
 import type { Filters, Match } from './analyze'
 import { Compare, Operator, Utility, PeriodReport, date, title, takeaway, sideNames } from './Panels'
 import { periodLabels, splitGames, type Period } from './periods'
 import { contrast, practice } from './contrast'
-import type { Review, Side } from './model'
-import { overview, timing, profile, facts, type EvidenceGroup } from './scouting'
-import { Loadouts, LoadoutBrief, PracticeTopic, PracticeBrief, ReviewFocus } from './Coaching'
+import type { Review, Round, Side } from './model'
+import { overview, timing, profile, facts, roundFacts, type EvidenceGroup } from './scouting'
+import { Loadouts, LoadoutBrief, PracticeTopic, PracticeBrief } from './Coaching'
 import { consistencyText, questions, reviewFocus, topics, type Topic } from './questions'
 import { CastTiming, Possession, ReviewQuestions } from './Insights'
 import { TeamOverview } from './Overview'
@@ -47,8 +55,8 @@ function navigateViews(event: KeyboardEvent<HTMLButtonElement>, index: number) {
   if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return
   const count = modes.length
   let next: number
-  if (event.key === 'ArrowRight') next = (index + 1) % count
-  else if (event.key === 'ArrowLeft') next = (index + count - 1) % count
+  if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (index + 1) % count
+  else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (index + count - 1) % count
   else if (event.key === 'Home') next = 0
   else if (event.key === 'End') next = count - 1
   else return
@@ -96,24 +104,17 @@ function Select({
   options,
   onChange,
   icon,
-  showName,
 }: {
   name: string
   value: string
   options: [string, string][]
   onChange: (s: string) => void
   icon?: ReactNode
-  showName?: boolean
 }) {
   const t = options.find((x) => x[0] === value)?.[1] ?? 'Unavailable'
   return (
-    <label className="select" title={name + ' · ' + t}>
+    <label className="select" data-name={name}>
       {icon}
-      {showName && (
-        <span className="selectName" aria-hidden="true">
-          {name}
-        </span>
-      )}
       <span>{t}</span>
       <ChevronDown className="chevron" size={14} />
       <select aria-label={name} value={value} onChange={(e) => onChange(e.currentTarget.value)}>
@@ -134,14 +135,26 @@ export function Mark() {
     </svg>
   )
 }
-function Team() {
+function RoundFacts({ round }: { round: Round }) {
+  const { result, plant, loadout } = roundFacts(round)
   return (
-    <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
-      <path fill="#ff795e" d="M2 3L12 7 22 3 19 14 12 21 5 14Z" />
-      <path fill="#27252b" d="M6 8L12 10 18 8 12 16Z" />
-    </svg>
+    <Detail className="roundFacts" detail={
+      <>
+        <b>Round {round.number} on {title(round.map)}</b>
+        <span>{sideNames[round.side]} on {date(round.date, true)}</span>
+        <span>{round.loadout == null ? 'Team loadout unavailable' : 'Team loadout at buy end'}
+          {round.loadout != null && <strong>{round.loadout.toLocaleString('en-US')}</strong>}
+        </span>
+        <span>{labels[round.inventory]}</span>
+      </>
+    }>
+      <b data-result={round.won ?? undefined}>{result}</b>
+      {plant && <span>{plant}</span>}
+      <span>{loadout}</span>
+    </Detail>
   )
 }
+
 // The title bar and action footer stay fixed while only the body scrolls, so Close and the primary
 // action remain reachable in long content and focused body content is never covered.
 function Modal({
@@ -182,11 +195,11 @@ function Modal({
   )
 }
 function draftKey(f: Filters) {
-  return JSON.stringify([f.team, f.patch, [...f.matches].sort(), f.map, f.side, f.agent, f.ability, f.manual])
+  return JSON.stringify([f.focused?.game, f.team, f.patch, [...f.matches].sort(), f.map, f.side, f.agent, f.ability, f.manual])
 }
 
 export function ReviewPage({
-  review,
+  review: input,
   event,
   browse,
 }: {
@@ -194,11 +207,15 @@ export function ReviewPage({
   event?: string
   browse?: (trigger: HTMLButtonElement) => void
 }) {
+  const [f, setF] = useState(() => defaults(input))
+  const review = useMemo(() => perspective(input, f.focused?.game), [input, f.focused?.game])
+  const looks = useMemo(() => illustrations(input), [input])
   const local = review.source === 'local',
     source = local ? 'Local data' : 'Fictional data'
+  const warningText = uniq(review.warnings).join(', ').replaceAll(' · ', ', ')
+  const [pinned, setPinned] = useState(false)
   const [mode, setMode] = useState<Mode>('Utility')
-  const [f, setF] = useState(() => defaults(review))
-  const [dialog, setDialog] = useState<'' | 'help' | 'brief' | 'matches'>('')
+  const [dialog, setDialog] = useState<'' | 'help' | 'notice' | 'brief' | 'matches'>('')
   const [selectedKeys, mark] = useState<string[]>([])
   const [note, setNote] = useState('')
   const drafts = useRef(new Map<string, { keys: string[]; note: string }>())
@@ -213,14 +230,29 @@ export function ReviewPage({
   const [limit, setLimit] = useState(10)
   const [markedOnly, setMarkedOnly] = useState(false)
   const workspace = useRef<HTMLElement>(null)
+  useReflow(workspace, mode + (pinned ? '-pinned' : ''))
   const views = useRef<HTMLElement>(null)
+  // Drafts live in memory. Ask before a reload or closed tab discards them.
+  useEffect(() => {
+    const warn = (event: Event) => {
+      const parked = [...drafts.current.keys()].some((key) => key !== draftKey(f))
+      if (selectedKeys.length || note || parked) event.preventDefault()
+    }
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [selectedKeys, note, f])
+  // Focus the rendered destination before paint. A later animation frame could
+  // take focus back from a cast the coach has already selected.
+  const [destination, setDestination] = useState<{ selector: string }>()
   function jump(selector: string) {
-    requestAnimationFrame(() => {
-      const target = workspace.current?.querySelector<HTMLElement>(selector)
-      target?.focus({ preventScroll: true })
-      target?.scrollIntoView({ block: 'start' })
-    })
+    setDestination({ selector })
   }
+  useLayoutEffect(() => {
+    if (!destination) return
+    const target = workspace.current?.querySelector<HTMLElement>(destination.selector)
+    target?.focus({ preventScroll: true })
+    target?.scrollIntoView({ block: 'start', behavior: glide() })
+  }, [destination])
   const s = useMemo(() => analyze(review, f), [review, f])
   const periods = useMemo(() => splitGames(s), [s])
   const focus = useMemo(() => reviewFocus(s, periods), [s, periods])
@@ -275,7 +307,7 @@ export function ReviewPage({
       setMode(name)
       inspect(undefined, 'All', 'All', false)
     }
-    window.scrollTo(0, 0)
+    window.scrollTo({ top: 0, behavior: glide() })
   }
   function inspectPeriod(next: Period, state = 'All', scroll = false) {
     inspect(undefined, state, 'All', scroll)
@@ -283,11 +315,15 @@ export function ReviewPage({
   }
   function change(patch: Partial<Filters>) {
     const next = { ...f, manual: null, ...patch }
-    const available = pool(review, next)
+    const target = perspective(input, next.focused?.game)
+    const available = pool(target, next)
     if (!available.some((r) => r.map === next.map)) next.map = available[0]?.map ?? ''
-    if (!abilities(selected(review, next)).some((c) => abilityKey(c) === abilityKey(next))) {
-      next.ability = ''
-      next.agent = ''
+    const onSide = selected(target, next)
+    const choices = abilities(onSide)
+    if (!choices.some((c) => abilityKey(c) === abilityKey(next))) {
+      const onRoster = next.focused && onSide.some(r => r.agents.includes(next.agent))
+      if (!onRoster) next.agent = ''
+      next.ability = onRoster ? choices.find(c => c.agent === next.agent)?.ability ?? '' : ''
     }
     // Keep drafts in this mounted sample only. Never carry one selection's evidence into another.
     const currentKey = draftKey(f)
@@ -333,43 +369,44 @@ export function ReviewPage({
   const briefSummary = useMemo(() => (
     <>
       <div className="sourceLine">
-        {local ? 'Local data · Keep private' : source} · {event && event + ' · '}
-        {team} · Patch {f.patch} · {f.matches.length} {f.matches.length === 1 ? 'match' : 'matches'}
+        {local ? 'Local data. Keep private' : 'Fictional data'}, {event && event + ', '}
+        {team}, Patch {f.patch}, {f.focused ? 'One game on ' + f.focused.label :
+          f.matches.length + (f.matches.length === 1 ? ' match' : ' matches')}
       </div>
       <h3>Team summary</h3>
       <p>
         {totals.games} {totals.games === 1 ? 'game' : 'games'} across {totals.maps.length}{' '}
-        {totals.maps.length === 1 ? 'map' : 'maps'} · {totals.results.total} rounds. Round wins ·{' '}
-        {totals.results.known ? totals.results.yes + '/' + totals.results.known : 'Unavailable'}. Attack
-        plants · {totals.plants.known ? totals.plants.yes + '/' + totals.plants.known : 'Unavailable'}. Mean
-        team loadout · {totals.loadout.mean?.toLocaleString('en-US') ?? 'Unavailable'} ({totals.loadout.known}{' '}
+        {totals.maps.length === 1 ? 'map' : 'maps'}, {totals.results.total} rounds. Round wins,{' '}
+        {totals.results.known ? totals.results.yes + ' of ' + totals.results.known : 'Unavailable'}. Attack
+        plants {totals.plants.known ? totals.plants.yes + ' of ' + totals.plants.known : 'Unavailable'}. Mean
+        team loadout {totals.loadout.mean?.toLocaleString('en-US') ?? 'Unavailable'} ({totals.loadout.known}{' '}
         observed).
       </p>
-      {review.warnings.length > 0 && <p>{uniq(review.warnings).join(' · ')}</p>}
+      {review.warnings.length > 0 && <p>{warningText}</p>}
       <h3>
-        {title(f.map)} · {sideNames[f.side]} ·{' '}
+        {title(f.map)} on {sideNames[f.side]},{' '}
         {f.ability ? title(f.agent) + ' ' + title(f.ability) : 'No ability selected'}
       </h3>
       <p>
-        <b>Review focus · {focus.headline}.</b>{' '}
+        <b>{focus.headline}.</b>{' '}
         {!s.center || (!s.manual && !s.heldOut) ? takeaway(s) : focus.reason}{' '}
         {topic !== 'quality' && findings.quality.answer}
       </p>
       <p>
         {periods
-          ? (f.manual ? 'Manual area · Exploratory' : 'Automatic area') +
-            ' · 5 m radius · ' +
+          ? (f.manual ? 'Manual area (Exploratory)' : 'Automatic area') +
+            ', 5 m radius, ' +
             s.hits +
-            '/' +
+            ' of ' +
             s.points.length +
             ' qualifying rounds inside across all selected games. '
           : ''}
         {s.points.length > 0 &&
-          'Cast timing · ' + bands.map((b) => b.label + ' (' + b.rows.length + ')').join(' · ')}
+          'Cast timing, ' + bands.map((b) => b.label + ' (' + b.rows.length + ')').join(', ')}
       </p>
       {periods && <PeriodReport periods={periods} manual={s.manual} />}
       {periods && !s.manual && topic !== 'consistency' && (
-        <p>Earlier → latest · {consistencyText(periods)}</p>
+        <p>Earlier → latest, {consistencyText(periods)}</p>
       )}
       <div className="briefRows">
         {s.matches.map((m) => (
@@ -380,9 +417,9 @@ export function ReviewPage({
             </b>
             <span>
               {s.center && m.qualified
-                ? m.hits + '/' + m.qualified + ' inside'
+                ? m.hits + ' of ' + m.qualified + ' inside'
                 : m.eligible
-                  ? m.qualified + '/' + m.eligible + ' reliable'
+                  ? m.qualified + ' of ' + m.eligible + ' reliable'
                   : 'No eligible rounds'}
             </span>
           </div>
@@ -398,7 +435,7 @@ export function ReviewPage({
         {stats.possession.known
           ? 'Operator present in ' +
             stats.possession.yes +
-            '/' +
+            ' of ' +
             stats.possession.known +
             ' known rounds at buy end.'
           : 'Possession unavailable.'}{' '}
@@ -409,10 +446,10 @@ export function ReviewPage({
         const wins = stats.outcomes[key as keyof typeof labels]
         return (
           <p key={key}>
-            {text} · {g.total} rounds ·{' '}
-            {wins.known ? wins.yes + '/' + wins.known + ' won' : 'results unavailable'} ·{' '}
-            {g.eligible ? g.qualified + '/' + g.eligible + ' coverage' : 'no eligible casts'}
-            {s.center && g.qualified ? ' · ' + g.hits + '/' + g.qualified + ' inside' : ''}
+            {text}, {g.total} rounds,{' '}
+            {wins.known ? wins.yes + ' of ' + wins.known + ' won' : 'results unavailable'},{' '}
+            {g.eligible ? g.qualified + ' of ' + g.eligible + ' coverage' : 'no eligible casts'}
+            {s.center && g.qualified ? ', ' + g.hits + ' of ' + g.qualified + ' inside' : ''}
           </p>
         )
       })}
@@ -421,7 +458,7 @@ export function ReviewPage({
         return (
           g.dominant && (
             <p key={k}>
-              {labels[k]} · {date(g.dominant.date)}
+              {labels[k]}, {date(g.dominant.date)}
               {g.dominant.suffix} supplied {g.dominant.hits} of {g.hits} in-area casts.
             </p>
           )
@@ -432,12 +469,12 @@ export function ReviewPage({
         {s.label === 'Insufficient coverage'
           ? 'Operator comparison unavailable. '
           : s.warning
-            ? 'Operator comparison · ' + s.warning + '. '
+            ? 'Operator comparison, ' + s.warning + '. '
             : ''}
         Estimated cast origins only. Unknown inventory is separate. These counts cannot establish cause.
       </p>
     </>
-  ), [local, source, event, team, f, totals, review.warnings, focus, s, topic, findings, periods, bands, plan, stats])
+  ), [local, source, event, team, f, totals, review.warnings, warningText, focus, s, topic, findings, periods, bands, plan, stats])
   const brief = (editable: boolean) => (
     <>
       {briefSummary}
@@ -470,135 +507,144 @@ export function ReviewPage({
             </button>
           )}
           {date(e.round.date)}
-          {e.suffix} · Round {e.round.number} · {e.state} · {labels[e.round.inventory]} · {facts(e.round)}
-          {e.cast?.point && ' · +' + e.cast.second.toFixed(1) + 's'}
+          {e.suffix}, Round {e.round.number}, {e.state}, {labels[e.round.inventory]}, {facts(e.round)}
+          {e.cast?.point && ' at +' + e.cast.second.toFixed(1) + 's'}
         </p>
       ))}
     </>
   )
-  const props = { s, f, inspect, local }
+  const props = { s, f, inspect, local, looks }
   const excluded = Object.entries(
     scope.rows.reduce<Record<string, number>>((out, e) => {
       if (e.state === 'Excluded') out[e.reason] = (out[e.reason] ?? 0) + 1
       return out
     }, {}),
   )
+  const sectionLinks = (
+    <div className="jumpLinks" role="group" aria-label="Jump to section">
+      <button onClick={() => jump('#reviewDetails')}>
+        {mode === 'Operator' ? <Crosshair size={15} /> : <MessagesSquare size={15} />}
+        {mode === 'Operator' ? 'Results' : 'Questions'}
+      </button>
+      <button onClick={() => jump('#roundEvidence')}>
+        <FileText size={15} /> Evidence <b>{filtered.length}</b>
+      </button>
+    </div>
+  )
   const detail = mode !== 'Team' && (
     <>
-      <div
-        className={mode === 'Operator' ? 'toolbar operatorToolbar' : 'toolbar'}
-        role="group"
-        aria-label="Review filters"
-      >
-        <Select
-          name="Map"
-          showName
-          icon={<MapIcon />}
-          value={f.map}
-          onChange={(map) => change({ map })}
-          options={mapOptions.map((x) => [x, title(x)])}
-        />
-        <Select
-          name="Side"
-          showName
-          icon={f.side === 'defender' ? <Shield /> : <Swords />}
-          value={f.side}
-          onChange={(side) => change({ side: side as Side })}
-          options={[
-            ['defender', 'Defense'],
-            ['attacker', 'Attack'],
-          ]}
-        />
-        {mode !== 'Operator' && (
+      <div className={mode === 'Utility' ? 'reviewStage tacticalStage' : 'reviewStage'}>
+        <div
+          className={mode === 'Operator' ? 'toolbar operatorToolbar' : 'toolbar'}
+          role="group"
+          aria-label="Review filters"
+        >
           <Select
-            name="Ability"
-            showName
-            icon={<Activity />}
-            value={f.agent ? abilityKey(f) : ''}
-            onChange={(v) => {
-              if (v) {
-                const [agent, ability] = JSON.parse(v)
-                change({ agent, ability })
-              }
-            }}
+            name="Map"
+            icon={<MapIcon />}
+            value={f.map}
+            onChange={(map) => change({ map })}
+            options={mapOptions.map((x) => [x, title(x)])}
+          />
+          <Select
+            name="Side"
+            icon={f.side === 'defender' ? <Shield /> : <Swords />}
+            value={f.side}
+            onChange={(side) => change({ side: side as Side })}
             options={[
-              ...(!f.agent
-                ? [['', options.length ? 'Select ability' : 'No abilities'] as [string, string]]
-                : []),
-              ...options.map(
-                (c) => [abilityKey(c), title(c.agent) + ' · ' + title(c.ability)] as [string, string],
-              ),
+              ['defender', 'Defense'],
+              ['attacker', 'Attack'],
             ]}
           />
+          {mode !== 'Operator' && (
+            <Select
+              name="Ability"
+              icon={<Activity />}
+              value={f.ability ? abilityKey(f) : ''}
+              onChange={(v) => {
+                if (v) {
+                  const [agent, ability] = JSON.parse(v)
+                  change({ agent, ability })
+                }
+              }}
+              options={[
+                ...(!f.ability
+                  ? [['', f.agent ? 'No recorded ability' : options.length ? 'Select ability' : 'No abilities'] as [string, string]]
+                  : []),
+                ...options.map(
+                  (c) => [abilityKey(c), title(c.agent) + ' (' + title(c.ability) + ')'] as [string, string],
+                ),
+              ]}
+            />
+          )}
+          <button className="reset" onClick={() => change({ ...defaults(input), focused: undefined })} aria-label="Reset filters">
+            <RotateCcw size={15} />
+            <span className="resetLabel">Reset</span>
+          </button>
+          {mode === 'Utility' && (!local || looks) && (
+            <Lineups filters={f} change={change} rows={scope.rows} input={input} looks={looks} />
+          )}
+          {mode !== 'Utility' && sectionLinks}
+        </div>
+        {mode !== 'Operator' && !f.agent && (
+          <div className="message" role="status">
+            <TriangleAlert size={16} aria-hidden="true" />
+            <span>
+              Previous ability unavailable.{' '}
+              {options.length ? 'Select another ability.' : 'Choose a different map or side.'}
+            </span>
+          </div>
         )}
-        <button className="reset" onClick={() => change(defaults(review))} aria-label="Reset filters">
-          <RotateCcw size={15} />
-          <span>Reset</span>
-        </button>
-        <div className="jumpLinks" role="group" aria-label="Jump to section">
-          <button onClick={() => jump('#reviewDetails')}>
-            {mode === 'Operator' ? <Crosshair size={15} /> : <MessagesSquare size={15} />}
-            {mode === 'Operator' ? 'Results' : 'Questions'}
-          </button>
-          <button onClick={() => jump('#roundEvidence')}>
-            <FileText size={15} /> Evidence <b>{filtered.length}</b>
-          </button>
-        </div>
+        {mode === 'Utility' && f.agent && (
+          <p className="leadFinding" role="status" aria-label="Main finding">{focus.headline}</p>
+        )}
+        {mode === 'Utility' ? (
+          <Utility
+            {...props}
+            period={period}
+            scope={scope}
+            periods={periods}
+            inspectPeriod={inspectPeriod}
+            exception={focus.link ? { label: focus.link.label, open: () => inspectPeriod('latest', focus.link?.state, true) } : undefined}
+            inspectZone={label => {
+              inspectPeriod(period, 'All', true)
+              setGroup({ label, rows: scope.rows.filter(e => e.cast?.point && callout(f.map, e.cast.point) === label) })
+            }}
+            pair={pair ? addPair : undefined}
+            choose={(manual) => change({ manual })}
+            help={() => setDialog('help')}
+          >
+            <CastTiming
+              s={s}
+              bands={bands}
+              selected={timeBand}
+              open={(i) => {
+                inspect()
+                setTimeBand(i)
+              }}
+            />
+          </Utility>
+        ) : mode === 'Operator' ? (
+          <Operator
+            {...props}
+            jump={(map, side) => {
+              if (f.map !== map || f.side !== side) change({ map, side })
+              else inspect(undefined, 'All', 'All', false)
+              setMode('Compare')
+              jump('.toolbar select')
+            }}
+          />
+        ) : (
+          <Compare {...props} />
+        )}
+        {mode === 'Utility' && sectionLinks}
       </div>
-      {mode !== 'Operator' && !f.agent && (
-        <div className="message" role="status">
-          <TriangleAlert size={16} aria-hidden="true" />
-          <span>
-            Previous ability unavailable.{' '}
-            {options.length ? 'Select another ability.' : 'Choose a different map or side.'}
-          </span>
-        </div>
-      )}
-      {mode === 'Utility' && (
-        <ReviewFocus focus={focus} open={(state) => inspectPeriod('latest', state, true)} />
-      )}
-      {mode === 'Utility' ? (
-        <Utility
-          {...props}
-          period={period}
-          scope={scope}
-          periods={periods}
-          inspectPeriod={inspectPeriod}
-          pair={pair ? addPair : undefined}
-          choose={(manual) => change({ manual })}
-          help={() => setDialog('help')}
-        />
-      ) : mode === 'Operator' ? (
-        <Operator
-          {...props}
-          jump={(map, side) => {
-            if (f.map !== map || f.side !== side) change({ map, side })
-            else inspect(undefined, 'All', 'All', false)
-            setMode('Compare')
-            jump('.toolbar select')
-          }}
-        />
-      ) : (
-        <Compare {...props} />
-      )}
       {mode === 'Operator' && (
         <>
           <Possession f={f} stats={stats} inspect={inspect} />
           <Loadouts economy={stats.economy} active={group?.label} open={inspectGroup} />
         </>
       )}
-      {mode === 'Utility' && (
-        <CastTiming
-          s={s}
-          bands={bands}
-          selected={timeBand}
-          open={(i) => {
-            inspect()
-            setTimeBand(i)
-          }}
-        />
-      )}
-      {mode === 'Utility' && plan && <PracticeTopic plan={plan} open={inspectGroup} />}
       {(mode === 'Utility' || mode === 'Compare') && (
         <ReviewQuestions
           topic={topic}
@@ -612,6 +658,7 @@ export function ReviewPage({
           }}
         />
       )}
+      {mode === 'Utility' && plan && <PracticeTopic local={local} plan={plan} open={inspectGroup} />}
       <section className="card evidence" aria-labelledby="roundEvidence">
         <div className="evTitle">
           <div className="evHeading">
@@ -623,13 +670,13 @@ export function ReviewPage({
               </small>
             </h2>
             <p className="evHint">
-              {title(f.map)} · {sideNames[f.side]} ·{' '}
-              {marked.length ? marked.length + ' marked in brief' : 'Mark rounds to add them to the brief'}
+              {sideNames[f.side]} on {title(f.map)}.{' '}
+              {marked.length ? marked.length + ' marked in brief' : 'Mark rounds to add them to the brief.'}
             </p>
           </div>
           <div className="filters">
             {period !== 'all' && (
-              <button className="matches" aria-label="Clear game period" onClick={() => setPeriod('all')}>
+              <button className="matches" aria-label="Clear game period" onClick={() => { setPeriod('all'); setGroup(null) }}>
                 {periodLabels[period]}
                 <X size={15} />
               </button>
@@ -637,7 +684,7 @@ export function ReviewPage({
             {group && (
               <button
                 className="matches"
-                aria-label={'Clear evidence group · ' + group.label}
+                aria-label={'Clear evidence group, ' + group.label}
                 onClick={() => setGroup(null)}
               >
                 {group.label} <X size={15} />
@@ -664,7 +711,7 @@ export function ReviewPage({
                   visible
                     .map((e) => e.state)
                     .concat(state === 'All' ? [] : [state as (typeof s.rows)[number]['state']]),
-                ).map((x) => [x, x] as [string, string]),
+                ).map((x) => [x, x === 'Inside area' ? 'Within 5 m' : x === 'Elsewhere' ? 'Beyond 5 m' : x] as [string, string]),
               ]}
               onChange={(v) => {
                 setState(v)
@@ -705,54 +752,64 @@ export function ReviewPage({
         </div>
         {excluded.length > 0 && (
           <div className="exclusions">
-            Excluded from coverage · {excluded.map(([k, v]) => k + ' (' + v + ')').join(' · ')}
+            Excluded from coverage, {excluded.map(([k, v]) => k.replaceAll(' · ', ', ') + ' (' + v + ')').join(', ')}
           </div>
         )}
-        <div className="eRow eHead">
-          <span>Mark</span>
-          <span>Match date</span>
-          <span>Round</span>
-          <span>Side</span>
-          <span>Inventory</span>
-          <span>Cast origin</span>
-          <span>Evidence</span>
+        <div role="table" aria-labelledby="roundEvidence" className="evTable">
+        <div className="eRow eHead" role="row">
+          {['Mark', 'Match date', 'Round', 'Side', 'Inventory', 'Cast origin', 'Evidence'].map((name) => (
+            <span role="columnheader" key={name}>{name}</span>
+          ))}
         </div>
         {filtered.slice(0, limit).map(({ round: r, suffix, cast, state: what, reason }) => (
-          <label className={'eRow row ' + (selectedKeys.includes(r.key) ? 'marked' : '')} key={r.key}>
-            <input
+          <div
+            className={'eRow row ' + (selectedKeys.includes(r.key) ? 'marked' : '')}
+            key={r.key}
+            role="row"
+            onClick={(e) => {
+              // React also bubbles clicks from the preview portalled to the document body.
+              const target = e.target
+              if (!(target instanceof Element) || !e.currentTarget.contains(target) || target.closest('button,input')) return
+              e.currentTarget.querySelector('input')?.click()
+            }}
+          >
+            <div role="cell" className="pick"><input
               type="checkbox"
-              aria-label={`Mark round ${r.number} ${r.date}${suffix} · Side ${sideNames[r.side]} · Inventory ${labels[r.inventory]} · Cast origin ${what}`}
+              aria-label={`Mark round ${r.number} ${r.date}${suffix}, Side ${sideNames[r.side]}, Inventory ${labels[r.inventory]}, Cast origin ${what}`}
               checked={selectedKeys.includes(r.key)}
               onChange={() => {
                 toggle(r.key)
                 if (markedOnly) jump('#roundEvidence')
               }}
-            />
-            <b>
+            /></div>
+            <b role="cell">
               {date(r.date, true)}
               {suffix}
             </b>
-            <span className="roundCode">R{String(r.number).padStart(2, '0')}</span>
-            <span>{sideNames[r.side]}</span>
-            <span>{labels[r.inventory]}</span>
-            <span>
+            <span role="cell" className="roundCode">R{String(r.number).padStart(2, '0')}</span>
+            <span role="cell">{sideNames[r.side]}</span>
+            <span role="cell">{labels[r.inventory]}</span>
+            <span role="cell">
               <i
                 className={
                   'dot ' + (what === 'Inside area' ? 'warm' : what === 'Elsewhere' ? 'cool' : 'neutral')
                 }
               />
-              {what}
+              {!local && cast?.point ? (
+                <><span className="srOnly">{what}, </span>{callout(r.map, cast.point) ?? what}</>
+              ) : what}
             </span>
-            <small>
-              <span className="roundFacts">{facts(r)}</span>
-              {reason}
-              {cast?.point ? ' · +' + cast.second.toFixed(1) + 's' : ''}
-              {cast?.point &&
-                s.center &&
-                ' · ' + distance(cast.point, s.center).toFixed(1) + ' m from centre'}
+            <small role="cell">
+              <RoundFacts round={r} />
+              <span className="castFacts">
+                {reason && !(cast?.point && s.center) && <span>{reason.replaceAll(' · ', ', ')}</span>}
+                {cast?.point && <span>+{cast.second.toFixed(1)}s</span>}
+                {cast?.point && s.center && <span>{distance(cast.point, s.center).toFixed(1)} m from centre</span>}
+              </span>
             </small>
-          </label>
+          </div>
         ))}
+        </div>
         {!filtered.length && (
           <p className="blank" role="status">
             {s.rows.length
@@ -783,44 +840,78 @@ export function ReviewPage({
   )
   return (
     <>
+      <ControlHint />
       <header>
         <div className="frame top">
           <div className="brand">
             <Mark />
             shift.gg
           </div>
-          <span className={local ? 'source local' : 'source'}>
-            <i aria-hidden="true" />
-            {source}
-          </span>
-          <nav
-            ref={views}
-            aria-label="Review views"
-            style={{ '--view': modes.indexOf(mode), '--views': modes.length } as CSSProperties}
+          {local && <span className="source local">{source}</span>}
+          <div
+            className="viewRail"
+            data-pinned={pinned}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                setPinned(false)
+                event.currentTarget.closest('header')?.querySelector<HTMLButtonElement>('.help')?.focus()
+              }
+            }}
           >
-            {modes.map((name, i) => {
-              const Icon = viewIcons[name]
-              return (
-                <button
-                  key={name}
-                  aria-pressed={name === mode}
-                  onKeyDown={(event) => navigateViews(event, i)}
-                  onClick={() => selectView(name)}
-                >
-                  <Icon />
-                  {name}
+            <button
+              type="button"
+              className="pinRail"
+              aria-pressed={pinned}
+              aria-label={pinned ? 'Unpin sidebar' : 'Pin sidebar'}
+              onClick={() => setPinned(!pinned)}
+            >
+              {pinned ? <PanelLeftClose /> : <PanelLeftOpen />}
+              <span>{pinned ? 'Unpin' : 'Pin sidebar'}</span>
+            </button>
+            <nav
+              ref={views}
+              aria-label="Review views"
+              style={{ '--view': modes.indexOf(mode), '--views': modes.length } as CSSProperties}
+            >
+              {modes.map((name, i) => {
+                const Icon = viewIcons[name]
+                return (
+                  <button
+                    key={name}
+                    aria-pressed={name === mode}
+                    onKeyDown={(event) => navigateViews(event, i)}
+                    onClick={() => selectView(name)}
+                  >
+                    <Icon />
+                    <span>{name}</span>
+                  </button>
+                )
+              })}
+            </nav>
+          </div>
+          <div className="reviewTools">
+            <div data-hint="Review guide">
+              <button className="ghost help" aria-label="Review guide" onClick={() => setDialog('help')}>
+                <HelpCircle />
+              </button>
+            </div>
+            {previous && !selectedKeys.length && !note && (
+              <div data-hint="Return to saved selection">
+                <button className="ghost restore" aria-label="Return to saved selection"
+                  title="Restore notes and marks for the previous sample"
+                  onClick={() => change({ focused: undefined, ...previous })}>
+                  <History size={18} />
                 </button>
-              )
-            })}
-          </nav>
-          <button
-            className="ghost help"
-            aria-label="Review guide"
-            title="Review guide"
-            onClick={() => setDialog('help')}
-          >
-            <HelpCircle />
-          </button>
+              </div>
+            )}
+            <button className="ghost policy" aria-label="Riot notice" aria-haspopup="dialog"
+              onClick={() => setDialog('notice')}>
+              <Info size={16} />Riot notice
+            </button>
+          </div>
+          <div data-hint="Switch theme">
+            <ThemeToggle hint={false} />
+          </div>
           <JumpMenu
             items={[
               ...(mode === 'Team' ? [] : [
@@ -844,33 +935,61 @@ export function ReviewPage({
             ]}
           />
           {/* The count slot keeps a fixed width so marking rounds never moves the header controls. */}
-          <button className="brief" onClick={() => setDialog('brief')}>
+          <button className="brief" onClick={() => setDialog('brief')}
+            aria-label={'Review brief ' + selectedKeys.length + (selectedKeys.length === 1 ? ' marked round' : ' marked rounds')}>
             <ClipboardList size={16} />
-            <span className="briefName">Review brief</span>
+            <span className="briefName">Review brief </span>
             <span className="briefShort" aria-hidden="true">Brief</span>
             <b key={selectedKeys.length} className={selectedKeys.length ? undefined : 'empty'}>
               {selectedKeys.length}
             </b>
-            <span className="srOnly">{selectedKeys.length === 1 ? 'marked round' : 'marked rounds'}</span>
           </button>
         </div>
       </header>
-      <main className="frame" ref={workspace}>
+      <main className="frame" data-view={mode} ref={workspace}>
         <div className="titleRow cover reviewCover">
-          <CoverArt credit />
+          <div className="teamBanner" aria-hidden="true">
+            {local ? <Mark /> : (
+              <div className="matchup">
+                {teams.map(t => (
+                  <span key={t.id} className={t.id === f.team ? 'current' : undefined}>
+                    <Crest team={t.id} />
+                    <b>{t.name}</b>
+                  </span>
+                ))}
+                <i>vs</i>
+              </div>
+            )}
+          </div>
           <Trace key={'trace-' + mode} mode={mode} />
           <div className="eyebrow">
-            <span className="line" />{' '}
-            {event || (local ? 'Completed matches' : 'Aster Invitational · Fictional event')}
+            {event || (local ? 'Completed matches' : 'Aster Invitational')}
           </div>
           <h1 key={mode}>{headings[mode]}</h1>
           <div className="scope">
-            <span className="team">
-              {!local && <Team />}
+            <Detail className="team" detail={
+              <>
+                <b>{team}</b>
+                <span>{totals.results.total} rounds across {totals.games} {totals.games === 1 ? 'game' : 'games'}</span>
+                <span>Rounds won<strong>{totals.results.known
+                  ? totals.results.yes + ' of ' + totals.results.known
+                  : 'Unknown'}</strong></span>
+              </>
+            }>
               {team}
-            </span>
-            <span className="patch">Patch {f.patch}</span>
-            {range && <span className="range">{range}</span>}
+            </Detail>
+            <Detail className="patch" detail={
+              <><b>Maps on patch {f.patch}</b><span>{mapOptions.map(title).join(', ')}</span></>
+            }>Patch {f.patch}</Detail>
+            {range && (
+              <Detail className="range" detail={
+                <>
+                  <b>Selected dates</b>
+                  <span>{range}</span>
+                  <span>Matches selected<strong>{f.matches.length} of {matchIds.length}</strong></span>
+                </>
+              }>{range}</Detail>
+            )}
             <button className="matches" onClick={() => setDialog('matches')}>
               <CalendarDays size={16} />
               {f.matches.length} {f.matches.length === 1 ? 'match' : 'matches'}
@@ -883,16 +1002,16 @@ export function ReviewPage({
             )}
           </div>
         </div>
-        {previous && !selectedKeys.length && !note && (
+        {f.focused && (
           <div className="message draftNotice" role="status">
-            Previous notes and marks saved in memory for this sample.
-            <button onClick={() => change(previous)}>Return to saved selection</button>
+            Reviewing one game on {f.focused.label}
+            <button onClick={() => change({ ...f.focused!.back, focused: undefined })}>Return to sample</button>
           </div>
         )}
         {review.warnings.length > 0 && (
           <div className="message">
             <TriangleAlert size={16} aria-hidden="true" />
-            <span>{uniq(review.warnings).join(' · ')}</span>
+            <span>{warningText}</span>
           </div>
         )}
         {mode === 'Team' && (
@@ -913,14 +1032,14 @@ export function ReviewPage({
       </main>
       {dialog && (
         <Modal
-          title={{ brief: 'Review brief', help: 'Review guide', matches: 'Select matches' }[dialog]}
+          title={{ notice: 'Riot notice', brief: 'Review brief', help: 'Review guide', matches: 'Select matches' }[dialog]}
           onClose={() => setDialog('')}
           footer={
             dialog === 'brief' ? (
               <>
                 <span className="footNote">
                   {marked.length} marked {marked.length === 1 ? 'round' : 'rounds'}
-                  {note ? ' · Note added' : ''}
+                  {note ? ', Note added' : ''}
                 </span>
                 <button
                   className="action"
@@ -946,15 +1065,14 @@ export function ReviewPage({
             ) : (
               <button className="action" onClick={() => setDialog('')}>
                 Back to review
-                <ArrowUpRight size={16} />
               </button>
             )
           }
         >
-          {dialog === 'matches' ? (
+          {dialog === 'notice' ? <Disclaimer /> : dialog === 'matches' ? (
             <>
               <p>
-                {team} · {source}
+                {team}, {source}
               </p>
               <Select
                 name="Patch"
@@ -1004,10 +1122,20 @@ export function ReviewPage({
               </p>
               <h3>Start with a location</h3>
               <p>
-                Each dot is the estimated origin of the first reliable pre-round cast. It does not show where
-                an ability landed. Tab to the map and use arrow keys to browse visible dots. Home and End jump
-                to the first and last. Select a dot with Enter, Space or a click to move the five-metre area.
+                Markers estimate where a cast started. They do not show where an ability landed.
+                Tab to the map and use the arrow keys to browse casts. Home and End jump to the first and last.
+                Escape closes the preview.
+                {!local && ' Site counts use the painted rectangles. Lanes cover the remaining ground. The 5 m circle can cross boundaries.'}
+                {' '}Press Enter or Space, or click a cast to move the five-metre area.
+                {(!local || looks) && ' On touchscreens, tap a portrait to preview it and tap again to move the area.'}
               </p>
+              {!local && (
+                <p>
+                  Open the map name for landmarks or the agent portrait for skills. Only the first skill has
+                  recorded casts. A cast preview shows a later Operator elimination when the same fictional
+                  round has one. The shooter can be on either team. Inventory alone never counts as a shot.
+                </p>
+              )}
               <h3>Check what repeats</h3>
               <p>
                 shift.gg selects the densest area from earlier games and checks it against the latest one.
@@ -1023,9 +1151,9 @@ export function ReviewPage({
                 each period’s median cast time. It needs at least two casts. Both periods use the same centre.
                 Earlier casts helped place it, so a larger latest distance alone cannot establish a shift.
               </p>
-              <h3>Check the review focus</h3>
+              <h3>Review exceptions</h3>
               <p>
-                The shortcut needs an automatic area, at least two earlier games and ten reliable casts per
+                The shortcut under Latest game needs an automatic area, at least two earlier games and ten reliable casts per
                 game. It pauses for unreliable origins or if moving one latest cast across the boundary could
                 change the range comparison. This is a sensitivity check on observed casts.
               </p>
@@ -1053,8 +1181,8 @@ export function ReviewPage({
                 memory. Return to that selection to restore them. Loading a new sample or reloading the page
                 clears all drafts.{' '}
                 {local
-                  ? 'Keep authorized records local. The character and energy prop are fictional and unrelated to match data.'
-                  : 'All teams, maps and events in this demo are fictional. The character and energy prop are original artwork.'}
+                  ? 'Keep authorized records local. Portraits are illustrative keys for agents, never player identities. Select an agent to review one game. The grid shows measured coordinates without invented map features.'
+                  : 'All teams, maps and events in this demo are fictional. Player and agent portraits are original illustrations.'}
               </p>
             </>
           ) : (
@@ -1071,14 +1199,14 @@ export function ReviewPage({
                 />
               </label>
               <p className="noteHint" id="noteHint">
-                Prints with the brief · Kept in memory for this selection only · {note.length}/700
+                Printed with the brief. Saved in memory for this selection only. {note.length} of 700 characters
               </p>
             </>
           )}
         </Modal>
       )}
       <article data-testid="print">
-        <h1>shift.gg · Review brief</h1>
+        <h1>shift.gg review brief</h1>
         {brief(false)}
         {note && (
           <>

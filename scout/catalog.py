@@ -48,6 +48,7 @@ class Entry:
     supplement: bool
     games: dict[tuple[int, str], str] = field(default_factory=dict)
     opponents: dict[tuple[int, str], str] = field(default_factory=dict)
+    opponent_names: dict[tuple[int, str], str] = field(default_factory=dict)
 
     @property
     def group(self):
@@ -111,6 +112,7 @@ def indexed_entries(root):
             game = session, row['game_id']
             entry.games[game] = row['map']
             entry.opponents[game] = row[other + '_id']
+            entry.opponent_names[game] = row[other + '_name']
     return entries.values()
 
 

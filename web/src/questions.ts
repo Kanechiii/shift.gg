@@ -51,7 +51,7 @@ function area(s: Summary, warning: string): Finding {
   const before = s.points.length - latest.qualified
   const exceptions = latest.qualified > latest.hits
   return {
-    answer: `The area contained ${s.hits - latest.hits}/${before} earlier casts and ${latest.hits}/${latest.qualified} in the latest game.`,
+    answer: `The area contained ${s.hits - latest.hits} of ${before} earlier casts and ${latest.hits} of ${latest.qualified} in the latest game.`,
     advice:
       (warning || caution(Math.min(before, latest.qualified))) +
       (exceptions
@@ -83,8 +83,8 @@ function latestEvidence({ latest, range }: Periods, verb: string) {
 export function reviewFocus(s: Summary, periods = splitGames(s)) {
   const assessment = assess(s, periods)
   const coverage =
-    (s.eligible ? s.points.length + '/' + s.eligible + ' eligible rounds located' : 'No eligible rounds') +
-    ' · ' +
+    (s.eligible ? s.points.length + ' of ' + s.eligible + ' eligible rounds located' : 'No eligible rounds') +
+    ' across ' +
     s.matches.length +
     (s.matches.length === 1 ? ' game' : ' games')
   const limits = {
@@ -103,7 +103,7 @@ export function reviewFocus(s: Summary, periods = splitGames(s)) {
     }
   }
   const { latest, range } = periods
-  const headline = `Latest game · ${latest.hits}/${latest.points.length} inside (${Math.round(latest.rate)}%), ${range.position} the earlier range of ${rangeLabel(range)}`
+  const headline = `The latest game had ${latest.hits} of ${latest.points.length} inside (${Math.round(latest.rate)}%), ${range.position} the earlier range of ${rangeLabel(range)}`
   return { ...assessment, coverage, headline, link: latestEvidence(periods, 'Open') }
 }
 
@@ -148,7 +148,7 @@ function comparison(s: Summary): Finding {
       advice: 'Choose an ability with reliable positions in both groups and an earlier area.',
     }
   return {
-    answer: `In the area with Operator ${a.hits}/${a.qualified}, without ${b.hits}/${b.qualified}. ${missing}`,
+    answer: `In the area with Operator ${a.hits} of ${a.qualified}, without ${b.hits} of ${b.qualified}. ${missing}`,
     advice:
       caution(Math.min(a.qualified, b.qualified)) +
       'Review both groups by game. Possession can be recorded after a cast, so a difference cannot establish cause.',
@@ -182,7 +182,7 @@ function when(s: Summary): Finding {
       leaders.map((b) => b.label).join(' and ') +
       (leaders.length > 1 ? ' tied at ' : ' accounted for ') +
       top +
-      '/' +
+      ' of ' +
       s.points.length +
       ' qualifying casts.',
     advice:
@@ -241,7 +241,7 @@ function timingComparison({ earlierTimes, latest, small, gaps }: Periods) {
 export function consistencyText(periods: Periods) {
   const { earlier, latest } = periods
   const spread = (x: number | null) => (x == null ? 'unavailable' : spreadLabel(x))
-  return `Timing spread · ${spread(earlier.timeSpread)} → ${spread(latest.timeSpread)}. Median distance · ${distanceLabel(periods)}.`
+  return `Timing spread ${spread(earlier.timeSpread)} → ${spread(latest.timeSpread)}. Median distance ${distanceLabel(periods)}.`
 }
 
 function loadout(s: Summary, economy: Economy): Finding {
@@ -252,12 +252,12 @@ function loadout(s: Summary, economy: Economy): Finding {
       answer: 'Loadout comparison unavailable.',
       advice: 'Both sides of the median need observed loadout and inventory.',
     }
-  const ratio = ({ yes, known }: Count) => yes + '/' + known
+  const ratio = ({ yes, known }: Count) => yes + ' of ' + known
   const rows = s.rows.filter((e) => e.round.loadout != null && e.round.inventory !== 'unknown')
   const pairs = pairedPossession(lower, upper)
   const comparison = pairs.total < 2
     ? 'Fewer than two matches cover both groups.'
-    : `Upper group vs lower in ${pairs.total} matches · ${pairs.higher} higher, ${pairs.tied} tied, ${pairs.lower} lower.`
+    : `Upper group vs lower in ${pairs.total} matches, ${pairs.higher} higher, ${pairs.tied} tied, ${pairs.lower} lower.`
   return {
     answer: `Operator present in ${ratio(lower.possession)} below the median (${cutoff.toLocaleString('en-US')}) and ${ratio(upper.possession)} at or above it. ${comparison}`,
     advice:

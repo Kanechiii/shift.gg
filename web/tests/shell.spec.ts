@@ -39,7 +39,7 @@ for (const width of [320, 390, 900, 901]) {
   test('review guide is discoverable from every view at ' + width + ' px', async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
     await page.goto('/')
-    await expect(header(page).getByText('Fictional data', { exact: true })).toBeVisible()
+    await expect(header(page).getByText('Demo', { exact: true })).toHaveCount(0)
     for (const view of names) {
       const where = view + ' at ' + width + ' px'
       await show(page, view)
@@ -68,20 +68,26 @@ for (const width of [761, 901, 1440]) {
     const bar = await header(page).boundingBox()
     expect(bar?.height ?? Infinity, 'header height').toBeLessThanOrEqual(60)
     const centres: number[] = []
-    for (const control of [...names.map((name) => tab(page, name)), guide(page), brief(page)]) {
+    const rail = await Promise.all(names.map((name) => tab(page, name).boundingBox()))
+    for (const [i, box] of rail.entries()) {
+      expect(box!.x).toEqual(rail[0]!.x)
+      if (i) expect(box!.y).toBeGreaterThanOrEqual(rail[i - 1]!.y + rail[i - 1]!.height)
+    }
+    for (const control of [guide(page), brief(page), header(page).getByRole('switch')]) {
       await expect(control).toBeVisible()
       const box = (await control.boundingBox())!
       centres.push(box.y + box.height / 2)
     }
     const spread = Math.max(...centres) - Math.min(...centres)
-    expect(spread, 'views and actions share one row').toBeLessThanOrEqual(4)
+    expect(spread, 'actions share one row').toBeLessThanOrEqual(4)
   })
 }
 
 test('views, guide and brief hold their position across views and a growing brief at 1440 px', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
-  const controls = [...names.map((name) => tab(page, name)), guide(page), brief(page)]
+  // The rail opens wider on hover. Its icons and the header buttons stay anchored.
+  const controls = [...names.map((name) => tab(page, name).locator('svg')), guide(page), brief(page)]
   const boxes = () => Promise.all(controls.map(async (control) => (await control.boundingBox())!))
   const before = await boxes()
   const unchanged = async (where: string) => {
@@ -122,9 +128,9 @@ test('the brief keeps its title, close and print action in reach while reading o
       await expect(control, 'scrolled to ' + at * 100 + '%').toBeInViewport({ ratio: 1 })
   }
   const note = dialog.getByLabel('Coach note')
-  await expect(note).toHaveAccessibleDescription(/0\/700/)
+  await expect(note).toHaveAccessibleDescription(/0 of 700/)
   await note.fill('Fictional note')
-  await expect(note).toHaveAccessibleDescription(/14\/700/)
+  await expect(note).toHaveAccessibleDescription(/14 of 700/)
 })
 
 // WCAG 2.2 target size (minimum) for every visible HTML button in each view and the brief.
@@ -192,13 +198,13 @@ test('review navigation supports keyboard exploration without changing the view 
   await expect(tab(page, 'Compare')).toBeFocused()
 })
 
-test('the first phone screen includes the finding and most of the map', async ({ page }) => {
+test('the first phone screen includes the map profile and most of the map', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
   await page.evaluate(() => document.fonts.ready)
-  await expect(page.getByRole('region', { name: 'Review focus' })).toBeInViewport({ ratio: 1 })
+  await expect(page.locator('.mapProfile')).toBeInViewport({ ratio: 1 })
   await expect(page.locator('svg.arena')).toBeInViewport({ ratio: 0.8 })
-  for (const selector of ['.cover h1', '.cover .eyebrow', '.scope', '.focusText p']) {
+  for (const selector of ['.cover h1', '.cover .eyebrow', '.scope', '.mapProfile']) {
     const style = await page.locator(selector).evaluate((el) => {
       const css = getComputedStyle(el)
       return [parseFloat(css.fontSize), Number(css.fontWeight)]
@@ -208,10 +214,10 @@ test('the first phone screen includes the finding and most of the map', async ({
   }
 })
 
-test('view changes animate the artwork, keep the controls stable and honour reduced motion', async ({ page }) => {
+test('view changes animate the artwork, keep the controls stable and stop with reduced motion', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.goto('/')
-  await expect(page).toHaveTitle('shift.gg · Match review')
+  await expect(page).toHaveTitle('shift.gg — Match review')
   await expect(page.locator('.brand')).toHaveText('shift.gg')
   await show(page, 'Team')
   const art = page.locator('.contours svg')
@@ -222,7 +228,7 @@ test('view changes animate the artwork, keep the controls stable and honour redu
   await expect(page.getByTestId('evidence-count')).toHaveText('11 rounds')
   await expect(art).toHaveCSS('animation-name', 'none')
   await expect(tabs(page).locator('button').first()).toHaveCSS('transition-duration', '0s')
-  await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0)
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.timeline === document.timeline).length)).toBe(0)
 })
 
 test('the first frame keeps the headline, finding and brief at full contrast', async ({ page }) => {

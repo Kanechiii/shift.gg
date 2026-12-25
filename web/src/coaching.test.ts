@@ -31,8 +31,8 @@ const three = [...earlier, ...game(3, 3)]
 
 test('counterexamples link both sides of a drop and never count an unobserved cast', () => {
   const finding = questions(demo).counter
-  expect(finding.answer).toContain('9/30 earlier')
-  expect(finding.answer).toContain('3/10 latest')
+  expect(finding.answer).toContain('9 of 30 earlier')
+  expect(finding.answer).toContain('3 of 10 latest')
   const rows = finding.link?.group?.rows
   expect(rows).toHaveLength(12)
   expect(rows).toEqual(demo.rows.filter((e) =>
@@ -42,8 +42,8 @@ test('counterexamples link both sides of a drop and never count an unobserved ca
 
 test('counterexamples reverse on a rise and never invent a change within the earlier range', () => {
   const rise = questions(sample([...earlier, ...game(3, 10)])).counter
-  expect(rise.answer).toContain('14/20 earlier')
-  expect(rise.answer).toContain('0/10 latest')
+  expect(rise.answer).toContain('14 of 20 earlier')
+  expect(rise.answer).toContain('0 of 10 latest')
   expect(rise.link?.group?.rows).toHaveLength(14)
   expect(rise.link?.group?.rows.every((e) => e.round.session !== 3 && e.state === 'Inside area')).toBe(true)
   const stable = questions(sample([...earlier, ...game(3, 7)])).counter
@@ -58,7 +58,7 @@ test('counterexamples need a supported automatic comparison', () => {
   for (const s of [sample(earlier), sample(three, [0, 0]), sample([...earlier, ...game(3, 5)]),
     sample([...earlier, ...game(3, 1, 3)]), sample(three.map((r) => ({ ...r, startedAt: null })))]) {
     const finding = questions(s).counter
-    expect(finding.answer).not.toMatch(/above|below|higher|lower|\d+\//)
+    expect(finding.answer).not.toMatch(/above|below|higher|lower|\d+ of /)
     expect(finding.link).toBeUndefined()
   }
   expect(questions(demo, true).counter.answer).toMatch(/exploratory/i)
@@ -66,8 +66,8 @@ test('counterexamples need a supported automatic comparison', () => {
 
 test('confidence explains coverage, sample size and sensitivity without assigning a probability', () => {
   const finding = questions(demo).confidence
-  expect(finding.answer).toContain('4/4 games')
-  expect(finding.answer).toContain('40/44')
+  expect(finding.answer).toContain('4 of 4 games')
+  expect(finding.answer).toContain('40 of 44')
   expect(finding.answer).toContain('0 missing')
   expect(finding.advice).toMatch(/one cast/i)
   expect(finding.answer).not.toMatch(/%|predict|probab/i)
@@ -75,7 +75,7 @@ test('confidence explains coverage, sample size and sensitivity without assignin
   const fragile = questions(sample([...earlier, ...game(3, 5)])).confidence
   expect(fragile.advice).toContain('could change')
   const empty = analyze(fictional, { ...defaults(fictional), matches: [] })
-  expect(questions(empty).confidence.answer).not.toMatch(/0\/0|NaN/)
+  expect(questions(empty).confidence.answer).not.toMatch(/0 of 0|NaN/)
   expect(questions(demo, true).confidence.link).toBeUndefined()
 })
 
@@ -83,7 +83,7 @@ test('confidence counts every weak game and gap even when one blocker takes prec
   const lost = { ...game(3, 1, 11)[10], casts: [{ ...seed.casts[0], point: null }] }
   const rows = [...game(1, 1, 1), ...game(2, 8), ...game(3, 3), lost]
   const q = questions(sample(rows))
-  expect(q.confidence.answer).toContain('2/3 games')
+  expect(q.confidence.answer).toContain('2 of 3 games')
   expect(q.confidence.answer).toContain('1 missing')
   expect(q.confidence.advice).toContain('Small sample')
   expect(q.confidence.link?.group?.rows.map((e) => e.round.key)).toEqual(['1-0', '3-10'])
@@ -96,7 +96,7 @@ test('quality links the entire shortfall and distinguishes no event, missing pos
   rows[5].casts = []
   rows[7].casts[0].point = null
   const finding = questions(sample(rows)).quality
-  expect(finding.answer).toContain('7/9')
+  expect(finding.answer).toContain('7 of 9')
   expect(finding.answer).toContain('1 excluded')
   expect(finding.answer).toContain('1 without a recorded cast')
   expect(finding.answer).toContain('1 missing')
@@ -186,10 +186,10 @@ test('thin games and unreliable origins block practice even if pooled counts loo
 
 test('focus chooses the latest exceptions or repeats, and reports coverage separately from area use', () => {
   const focus = reviewFocus(demo)
-  expect(focus.headline).toContain('3/10')
+  expect(focus.headline).toContain('3 of 10')
   expect(focus.headline).toContain('below')
   expect(focus.headline).toContain('60–80%')
-  expect(focus.coverage).toContain('40/44')
+  expect(focus.coverage).toContain('40 of 44')
   expect(focus.coverage).toContain('4 games')
   expect(focus.link).toMatchObject({ label: 'Open 7 exceptions', state: 'Elsewhere' })
   expect(reviewFocus(sample([...earlier, ...game(3, 10)])).link).toMatchObject({
@@ -213,7 +213,7 @@ test('withhold the automatic focus and its shortcut for exploratory or inconclus
     expect(focus.reason).toBeTruthy()
   }
   expect(reviewFocus(sample(game(1, 2).map((r) => ({ ...r, issue: 'Unavailable' })))).coverage).not.toContain(
-    '0/0',
+    '0 of 0',
   )
 })
 
@@ -310,8 +310,8 @@ test('new questions give the correct samples for timing, sensitivity and loadout
   expect(q.consistency.answer).toContain('30 earlier')
   expect(q.consistency.answer).toContain('10 latest')
   expect(q.consistency.link?.group?.rows).toHaveLength(40)
-  expect(q.loadout.answer).toContain('12/21')
-  expect(q.loadout.answer).toContain('2/21')
+  expect(q.loadout.answer).toContain('12 of 21')
+  expect(q.loadout.answer).toContain('2 of 21')
   expect(q.loadout.link?.group?.rows).toHaveLength(42)
   expect(q.loadout.link?.group?.rows.every((e) => e.round.inventory !== 'unknown')).toBe(true)
   expect(q.loadout.answer).not.toMatch(/cause|likely|buy more/i)
@@ -329,7 +329,7 @@ test('questions keep unknown and manual comparisons out of conclusions', () => {
   const q = questions(sample(three.map((r) => ({ ...r, loadout: null }))))
   expect(q.loadout.answer).toContain('unavailable')
   expect(q.loadout.link).toBeUndefined()
-  expect(q.loadout.answer).not.toContain('0/0')
+  expect(q.loadout.answer).not.toContain('0 of 0')
 })
 
 test('ranked practice opens up to three distinct pairs in order and preserves the first suggestion', () => {
@@ -458,7 +458,7 @@ test('tied timing bands open all leaders in round order and omit nonleaders', ()
     r.casts[0].second = times[i]
   })
   const q = questions(sample(rounds)).timing
-  expect(q.answer).toContain('tied at 2/5')
+  expect(q.answer).toContain('tied at 2 of 5')
   expect(q.link?.group?.rows.map((e) => e.round.number)).toEqual([1, 2, 4, 5])
   expect(q.link?.band).toBeUndefined()
   const tie = questions(sample(rounds.filter((r) => r.number !== 3))).timing

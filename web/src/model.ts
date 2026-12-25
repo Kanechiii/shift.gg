@@ -31,5 +31,6 @@ export interface Round {
 export interface Review {
   source: 'synthetic' | 'local'
   rounds: Round[]
+  opponents?: Round[]
   warnings: string[]
 }

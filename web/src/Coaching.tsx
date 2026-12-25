@@ -1,39 +1,10 @@
+import { callout } from './zones'
 import type { Practice } from './contrast'
 import type { Evidence } from './analyze'
 import type { Count, Economy, EvidenceGroup } from './scouting'
 import { date, pct } from './Panels'
-import { ArrowUpRight, ListChecks, MessagesSquare } from 'lucide-react'
-import type { reviewFocus } from './questions'
-
-export function ReviewFocus({
-  focus,
-  open,
-}: {
-  focus: ReturnType<typeof reviewFocus>
-  open: (state?: string) => void
-}) {
-  const { headline, reason, coverage, link } = focus
-  return (
-    <section className="card coachFocus" aria-label="Review focus">
-      <div className="focusLabel">
-        <ListChecks size={17} />
-        Review focus
-      </div>
-      <div className="focusText">
-        <strong>{headline}</strong>
-        <p>
-          {coverage} · {reason}
-        </p>
-      </div>
-      {link && (
-        <button type="button" onClick={() => open(link.state)}>
-          {link.label}
-          <ArrowUpRight size={15} />
-        </button>
-      )}
-    </section>
-  )
-}
+import { MessagesSquare } from 'lucide-react'
+import { Fold } from './Fold'
 
 function Rate({
   label,
@@ -48,9 +19,9 @@ function Rate({
     <span className="loadoutRate">
       <span>{label}</span>
       <strong>{pct(value.yes, value.known)}</strong>
-      {value.known ? ' ' + value.yes + '/' + value.known : ' Unavailable'}
-      <small>
-        {value.known > 0 && value.known < 10 && 'Small sample · '}
+      {value.known ? ' ' + value.yes + ' of ' + value.known : ' Unavailable'}
+      <small className={value.known === value.total && value.known >= 10 ? 'srOnly' : undefined}>
+        {value.known > 0 && value.known < 10 && 'Small sample, '}
         {value.total - value.known} unknown {unknown}
       </small>
     </span>
@@ -73,8 +44,7 @@ export function Loadouts({
       <p>
         {cutoff == null
           ? 'Loadout unavailable.'
-          : `Median ${cutoff.toLocaleString('en-US')} across ${known} observed ${known === 1 ? 'round' : 'rounds'}.`}{' '}
-        Select a group to inspect every round on this map and side.
+          : `Median ${cutoff.toLocaleString('en-US')} across ${known} observed ${known === 1 ? 'round' : 'rounds'}.`}
       </p>
       {groups.map((group) => (
         <button
@@ -86,7 +56,7 @@ export function Loadouts({
           <span className="loadoutName">
             <strong>{group.label}</strong>
             <small>
-              {group.rows.length} {group.rows.length === 1 ? 'round' : 'rounds'} <ArrowUpRight size={14} />
+              {group.rows.length} {group.rows.length === 1 ? 'round' : 'rounds'}
             </small>
           </span>
           <Rate label="Operator present" value={group.possession} unknown="inventory" />
@@ -103,19 +73,14 @@ export function Loadouts({
 }
 
 export function example(e: Evidence) {
-  return `${date(e.round.date, true)}${e.suffix} · R${e.round.number} · +${e.cast!.second.toFixed(1)} s`
+  return `${date(e.round.date, true)}${e.suffix}, R${e.round.number} at +${e.cast!.second.toFixed(1)} s`
 }
 
-export function PracticeTopic({ plan, open }: { plan: Practice; open: (group: EvidenceGroup) => void }) {
+export function PracticeTopic({ plan, open, local }: { local: boolean; plan: Practice; open: (group: EvidenceGroup) => void }) {
   return (
     <section className="card practiceTopic" aria-label="Practice topic">
-      <div>
-        <h2>
-          <MessagesSquare size={18} />
-          Practice topic
-        </h2>
-        <p>{plan.prompt}</p>
-      </div>
+      <Fold heading={<><MessagesSquare size={18} />Practice topic</>}>
+      <p>{plan.prompt}</p>
       <div className="practiceRounds">
         {plan.rows.map((row, i) => (
           <div key={row.round.key}>
@@ -123,22 +88,23 @@ export function PracticeTopic({ plan, open }: { plan: Practice; open: (group: Ev
             <strong>{example(row)}</strong>
             <span>
               <i className={'dot ' + (row.state === 'Inside area' ? 'warm' : 'cool')} />
-              {row.state}
+              {!local && row.cast?.point ? callout(row.round.map, row.cast.point) ?? row.state : row.state}
             </span>
           </div>
         ))}
-        <small>Closest cast times within 2 seconds. These examples illustrate the comparison.</small>
+        <small>Closest casts within 2 seconds.</small>
       </div>
       <button className="matches" type="button" onClick={() => open(plan)}>
-        Open practice pair <ArrowUpRight size={15} />
+        Open practice pair
       </button>
+      </Fold>
     </section>
   )
 }
 
 function fraction(value: Count) {
   if (!value.known) return 'unavailable'
-  return value.yes + '/' + value.known + (value.known < 10 ? '*' : '')
+  return value.yes + ' of ' + value.known + (value.known < 10 ? '*' : '')
 }
 
 export function LoadoutBrief({ economy }: { economy: Economy }) {
@@ -150,15 +116,15 @@ export function LoadoutBrief({ economy }: { economy: Economy }) {
   return (
     <>
       <p>
-        <b>Team loadout · median {cutoff.toLocaleString('en-US')}</b>
-        {small && ' · * Small sample (under 10 known rounds)'}
+        <b>Team loadout median {cutoff.toLocaleString('en-US')}</b>
+        {small && '. * Small sample (under 10 known rounds)'}
       </p>
       {groups.map(({ label, possession, outcomes }) => (
         <p key={label}>
-          {label} · Operator present {fraction(possession)} · Wins with {fraction(outcomes.with)} · Wins
+          {label} had Operator present {fraction(possession)}, wins with {fraction(outcomes.with)}, wins
           without {fraction(outcomes.without)}
           {possession.total > possession.known &&
-            ' · ' + (possession.total - possession.known) + ' unknown inventory'}
+            ', ' + (possession.total - possession.known) + ' unknown inventory'}
         </p>
       ))}
     </>
@@ -168,9 +134,9 @@ export function LoadoutBrief({ economy }: { economy: Economy }) {
 export function PracticeBrief({ plan }: { plan: Practice }) {
   return (
     <section className="practiceBrief">
-      <h3>Practice topic · Suggested examples</h3>
+      <h3>Suggested practice examples</h3>
       <p>{plan.prompt}</p>
-      <p>{plan.rows.map((row) => example(row) + ' (' + row.state + ')').join(' / ')}</p>
+      <p>{plan.rows.map((row) => example(row) + ' (' + row.state + ')').join('. ')}</p>
     </section>
   )
 }

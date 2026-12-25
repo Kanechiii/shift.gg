@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from enum import StrEnum
 import json
 from pathlib import Path
+import re
 
 import zstandard as zstd
 
@@ -23,6 +24,10 @@ class Diagnostic(StrEnum):
 
 
 MAX_LINE_BYTES = 1024 * 1024
+# Full series snapshots can span multiple MiB. Only indexed event feeds
+# get the larger budget, and the object must start within the first MiB.
+MAX_ENVELOPE_BYTES = 16 * MAX_LINE_BYTES
+OBJECT_START = re.compile(rb'[ \t\r]*\{')
 # A few compressed bytes can expand to a full 128 KiB run-length block.
 # Keep individual decoder calls small so the line check runs during expansion.
 COMPRESSED_CHUNK_BYTES = 32
@@ -38,6 +43,9 @@ class Review:
     source: str = "local"
     rounds: list[dict] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
+
+    # Aligned with rounds by series, session, game and round number. Keep team totals separate.
+    opponents: list[dict] = field(default_factory=list)
 
     def warn(self, diagnostic: Diagnostic):
         message = str(diagnostic)
@@ -60,24 +68,37 @@ def iter_blocks(path):
         raise ValueError('Incomplete compressed stream.')
 
 
-def stream(path):
+def _parse_line(pending: bytearray):
+    # Release the bytes before allocating the object graph, including at EOF.
+    text = pending.decode('utf-8')
+    pending.clear()
+    return json.loads(text)
+
+
+def stream(path, *, event_feed=False):
+    limit = MAX_ENVELOPE_BYTES if event_feed else MAX_LINE_BYTES
     pending = bytearray()
     for block in iter_blocks(path):
         start = 0
         while start < len(block):
             newline = block.find(b'\n', start)
             end = len(block) if newline < 0 else newline
-            if len(pending) + (end - start) > MAX_LINE_BYTES:
+            size = len(pending) + (end - start)
+            if size > limit:
                 raise ValueError('Compressed input line exceeds the size limit.')
+            crossing = len(pending) <= MAX_LINE_BYTES < size
             pending.extend(block[start:end])
+            if crossing and not OBJECT_START.match(pending, 0, MAX_LINE_BYTES):
+                raise ValueError('Compressed input line exceeds the size limit.')
             if newline < 0:
                 break
-            if pending.strip():
-                yield json.loads(pending.decode('utf-8'))
-            pending.clear()
+            if pending and not pending.isspace():
+                yield _parse_line(pending)
+            else:
+                pending.clear()
             start = end + 1
-    if pending.strip():
-        yield json.loads(pending.decode('utf-8'))
+    if pending and not pending.isspace():
+        yield _parse_line(pending)
 
 
 def timestamp(value: object) -> float:
@@ -210,6 +231,14 @@ def _live_round(segments, rid):
     return len(matches) == 1 and matches[0].get('finished') is False
 
 
+def _actors(team):
+    # Even a partial roster can expose an ambiguous actor shared by both teams.
+    players = team.get('players')
+    if not isinstance(players, list):
+        return set()
+    return {p['id'] for p in players if isinstance(p, dict) and isinstance(p.get('id'), str) and p['id'].strip()}
+
+
 def _roster(team):
     players = team.get('players')
     if not isinstance(players, list) or len(players) != 5:
@@ -221,6 +250,9 @@ def _roster(team):
         pid, character = player.get('id'), player.get('character')
         name = character.get('name') if isinstance(character, dict) else None
         if not isinstance(pid, str) or not pid or pid in roster or not isinstance(name, str) or not name:
+            return {}
+        if not pid.strip() or not name.strip() or any(name.strip().casefold() == n.strip().casefold()
+                                                      for n in roster.values()):
             return {}
         roster[pid] = name
     return roster
@@ -396,11 +428,14 @@ class Session:
             started_at, day = game_clock(g, starts)
             if started_at is None:
                 review.warn(Diagnostic.CLOCK)
+            # Resolve both perspectives from this exact final state, in the same streaming pass.
+            left, right = g['teams']
+            ambiguous = _actors(left) & _actors(right)
             for t in g['teams']:
-                if t['id'] != entry.team_id:
-                    continue
                 tid = t['id']
-                roster = _roster(t)
+                primary = tid == entry.team_id
+                team_name = entry.team if primary else entry.opponent_names[session, gid]
+                roster = {} if ambiguous else _roster(t)
                 agents = list(roster.values())
                 results = team_results(g['teams'], rounds, t)
                 mapped = False
@@ -424,7 +459,7 @@ class Session:
                     won, planted = results[rid]
                     if won is None:
                         review.warn(Diagnostic.RESULTS)
-                    if stock == 'unknown' or loadout is None:
+                    if primary and (stock == 'unknown' or loadout is None):
                         review.warn(Diagnostic.BUY)
                     seen = []
                     if valid and roster:
@@ -439,11 +474,11 @@ class Session:
                             seen.append(dict(agent=roster[actor], ability=ability, second=at - times['start'],
                                              quality='ok' if point is not None else None, point=point))
                     casts = points(seen)
-                    if any(cast['point'] is None for cast in casts):
+                    if primary and any(cast['point'] is None for cast in casts):
                         review.warn(Diagnostic.ORIGIN)
                     game_rows.append(dict(
                         key=json.dumps(['val', series, session, gid, rid, tid], separators=(',', ':')),
-                        match=series, game=gid, team=entry.team, teamId=tid,
+                        match=series, game=gid, team=team_name, teamId=tid,
                         date=day, startedAt=started_at, session=session,
                         patch=entry.patch, map=expected_map, number=r['sequenceNumber'], side=side,
                         won=won, planted=planted, loadout=loadout,
@@ -452,13 +487,13 @@ class Session:
                 if not mapped:
                     for row in game_rows:
                         row['issue'] = row['issue'] or SUPPLEMENT
-                review.rounds.extend(game_rows)
+                (review.rounds if primary else review.opponents).extend(game_rows)
 
 
 def _sessions(path, entry, supplement):
     session = Session(entry, 1, supplement)
     last = 0
-    for envelope in stream(path):
+    for envelope in stream(path, event_feed=True):
         if str(envelope['seriesId']) != entry.series:
             raise ValueError('Series ID mismatch')
         at = timestamp(envelope['occurredAt'])
@@ -540,8 +575,9 @@ def _load_selected(root: Path, entries: list[Entry]) -> Review:
         included = {(r['session'], r['game']) for r in review.rounds[first:]}
         if entry.games.keys() - included:
             review.warn(Diagnostic.OMITTED)
-    review.rounds.sort(key=lambda r: (r['startedAt'] is None, r['startedAt'], r['match'],
-                                      r['session'], r['game'], r['number']))
+    for perspective in (review.rounds, review.opponents):
+        perspective.sort(key=lambda r: (r['startedAt'] is None, r['startedAt'], r['match'],
+                                        r['session'], r['game'], r['number']))
     return review
 
 

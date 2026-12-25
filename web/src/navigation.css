@@ -18,7 +18,7 @@
 }
 .jumpTrigger kbd,
 .jumpHint kbd {
-  font: 600 var(--sg-type-meta)/20px Inter, sans-serif;
+  font: 600 var(--sg-type-meta)/20px 'Shift Zero', Inter, sans-serif;
   font-variant-numeric: tabular-nums slashed-zero;
   color: var(--sg-text-secondary);
   background: var(--sg-surface-2);
@@ -45,7 +45,7 @@
   nav button { font-size: var(--sg-type-meta); }
 }
 .briefShort { display: none; }
-@media (max-width: 380px) {
+@media (max-width: 460px) {
   .top { column-gap: 5px; }
   .brief > svg { display: none; }
   .briefShort { display: inline; }
@@ -106,7 +106,6 @@
   min-height: 46px;
 }
 .jumpResults svg { color: var(--sg-text-secondary); }
-.jumpResults svg:last-child { margin-left: auto; }
 .jumpResults [aria-selected=true] {
   background: var(--sg-selected-strong);
   box-shadow: inset 3px 0 var(--sg-interactive);
@@ -134,27 +133,7 @@
   .jumpResults [aria-selected=true] { outline: 2px solid Highlight; outline-offset: -2px; }
 }
 
-/* The edge follows reading position without a scroll handler. It occupies no layout space. */
-@supports (animation-timeline: scroll(root)) {
-  @media screen and (prefers-reduced-motion: no-preference) and (min-height: 481px) {
-    header::after {
-      content: '';
-      position: absolute;
-      inset: 0 0 auto;
-      height: 2px;
-      pointer-events: none;
-      transform-origin: left;
-      background: linear-gradient(90deg, var(--sg-interactive-strong), var(--sg-interactive) 82%, var(--sg-trace-light));
-      animation: sg-reading linear both;
-      animation-timeline: scroll(root);
-    }
-  }
-}
-@keyframes sg-reading {
-  from { transform: scaleX(0); }
-  to { transform: scaleX(1); }
-}
-@media screen and (prefers-reduced-motion: no-preference) {
+@media screen {
   .jumpResults {
     animation: sg-settle var(--sg-duration-dialog) var(--sg-ease-glide);
   }
@@ -167,7 +146,9 @@
   .jumpTrigger:is(:hover, :focus-visible) svg {
     transform: scale(1.12);
   }
-  nav button:is(:focus-visible, :hover) svg { transform: translateY(-2px); }
+  @media (max-width: 760px) {
+    nav button:is(:focus-visible, :hover) svg { transform: translateY(-2px); }
+  }
   .row.marked .roundCode {
     animation: sg-count var(--sg-duration-glide) var(--sg-ease-glide);
   }

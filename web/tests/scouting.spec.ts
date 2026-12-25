@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { finishReflow } from './reflow'
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
@@ -40,8 +41,8 @@ test('timing drill-down is reversible and keeps marks without changing the map s
 test('Operator results and per-game history lead back to the correct evidence', async ({ page }) => {
   await page.getByRole('button', { name: 'Operator', exact: true }).click()
   const panel = page.getByRole('region', { name: 'Possession results' })
-  await expect(panel).toContainText('Meridian · Defense')
-  await panel.getByRole('button', { name: /^Show rounds with Operator 50% won · 7\/14/i }).click()
+  await expect(panel).toContainText('Meridian on Defense')
+  await panel.getByRole('button', { name: /^Show rounds with Operator 50% won 7 of 14/i }).click()
   await expect(page.getByLabel('Inventory', { exact: true })).toHaveValue('with')
   await expect(page.locator('.eRow.row').first()).toContainText(/Won|Lost/)
   await expect(page.locator('.eRow.row').first()).toContainText('loadout')
@@ -49,7 +50,7 @@ test('Operator results and per-game history lead back to the correct evidence', 
   await expect(page.getByLabel('Inventory', { exact: true })).toHaveValue('All')
   await expect(page.getByTestId('evidence-count')).toHaveText('11 rounds')
   await page.getByLabel('Side', { exact: true }).selectOption('attacker')
-  await expect(panel).toContainText('Meridian · Attack')
+  await expect(panel).toContainText('Meridian on Attack')
   await expect(page.locator('.eRow.row').first()).toContainText(/Plant|No plant/)
   await expect(page.getByTestId('evidence-count')).toHaveText('44 rounds')
 })
@@ -58,12 +59,12 @@ test('coach questions change with the evidence and never send a request', async 
   const outbound: string[] = []
   page.on('request', (r) => outbound.push(r.url()))
   const q = page.getByRole('region', { name: 'Review questions' })
-  await expect(q).toContainText('21/30')
+  await expect(q).toContainText('21 of 30')
   await q.getByRole('button', { name: 'Review exceptions' }).click()
   await expect(page.getByTestId('evidence-count')).toHaveText('7 rounds')
   await expect(page.getByLabel('Evidence type')).toHaveValue('Elsewhere')
   await q.getByRole('button', { name: 'When were casts recorded?' }).click()
-  await expect(q).toContainText('24/40')
+  await expect(q).toContainText('24 of 40')
   await q.getByRole('button', { name: 'Review timing' }).click()
   await expect(page.getByTestId('evidence-count')).toHaveText('24 rounds')
   await q.getByRole('button', { name: 'How did the groups compare?' }).click()
@@ -83,7 +84,7 @@ test('coach questions change with the evidence and never send a request', async 
   for (let i = 3; i > 0; i--) await matches.nth(i).uncheck()
   await page.getByRole('button', { name: 'Done' }).click()
   await expect(q).toContainText('two chronologically')
-  await expect(q).not.toContainText('21/30')
+  await expect(q).not.toContainText('21 of 30')
   await expect(q.getByRole('button', { name: 'Review exceptions' })).toHaveCount(0)
   expect(outbound).toEqual([])
 })
@@ -100,11 +101,11 @@ test('the brief carries team totals, chosen question, evidence, cautions and the
     'Team summary',
     '10 games',
     '220 rounds',
-    '53/110',
-    '24/40',
+    '53 of 110',
+    '24 of 40',
     'When were casts recorded?',
-    '14/42',
-    'Unknown inventory · 2 rounds',
+    '14 of 42',
+    'Unknown inventory, 2 rounds',
     'Estimated cast origins only',
   ]) {
     await expect(modal).toContainText(text)
@@ -128,7 +129,7 @@ test('the brief carries team totals, chosen question, evidence, cautions and the
 test('game history opens just that side and keeps the full analysis sample', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 730 })
   await page.getByRole('button', { name: 'Team', exact: true }).click()
-  const defense = page.getByRole('button', { name: 'Defense 11 rounds · Game 1 · Meridian', exact: true })
+  const defense = page.getByRole('button', { name: 'Defense 11 rounds, Game 1, Meridian', exact: true })
   await expect(defense).toContainText('Defense 11')
   await defense.press('Enter')
   await expect(page.getByLabel('Side', { exact: true })).toHaveValue('defender')
@@ -193,24 +194,24 @@ test('comparison summary opens only located casts in the chosen group', async ({
   await expect(page.getByLabel('Inventory', { exact: true })).toHaveValue('with')
   await expect(page.getByLabel('Evidence type')).toHaveValue('Inside area')
   await expect(page.getByTestId('evidence-count')).toHaveText(
-    (await page.locator('.group .sectionLine b').first().innerText()).split('/')[0] + ' rounds',
+    (await page.locator('.group .sectionLine b').first().innerText()).split(' of ')[0] + ' rounds',
   )
 })
 
-test('inventory mix distinguishes unknown inventory and links the selected side only', async ({ page }) => {
+test('inventory results distinguish unknown inventory and link the selected side only', async ({ page }) => {
   await page.getByRole('button', { name: 'Operator', exact: true }).click()
-  const mix = page.getByRole('group', { name: 'Inventory at buy end' })
-  await expect(mix).toContainText('Meridian · Defense')
-  await expect(mix).toContainText('44 rounds')
-  await mix.getByRole('button', { name: 'Unknown 2' }).press('Enter')
+  const mix = page.locator('.operatorFacts')
+  await expect(mix).toContainText('Meridian on Defense')
+  await expect(mix).toContainText('14 of 42 known rounds at buy end, 2 unknown')
+  await mix.getByRole('button', { name: /^Show rounds with Unknown inventory/ }).press('Enter')
   await expect(page.getByLabel('Inventory', { exact: true })).toHaveValue('unknown')
   await expect(page.getByTestId('evidence-count')).toHaveText('2 rounds')
   await page.getByLabel('Side', { exact: true }).selectOption('attacker')
-  await expect(mix).toContainText('Meridian · Attack')
+  await expect(mix).toContainText('Meridian on Attack')
   await expect(page.getByLabel('Inventory', { exact: true })).toHaveValue('All')
 })
 
-test('compact controls keep reset and the clear icon visible with reduced motion', async ({ page }) => {
+test('compact controls keep reset and the clear icon visible while changing views', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.getByRole('button', { name: 'Latest game, 10 casts' }).click()
@@ -220,5 +221,6 @@ test('compact controls keep reset and the clear icon visible with reduced motion
   expect.soft(await tab.evaluate((el) => getComputedStyle(el, '::after').transitionDuration)).toBe('0s')
   const reset = page.getByRole('button', { name: 'Reset filters' })
   const side = page.getByLabel('Side', { exact: true })
+  await finishReflow(page)
   expect(Math.abs((await reset.boundingBox())!.y - (await side.boundingBox())!.y)).toBeLessThan(2)
 })

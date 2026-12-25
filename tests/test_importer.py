@@ -30,10 +30,10 @@ def snapshot_games(item: Mapping[str, object]) -> list[dict]:
 
 def game(g: str, finished: bool, score: int = 1) -> dict:
     team = {"name": "Cloud9 GC", "id": "X", "score": score, "players": [
-        {"id": str(i), "character": {"name": "Vesper"}, "inventory": {"items": [{"id": "other", "quantity": 1}]}}
+        {"id": str(i), "character": {"name": ("Vesper", "Mist", "Lumen", "Dune", "Quartz")[i]}, "inventory": {"items": [{"id": "other", "quantity": 1}]}}
         for i in range(5)]}
     opponent = {"id": "Y", "name": "Skybirds", "score": 0, "players": [
-        {"id": f"y{i}", "character": {"name": "Aurora"}} for i in range(5)]}
+        {"id": f"y{i}", "character": {"name": ("Aurora", "Breeze", "Quartz", "Orbit", "Frost")[i]}} for i in range(5)]}
     return {"id": g, "started": True, "finished": finished, "map": {"name": g},
             "titleVersion": {"name": "13.02"}, "teams": [team, opponent],
             "segments": [{"id": "1", "type": "round", "sequenceNumber": 1, "finished": finished,
@@ -832,6 +832,66 @@ def test_line_limit_applies_before_parsing_even_across_frames(tmp_path, ending):
     assert [len(v) if isinstance(v, str) else v for v in stream(path)] == [len(first) - 1, 42]
 
 
+def test_large_full_state_keeps_both_teams_and_next_envelope(tmp_path):
+    from scout.serve import encode_review
+
+    events = scored()
+    save(tmp_path, events)
+    expected = encode_review(load(tmp_path, ['8']))
+    # Extra snapshot fields must not displace the freeze or the later final.
+    for item in (events[1], events[-1]):
+        snapshot_state(item)['unused'] = 'fictional-only-' * 160_000
+    save(tmp_path, events)
+    assert encode_review(load(tmp_path, ['8'])) == expected
+
+
+@pytest.mark.parametrize('ending', [b'', b'\n'])
+def test_event_envelope_byte_boundary_spans_frames_and_utf8(tmp_path, ending):
+    from scout.importer import stream
+
+    path = tmp_path / 'events.zst'
+    compress = zstandard.ZstdCompressor(write_checksum=True).compress
+    start = b' {"marker":"'
+    end = b'"}'
+    limit = 16 * 1024 * 1024
+    prefix = compress(start + b'x' * (limit - len(start) - len(end) - 2) + b'\xc3')
+    exact = prefix + compress(b'\xa9' + end + ending)
+    path.write_bytes(exact)
+    row, = stream(path, event_feed=True)
+    assert row['marker'].endswith('é')
+    del row
+    path.write_bytes(prefix + compress(b'\xa9x' + end + ending))
+    with pytest.raises(ValueError, match='line'):
+        list(stream(path, event_feed=True))
+    path.write_bytes(exact[:-1])
+    with pytest.raises(ValueError, match='Incomplete'):
+        list(stream(path, event_feed=True))
+
+
+def test_oversized_event_never_reaches_json_decoder(tmp_path, monkeypatch):
+    from scout import importer
+
+    save(tmp_path, scored())
+    path = tmp_path / 'val/events_8_grid.jsonl.zst'
+    compress = zstandard.ZstdCompressor().compress
+    # Force the limit crossing in a later frame with otherwise valid JSON.
+    frame = compress(b'x' * (1024 * 1024))
+    path.write_bytes(compress(b'{"unused":"') + frame * 16 + compress(b'"}'))
+    monkeypatch.setattr(importer.json, 'loads', lambda *_: pytest.fail('Parsed oversized event'))
+    with pytest.raises(ValueError, match='^Selected files are missing or unreadable[.]$'):
+        load(tmp_path, ['8'])
+
+
+def test_large_supplement_stays_blocked_and_private(tmp_path):
+    save(tmp_path, scored())
+    folder = tmp_path / 'val-ability-supplements'
+    folder.mkdir()
+    row = json.dumps({'unused': 'fictional-only-' * 90_000}).encode()
+    (folder / '8.jsonl.zst').write_bytes(zstandard.ZstdCompressor().compress(row))
+    with pytest.raises(ValueError, match='^Selected files are missing or unreadable[.]$'):
+        load(tmp_path, ['8'])
+
+
 def test_supplement_retains_only_join_and_observation_fields(tmp_path, monkeypatch):
     from scout import importer
 
@@ -871,3 +931,53 @@ def test_oversized_selected_input_has_a_private_error(tmp_path):
     path.write_bytes(zstandard.ZstdCompressor().compress(b' ' * (1024 * 1024 + 1)) + path.read_bytes())
     with pytest.raises(ValueError, match='^Selected files are missing or unreadable[.]$'):
         load(tmp_path, ['8'])
+
+
+def test_game_perspectives_are_paired_without_exposing_individuals(tmp_path):
+    from scout.serve import encode_review
+
+    events = feed('alpha')
+    events[1:1] = [event('player-used-ability', '0', 'echo'), event('player-used-ability', 'y1', 'gust')]
+    final = snapshot_games(events[-1])[0]
+    final['teams'].reverse()
+    final['teams'][0]['players'][1]['name'] = 'private-handle'
+    final['teams'][0]['name'] = 'Unverified label'
+    save(tmp_path, events)
+    review = load(tmp_path, ['8'])
+    home, = review.rounds
+    away, = review.opponents
+    assert (home['side'], away['side']) == ('defender', 'attacker')
+    assert away['team'] == 'Skybirds'
+    assert len(set(home['agents'])) == len(set(away['agents'])) == 5
+    assert [c['ability'] for c in home['casts']] == ['echo']
+    assert [c['ability'] for c in away['casts']] == ['gust']
+    assert b'private-handle' not in encode_review(review)
+    reverse = load(tmp_path, ['8'], 'Skybirds')
+    assert reverse.rounds == review.opponents and reverse.opponents == review.rounds
+
+
+def test_ambiguous_agent_never_receives_a_teammates_cast(tmp_path):
+    events = feed('alpha')
+    final = snapshot_games(events[-1])[0]
+    team, other = final['teams']
+    other['players'][0]['character'] = other['players'][1]['character']
+    save(tmp_path, events)
+    result = load(tmp_path, ['8'])
+    assert len(result.rounds[0]['agents']) == 5
+    assert result.opponents[0]['agents'] == []
+    other['players'][0]['character'] = dict(name='Other')
+    other['players'][0]['id'] = team['players'][0]['id']
+    save(tmp_path, events)
+    result = load(tmp_path, ['8'])
+    assert not any(r['agents'] for r in result.rounds + result.opponents)
+
+
+def test_incomplete_lineup_cannot_conceal_a_shared_actor(tmp_path):
+    events = feed('alpha')
+    events.insert(1, event('player-used-ability', '0', 'echo'))
+    opponent = snapshot_games(events[-1])[0]['teams'][1]
+    opponent['players'].pop()
+    opponent['players'][0]['id'] = '0'
+    save(tmp_path, events)
+    review = load(tmp_path, ['8'])
+    assert all(not r['agents'] and not r['casts'] for r in review.rounds + review.opponents)

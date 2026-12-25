@@ -461,3 +461,35 @@ def test_retired_profile_only_accepts_reviewed_history(monkeypatch):
         git_guard.check_file(name, b'<profile />', history_only=True)
     with pytest.raises(git_guard.Blocked):
         git_guard.check_file('SOURCE_FILES.txt', name.encode())
+
+
+@pytest.mark.parametrize("path", [
+    "web/src/duel.json", "web/src/players.webp", "web/src/portraits.webp", "web/src/splash.webp", "web/src/zero.woff",
+    "web/src/agents.webp", "web/src/atlas.webp", "web/src/decks.webp",
+])
+def test_dashboard_asset_requires_the_exact_source_and_path(path):
+    image = (ROOT / path).read_bytes()
+    write(path, image)
+    git("add", path)
+    run_guard("staged")
+    write(path, image + b"edit")
+    git("add", path)
+    run_guard("staged", ok=False)
+    write(path, image)
+    write("web/src/copy.webp", image)
+    git("add", "-f", path, "web/src/copy.webp")
+    run_guard("staged", ok=False)
+
+
+def test_previous_demo_pins_only_apply_to_history(monkeypatch):
+    import hashlib
+    from tools import git_guard
+
+    path = "web/src/agents.webp"
+    prior = b"old illustration"
+    monkeypatch.setitem(git_guard.PREVIOUS_DEMO, path, hashlib.sha256(prior).hexdigest())
+    git_guard.check_file(path, prior, history_only=True)
+    with pytest.raises(git_guard.Blocked):
+        git_guard.check_file(path, prior)
+    with pytest.raises(git_guard.Blocked):
+        git_guard.check_file("web/src/decks.webp", prior, history_only=True)

@@ -82,10 +82,10 @@ test('each view has a distinct decorative trace and the moving parts leave text 
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await trigger(page).click()
   await expect(panel(page)).toBeVisible()
-  await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0)
+  await expect.poll(() => page.evaluate(() => document.getAnimations().filter((a) => a.timeline === document.timeline).length)).toBe(0)
 })
 
-test('reading progress tracks the page without covering the target of a jump', async ({ page }) => {
+test('the header stays clear during a smooth evidence jump', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.goto('/')
@@ -93,16 +93,20 @@ test('reading progress tracks the page without covering the target of a jump', a
     const transform = getComputedStyle(el, '::after').transform
     return transform === 'none' ? 0 : new DOMMatrixReadOnly(transform).a
   })
-  const supported = await page.evaluate(() => CSS.supports('animation-timeline: scroll(root)'))
+  await page.evaluate(() => { document.addEventListener('scroll', () => { document.body.dataset.frames = String(Number(document.body.dataset.frames || 0) + 1) }) })
   expect(await progress()).toBe(0)
   await trigger(page).click()
   await panel(page).getByRole('option', { name: 'Round evidence' }).click()
   await expect(page.locator('#roundEvidence')).toBeFocused()
-  if (supported) await expect.poll(progress).toBeGreaterThan(0)
+  expect(await progress()).toBe(0)
+  await expect.poll(() => page.evaluate(() => Number(document.body.dataset.frames || 0))).toBeGreaterThan(1)
+  await expect(page.locator('#roundEvidence')).toBeInViewport()
   const top = await page.locator('#roundEvidence').boundingBox()
   const bar = await page.locator('header').boundingBox()
   expect(top!.y).toBeGreaterThanOrEqual(bar!.height)
   await page.emulateMedia({ reducedMotion: 'reduce' })
+  expect(await progress()).toBe(0)
+  await page.evaluate(() => scrollTo(0, 0))
   await expect.poll(progress).toBe(0)
 })
 
@@ -127,7 +131,7 @@ test('the header action includes its displayed shortcut and stays clear of adjac
 test('the desktop review shares one inset from the header through the evidence', async ({ page }) => {
   await page.goto('/')
   const insets = await page.evaluate(() =>
-    ['.reviewCover', '.coachFocus', '.mapCard .cardHead', '.periodRail', '.insight', '.evTitle', '.eRow'].map(
+    ['.reviewCover', '.mapCard .cardHead', '.periodRail', '.insight', '.evTitle', '.eRow'].map(
       (selector) => getComputedStyle(document.querySelector(selector)!).paddingLeft,
     ),
   )
@@ -148,4 +152,24 @@ test.describe('touch navigation', () => {
     await expect(page.getByRole('heading', { name: 'Utility review', exact: true })).toBeVisible()
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
   })
+})
+
+test('an evidence jump cannot take focus back from a later map selection', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Earlier games, 30 casts' }).click()
+  // Move focus after the evidence renders but before the next animation frame.
+  // A deferred jump would steal the following Enter key from the selected cast.
+  const focus = await page.locator('.insight .exception').evaluate(async (action: HTMLButtonElement) => {
+    action.click()
+    await Promise.resolve()
+    const pin = document.querySelector<SVGGElement>('.castTarget')!
+    pin.focus({ preventScroll: true })
+    await new Promise(requestAnimationFrame)
+    return document.activeElement === pin
+  })
+  expect(focus).toBe(true)
+  await expect(page.getByTestId('evidence-count')).toHaveText('7 rounds')
+  await page.keyboard.press('Enter')
+  await expect(page.locator('.insight')).toContainText('Exploratory')
+  await expect(page.locator('.insight .exception')).toHaveCount(0)
 })

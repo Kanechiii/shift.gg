@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { finishReflow } from './reflow'
 
 test('the backdrop holds the review in place for all four dialogs', async ({ page }) => {
   await page.goto('/')
@@ -23,17 +24,23 @@ test('the backdrop holds the review in place for all four dialogs', async ({ pag
   }
 })
 
-test('the artwork credit clears the match selector at tablet widths', async ({ page }) => {
+test('both team crests stay clear of match selection at tablet widths', async ({ page }) => {
   await page.goto('/')
   await page.evaluate(() => document.fonts.ready)
-  for (const width of [721, 740, 760, 768, 960, 961, 1101]) {
+  for (const width of [721, 740, 760, 761, 768, 820, 960, 961, 1101]) {
     await page.setViewportSize({ width, height: 800 })
-    const creditLabel = page.locator('.reviewCover .artCredit')
-    await expect(creditLabel).toBeVisible()
-    const credit = await creditLabel.boundingBox()
-    const scope = await page.locator('.reviewCover .scope').boundingBox()
-    expect(credit).not.toBeNull()
-    expect(credit!.x >= scope!.x + scope!.width || credit!.y + credit!.height <= scope!.y, String(width)).toBe(true)
+    await expect(page.locator('.reviewCover .teamBanner')).toHaveAttribute('aria-hidden', 'true')
+    await expect(page.locator('.reviewCover .artCredit')).toHaveCount(0)
+    const crests = page.locator('.teamBanner .crest')
+    await expect(crests).toHaveCount(2)
+    await page.locator('.reviewCover .matches').click({ trial: true })
+    await expect.poll(() => crests.evaluateAll(marks => {
+      const filters = document.querySelector('.reviewCover .scope')!.getBoundingClientRect()
+      return marks.every(mark => {
+        const box = mark.getBoundingClientRect()
+        return box.left >= filters.right || box.bottom <= filters.top
+      })
+    }), { message: 'Crest overlaps the filters at ' + width + 'px' }).toBe(true)
   }
 })
 
@@ -41,6 +48,7 @@ test('zoom and point details never cover a visible cast or move the map', async 
   await page.goto('/')
   for (const width of [320, 901, 1440]) {
     await page.setViewportSize({ width, height: 844 })
+    await finishReflow(page)
     const map = page.locator('svg.arena')
     for (let level = 1; level <= 3; level++) {
       await page.getByRole('button', { name: 'Zoom in' }).click()
@@ -84,9 +92,9 @@ test('fictional maps share a bounded amount of decoration without dropping evide
     await page.getByRole('button', { name: view, exact: true }).click()
     await expect(page.locator('.arena g[tabindex]')).toHaveCount(count)
     for (const map of await page.locator('svg.arena').all()) {
-      await expect(map.locator('text')).toHaveText(['A', 'B', 'C'])
+      await expect(map.locator('.areaName[data-site]')).toHaveText(['Site A', 'Site B', 'Site C'])
       // Budget only fixed artwork. Additional rounds may add any number of marks.
-      expect(await map.locator('path, rect, polygon').count()).toBeLessThanOrEqual(32)
+      expect(await map.locator('.floorPlan :is(path, rect, polygon)').count()).toBeLessThanOrEqual(32)
     }
   }
 })
@@ -117,7 +125,7 @@ test('switching views and periods only animates transforms and opacity', async (
 test('returning to the active view keeps the current evidence selection', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Latest game, 10 casts' }).click()
-  await page.getByRole('button', { name: 'Inside area 3', exact: true }).click()
+  await page.getByRole('button', { name: 'Within 5 m 3', exact: true }).click()
   await expect(page.getByTestId('evidence-count')).toHaveText('3 rounds')
   await page.getByRole('button', { name: 'Utility', exact: true }).click()
   await expect(page.getByTestId('evidence-count')).toHaveText('3 rounds')
@@ -151,10 +159,9 @@ for (const [width, height] of [[390, 844], [1440, 940]]) {
     await page.setViewportSize({ width, height })
     await page.emulateMedia({ reducedMotion: 'no-preference' })
     await page.goto('/')
-    await expect(page.locator('header .source')).toHaveText('Fictional data')
+    await expect(page.locator('header .source')).toHaveCount(0)
     const sample = await page.evaluate(async () => {
       const frame = () => new Promise<number>((resolve) => requestAnimationFrame(resolve))
-      // Scroll progress has no end time and does no work when stationary.
       const timed = () => document.getAnimations().filter((a) => a.timeline === document.timeline)
       const settle = () => Promise.allSettled(timed().map((a) => a.finished))
       await document.fonts.ready

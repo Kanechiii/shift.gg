@@ -2,9 +2,17 @@
 
 ## Review workspace
 
-The fictional suite checks the shift.gg package name, all eight JetBrains presets and the profile manifest. It rejects an incompatible page before serving a local review. In Chromium it checks keyboard navigation, reduced motion, text opacity at the start of a transition and map visibility at 390 × 844. It also checks that Jump to preserves marked rounds and filters when moving to evidence, stays closed over the sample picker and works on a short touch screen.
+The fictional suite checks the shift.gg package name, all eight JetBrains presets and the profile manifest. It rejects an incompatible page before serving a local review. In Chromium it checks sidebar and keyboard navigation, game and date charts, animated and reduced motion, text opacity at the start of a transition and map visibility at 390 × 844. It also checks that Jump to preserves marked rounds and filters when moving to evidence, stays closed over the sample picker and works on a short touch screen.
 
 Rebuild the page and reinstall the Git hooks when switching to this branch. See [Setup](SETUP.md#check-the-project).
+
+### Offline lineups
+
+The demo pairs 220 synthetic rounds across ten games. Each team sees 220 rounds. In Utility, switch from Lumi to Roan. The view changes from Aster GC on defense to Phoenix GC on attack. Both selections cover the same 44 Meridian rounds. Choose a different map, return to Meridian, then select Lumi again. The original 3/10 latest result should return. Check that the local review shows only the lineup from the chosen game and uses the metric grid without fictional landmarks.
+
+The Python fixture test checks both rosters and regenerates the supplement in memory. The browser suite switches through ten assignments, checks period counts and exercises hover, keyboard focus, zoom, panning, exact coordinates and responsive reflow. The launcher checks a stamp covering the fictional rosters, portraits, terrain, skill guide and event examples.
+
+In Meridian defense, open the map name for the Observatory view and the agent portrait for four skills. Changing the skill description should leave coverage unchanged. With Lumi selected, focus the first cast. Its preview shows Vesper eliminating Ember at 42.8 seconds in round 1. Arrow Right moves to a round without a shot. Verify that the rifle and elimination disappear. Expand both lineups, choose Roan and check that the banner now highlights Phoenix GC. Local review must omit the scripted events, fictional guide, team crests and terrain.
 
 ### Motion and layout checks
 
@@ -12,13 +20,23 @@ With a fresh fictional build, run the Playwright checks from the project root.
 
 ```powershell
 npm.cmd --prefix web run build
-npm.cmd --prefix web run e2e -- tests/rendering.spec.ts
+npm.cmd --prefix web run e2e -- tests/rendering.spec.ts tests/tactical.spec.ts
 npm.cmd --prefix web run e2e -- tests/rendering.spec.ts -g "frame cadence" --repeat-each=3
 ```
 
 Each timing run samples the first 500 ms after each of 14 view and period changes at 390 × 844 and 1440 × 940. The report includes the average rate, 95th percentile frame interval and count over 25 ms. Compare runs on the same idle machine. Browser frame callbacks approximate cadence. They cannot confirm that every frame reached a physical display.
 
 The suite checks that timed animations settle, selection stays consistent, dialogs hold the reading position and map controls never cover a visible point at the tested zoom levels. Frame timing is diagnostic because runner load and refresh rates vary. For a device check, try switching views and periods repeatedly, then use the keyboard to inspect a zoomed point, open the brief and return to the same place.
+
+### Design audit checks
+
+`web/tests/design.spec.ts` holds twelve checks from an audit of the redesigned dashboard. They failed on `a0bf418` before the fixes. They cover the disclaimer in every view, reduced motion including scripted effects, all twelve questions in view at five widths, table headings that never collide, focus after a zoom limit, phone target heights, folded phone sections, the finding above the map, the meaning of coral, the reload warning and the marked count in forced colors.
+
+```powershell
+npm.cmd --prefix web run e2e -- tests/design.spec.ts
+```
+
+These checks ran in Chromium only. Try a real phone, a screen reader, Firefox and Safari before release.
 
 ## Previous baseline
 
@@ -39,11 +57,15 @@ In temporary repositories, clean commits passed and forced data additions failed
 
 ## Browser integration
 
-The fictional verifier starts the Python picker on a fresh loopback port. It generates eight matches in a temporary directory and deliberately removes one input. At 390 px, the browser marks a round, saves a note and tries to add the missing match. The service returns 422. Escape restores the draft and keyboard focus to **Change sample**. After the test restores the input, selecting all eight matches clears the old draft and shows 104 wins in 192 rounds. The test follows 96 attack rounds to the latest 12, marks one and checks the private label in print view.
+The fictional verifier starts the Python picker on a fresh loopback port. It generates eight matches in a temporary directory and deliberately removes one input. At 390 px, the browser marks a round, saves a note and tries to add the missing match. The service returns 422. Escape restores the draft and keyboard focus to **Change sample**. After the test restores the input, selecting all eight matches clears the old draft and shows 104 wins in 192 rounds. The test selects one of eight lineups and checks the opposing agent’s profile and coordinates for the same 12 rounds. Selecting an agent with no recorded utility clears the markers. Returning to the sample restores 96 attack rounds. The test filters to the latest 12, marks one and checks the private label in print view.
 
 The test allows only the page, catalog and selection requests. It checks for browser errors, cookies and web storage. The test server accepts no arguments and stops when its input pipe closes. The browser test skips without the verifier's Python interpreter or after the local service cutoff.
 
 On Linux, Playwright also passed 98 tests each in Firefox and WebKit. The six tests that generate PDF files ran in Chromium only. A separate axe-core 4.14.1 scan found no violations in the four offline views and the brief dialog at 390 and 1440 px using WCAG A and AA rules through 2.2. Hands-on checks remain open below.
+
+### Reading the dashboard
+
+Open the demo with a dark system preference and check that the dashboard still starts in light mode. Hover or focus a team total, then press Escape. Open a round result and confirm that its checkbox stays unchanged. On a phone, tap a portrait once to inspect the cast and again to place a manual area. Restore the automatic area before comparing periods.
 
 ## Coaching checks
 
@@ -61,7 +83,7 @@ In a separate Linux check, Codex started the command-line server with eight gene
 
 Codex reproduced incomplete responses, conflicting game identities and truncated compressed files using fictional inputs. A separate Chromium run at 390 and 1440 px exercised the Python picker, a failed import, a successful retry and draft recovery after canceling a failed change. All requests stayed on loopback.
 
-The importer limits each decompressed line to 1 MiB and retains only fields required to match and locate a cast. This internal limit has not been checked against licensed snapshots. Fictional regressions cover malformed games, missing freeze snapshots, oversized lines and a one-line benchmark exit at the access cutoff.
+The importer allows up to 16 MiB per decompressed event envelope when its opening brace falls within the first MiB. Ability supplements retain their 1 MiB limit. These are internal byte limits. The private reference check must confirm that the selected inputs fit. Generated tests compare both teams before and after expanding full snapshots, split a multibyte character across compressed frames at the limit and check rejection before JSON decoding one byte over the limit. Fictional regressions cover malformed games, missing freeze snapshots, oversized lines and a one-line benchmark exit at the access cutoff.
 
 ## Fictional performance checks
 

@@ -9,7 +9,7 @@ test('all fictional maps render, respond to keyboard and reset zoom on map chang
   for (const map of ['Meridian', 'Basin', 'Forge']) {
     await page.getByLabel('Map', { exact: true }).selectOption(map)
     await expect(plot).toHaveAttribute('aria-label', map + ' estimated cast origins')
-    await expect(plot.locator('text')).toHaveText(['A', 'B', 'C'])
+    await expect(plot.locator('.areaName[data-site]')).toHaveText(['Site A', 'Site B', 'Site C'])
     await expect(zoomOut).toBeDisabled()
     const original = await plot.getAttribute('viewBox')
     const marker = plot.getByRole('button').first()
@@ -100,19 +100,19 @@ test('no reliable cast, result or inventory never appears as zero percent or a g
   await page.getByRole('button', { name: 'Team', exact: true }).click()
   const team = page.getByRole('region', { name: 'Team totals' })
   await expect(team).not.toContainText('0%')
-  await expect(team).not.toContainText('0/0')
+  await expect(team).not.toContainText('0 of 0')
   await expect(page.getByRole('button', { name: 'Review Meridian attack' })).toBeDisabled()
   await page.getByRole('button', { name: 'Review brief' }).click()
   const brief = page.getByRole('dialog')
   await expect(brief).toContainText('Unavailable')
-  await expect(brief).not.toContainText('0/0')
+  await expect(brief).not.toContainText('0 of 0')
   await expect(brief).not.toContainText('0%')
 })
 
 test('latest game coverage links only the round without an observed cast', async ({ page }) => {
   await page.goto('/')
   const coverage = page.getByRole('group', { name: 'Latest game coverage' })
-  await expect(coverage).toContainText('10/11 rounds located')
+  await expect(coverage).toContainText('10 of 11 rounds located')
   await expect(page.locator('.metric strong')).toHaveText('30%')
   await page.getByRole('button', { name: 'Earlier games, 30 casts' }).click()
   await expect(coverage).toHaveCount(0)
@@ -132,7 +132,7 @@ test('latest game coverage separates missing positions from unobserved casts on 
   await showRounds(page, rounds)
   const coverage = page.getByRole('group', { name: 'Latest game coverage' })
   await expect(page.locator('.metric strong')).toHaveText('—')
-  await expect(coverage).toContainText('0/11 rounds located')
+  await expect(coverage).toContainText('0 of 11 rounds located')
   await coverage.getByRole('button', { name: /10 unreliable positions/ }).click()
   await expect(page.getByTestId('evidence-count')).toHaveText('10 rounds')
   await coverage.getByRole('button', { name: /1 without an observed cast/ }).click()
@@ -181,13 +181,13 @@ test('missing latest positions show unavailable and label earlier baseline in th
   await sameDay(page, { missing: true })
   await expect(page.locator('.metric strong')).toHaveText('—')
   const paper = page.getByTestId('print')
-  await expect(paper).not.toContainText('3/3 qualifying rounds inside')
-  await expect(paper).toContainText('0/2 reliable')
-  await expect(paper).toContainText(/3\/3 earlier.*place the area/)
+  await expect(paper).not.toContainText('3 of 3 qualifying rounds inside')
+  await expect(paper).toContainText('0 of 2 reliable')
+  await expect(paper).toContainText(/3 of 3 earlier.*place the area/)
   await expect(paper).not.toContainText('supplied')
   await expect(page.locator('.finding button')).toHaveCount(0)
   const coverage = page.getByRole('group', { name: 'Latest game coverage' })
-  await expect(coverage).toContainText('0/2 rounds located')
+  await expect(coverage).toContainText('0 of 2 rounds located')
   await coverage.getByRole('button', { name: /2 unreliable positions/ }).click()
   await expect(page.getByLabel('Evidence type')).toHaveValue('Unreliable position')
   await expect(page.getByTestId('evidence-count')).toHaveText('2 rounds')
@@ -245,12 +245,28 @@ test('zoomed map arrows visit only visible casts and wrap in both directions', a
   const zoom = page.getByRole('button', { name: 'Zoom in' })
   for (let i = 0; i < 3; i++) await zoom.click()
   const [left, top, width, height] = (await plot.getAttribute('viewBox'))!.split(' ').map(Number)
-  const visible = casts
-    .filter(({ x, y }) => x >= left && y >= top && x <= left + width && y <= top + height)
-    .map((cast) => cast.name)
-  expect(visible.length).toBeGreaterThan(1)
-  expect(visible.length).toBeLessThan(casts.length)
-  await expect(pins).toHaveCount(visible.length)
+  const expected = casts.filter(({ x, y }) => x >= left && y >= top && x <= left + width && y <= top + height)
+  expect(expected.length).toBeGreaterThan(1)
+  expect(expected.length).toBeLessThan(casts.length)
+  await expect(pins).toHaveCount(expected.length)
+  // Zoom may split a portrait group. The individual cast identity and order must stay fixed,
+  // and the newly announced group sizes must account for every visible cast exactly once.
+  const groups = await pins.evaluateAll((nodes) => nodes.map((node) => {
+    const badge = node.querySelector('.portrait')
+    return {
+      count: Number(badge?.getAttribute('data-count') ?? 0),
+      inside: Number(badge?.getAttribute('data-inside') ?? 0),
+      name: node.getAttribute('aria-label'),
+    }
+  }))
+  expect(groups.reduce((n, g) => n + g.count, 0)).toBe(expected.length)
+  expect(groups.reduce((n, g) => n + g.inside, 0)).toBe(expected.filter((e) => e.name.includes('Inside area')).length)
+  const visible = expected.map((cast, i) => {
+    const { count, inside } = groups[i]
+    const name = cast.name.replace(/, \d+ casts, \d+ inside$/, '')
+    return count > 1 ? name + ', ' + count + ' casts, ' + inside + ' inside' : name
+  })
+  expect(groups.map((g) => g.name)).toEqual(visible)
   const stops = plot.locator('g[tabindex="0"]')
   expect(await stops.count()).toBe(1)
   await stops.focus()
@@ -381,4 +397,37 @@ test('an empty zoom window announces the selected total and how to recover', asy
   await page.getByRole('button', { name: 'Fit map' }).click()
   await expect(plot).toHaveAccessibleDescription(/arrow keys/i)
   await expect(plot.locator('g[tabindex="0"]')).toHaveCount(1)
+})
+
+test('the date chart pools rounds and leaves missing results as gaps', async ({ page }) => {
+  const source = demo.rounds[0]
+  await showRounds(page, [true, null, false, true].map((won, i) => ({
+    ...source, won, match: 'm' + i, key: 'partial-' + i, date: '2026-11-0' + (i + 1),
+  })))
+  await page.locator('nav').getByRole('button', { name: 'Team' }).click()
+  await page.getByLabel('Group win rates').selectOption('date')
+  await expect(page.locator('.dailyArea path[stroke]')).toHaveCount(1)
+  const points = page.locator('.gamePoint')
+  await points.nth(1).click()
+  await expect(page.locator('.chartReading')).toContainText('No known results')
+  await expect(page.locator('.chartReading')).not.toContainText('0%')
+  await points.nth(2).press('Enter')
+  await expect(page.locator('.chartReading')).toContainText('0%')
+  await expect(page.locator('.chartReading')).toContainText('0 of 1 won')
+})
+
+test('longer selections page through game bars on phones without inventing dates', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 750 })
+  await showRounds(page, Array.from({ length: 12 }, (_, i) => ({
+    ...demo.rounds[0], date: 'Undated', match: 'm' + i, key: 'game-' + i,
+  })))
+  await page.locator('nav').getByRole('button', { name: 'Team' }).click()
+  await expect(page.getByLabel('Group win rates')).toHaveCount(0)
+  await expect(page.locator('.gamePoint')).toHaveCount(10)
+  await page.getByRole('button', { name: 'Next data points' }).click()
+  await expect(page.locator('.gamePoint')).toHaveCount(2)
+  await expect(page.locator('.gamePoint').last()).toContainText('G12')
+  await page.getByRole('button', { name: 'Previous data points' }).click()
+  await expect(page.locator('.gamePoint').first()).toContainText('G1')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
