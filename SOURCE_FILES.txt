@@ -88,7 +88,6 @@ web/src/duel.json
 web/src/duel.test.ts
 web/src/encounters.ts
 web/src/evidence.ts
-web/src/fan.ts
 web/src/fictional.ts
 web/src/field.css
 web/src/glass.css
@@ -111,8 +110,6 @@ web/src/scouting.css
 web/src/scouting.test.ts
 web/src/scouting.ts
 web/src/splash.webp
-web/src/stage.css
-web/src/stage.test.ts
 web/src/style.css
 web/src/tactical.css
 web/src/theme.css
@@ -139,7 +136,6 @@ web/tests/rendering.spec.ts
 web/tests/review.spec.ts
 web/tests/scouting.spec.ts
 web/tests/shell.spec.ts
-web/tests/stage.spec.ts
 web/tests/tactical.spec.ts
 web/tests/theme.spec.ts
 web/tests/tokens.spec.ts

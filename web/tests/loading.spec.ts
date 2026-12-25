@@ -29,7 +29,7 @@ test('the direct review reserves a responsive map and summary until data arrives
   const pending = gate()
   const widths = [320, 390, 721, 960, 1440]
   const positions = new Map<number, number[]>()
-  const layoutTops = () => page.locator('.reviewCover, .toolbar, .stage')
+  const layoutTops = () => page.locator('.reviewCover, .toolbar, .workspace')
     .evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().top)))
   await local(page)
   await page.route('**/review.json', async (r) => {
@@ -42,7 +42,7 @@ test('the direct review reserves a responsive map and summary until data arrives
     await expect(page.getByRole('status')).toHaveText('Loading review…')
     const layout = page.locator('.reviewSkeleton[aria-hidden=true]')
     await expect(layout).toBeVisible()
-    await expect(layout.locator('.stage > *')).toHaveCount(2)
+    await expect(layout.locator('.workspace .card')).toHaveCount(2)
     await expect(page.locator('button, input, select, .arena, .eRow')).toHaveCount(0)
     await expect(page.locator('body')).not.toContainText('Fictional data')
     await expect(page.locator('.lineups, .portrait, .areaName')).toHaveCount(0)

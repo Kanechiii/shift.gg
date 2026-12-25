@@ -24,7 +24,6 @@ test('the dashboard uses slashed zeroes in controls, metrics and evidence', asyn
 
 test('agent portraits share dense positions and preserve individual cast targets', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Agent portraits' }).click()
   const plot = page.locator('.arena')
   const portraits = plot.locator('.portrait')
   await expect(plot.locator('.areaName')).toContainText(['Site A', 'Site B', 'Site C', 'Mid'])
@@ -53,15 +52,24 @@ test('agent portraits share dense positions and preserve individual cast targets
   }
 })
 
-test('the finding and rounds sit beside the map, with every question in view', async ({ page }) => {
+test('desktop controls flank the map, with one action per row and every question in view', async ({ page }) => {
   await page.goto('/')
+  const rail = page.locator('.toolbar')
+  const map = page.locator('.mapCard')
+  const [a, b, c] = await Promise.all([rail.boundingBox(), map.boundingBox(), page.locator('.insight').boundingBox()])
+  expect(a!.x + a!.width).toBeLessThan(b!.x)
+  expect(b!.x + b!.width).toBeLessThan(c!.x)
   await expect(page.locator('header .source')).toHaveCount(0)
   await expect(page.locator('.reviewCover')).not.toContainText(/Fictional|Original concept art/)
-  for (const width of [1440, 1024]) {
+  for (const width of [1440, 960, 390, 320]) {
     await page.setViewportSize({ width, height: 860 })
-    const [say, tape, map] = await Promise.all(['.say', '.tape', '.mapCard'].map((part) => page.locator(part).boundingBox()))
-    expect(say!.x + say!.width).toBeLessThan(map!.x)
-    expect(tape!.y).toBeGreaterThanOrEqual(say!.y + say!.height)
+    for (const group of width > 900 ? ['.reviewActions', '.jumpLinks'] : ['.reviewActions']) {
+      const rows = page.locator(group + ' button')
+      expect(await rows.count()).toBeGreaterThan(1)
+      expect(await rows.evaluateAll((buttons) => buttons.every((el, i) =>
+        !i || el.getBoundingClientRect().top >= buttons[i - 1].getBoundingClientRect().bottom - 1,
+      ))).toBe(true)
+    }
     expect(await page.locator('.topics').evaluate((el) => el.scrollHeight <= el.clientHeight + 1)).toBe(true)
   }
 })
@@ -80,7 +88,6 @@ test('resizing across a layout breakpoint animates controls and settles without 
 
 test('both lineups change team, side, portraits and round evidence together', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Agent portraits' }).click()
   const lineup = page.getByRole('region', { name: 'Lineups' })
   const players = lineup.locator('button[data-player]')
   await expect(players).toHaveCount(10)
@@ -119,8 +126,12 @@ test('a small screen can change players and switch to exact cast coordinates', a
   await page.setViewportSize({ width: 375, height: 800 })
   await page.goto('/')
   const roster = page.getByRole('region', { name: 'Lineups' })
+  await expect(roster.locator('button[data-player]').first()).toBeHidden()
+  await roster.locator('summary').click()
   await roster.locator('button[data-player]').last().click()
+  await expect(roster.locator('summary')).toBeFocused()
   const toggle = page.getByRole('button', { name: 'Agent portraits' })
+  await toggle.click()
   await expect(page.locator('.portrait')).toHaveCount(0)
   await expect(page.locator('g.castTarget')).not.toHaveCount(0)
   await toggle.click()
@@ -151,7 +162,6 @@ test('zoomed dragging pans the diagram and Fit restores the initial view without
 
 test('manual boundaries keep grouped counts consistent with every exact cast', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Agent portraits' }).click()
   const map = page.locator('.arena')
   await map.locator('.portrait').nth(1).click()
   await expect(page.locator('.plotTag')).toContainText('Manual area')
@@ -167,12 +177,12 @@ test('site names remain readable around portraits and their count badges', async
   await page.setViewportSize({ width: 390, height: 844 })
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
-  await page.getByRole('button', { name: 'Agent portraits' }).click()
   await page.locator('.portrait').first().waitFor()
   await page.evaluate(() => document.fonts.ready)
   for (const name of ['Meridian', 'Basin', 'Forge']) {
     await page.getByLabel('Map', { exact: true }).selectOption(name)
     for (const agent of ['Vesper', 'Cairn', 'Reef', 'Ember']) {
+      await page.locator('.lineups summary').click()
       await page.locator('.lineups [data-agent="' + agent + '"]').click()
       const overlaps = await page.locator('.areaName[data-site]').evaluateAll((labels) => {
         const icons = Array.from(document.querySelectorAll('.portraitFace > circle:first-child, .pinTotal circle'))

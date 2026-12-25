@@ -46,10 +46,8 @@ test('interface selection uses interaction tokens instead of the analytical cora
   const question = page.getByRole('region', { name: 'Review questions' }).locator('[aria-pressed="true"]')
   await expect(question).toHaveCSS('border-color', rgb('--sg-interactive'))
   const pair = page.getByRole('button', { name: 'Pair examples', exact: true })
-  // The stage keeps the dark palette, where the interaction color is light blue.
-  const lead = page.getByRole('button', { name: 'Review the 7 exceptions' })
-  await expect(lead).toHaveCSS('background-color', 'rgb(130, 202, 255)')
-  await expect(pair).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)')
+  await expect(pair).toHaveCSS('background-color', rgb('--sg-interactive'))
+  await expect(pair).toHaveCSS('color', rgb('--sg-on-interactive'))
   await expect(page.getByLabel('Mark round').first()).toHaveCSS('accent-color', rgb('--sg-interactive'))
 })
 

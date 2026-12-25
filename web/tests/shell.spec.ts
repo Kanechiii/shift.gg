@@ -70,8 +70,8 @@ for (const width of [761, 901, 1440]) {
     const centres: number[] = []
     const rail = await Promise.all(names.map((name) => tab(page, name).boundingBox()))
     for (const [i, box] of rail.entries()) {
-      expect(box!.y).toEqual(rail[0]!.y)
-      if (i) expect(box!.x).toBeGreaterThanOrEqual(rail[i - 1]!.x + rail[i - 1]!.width)
+      expect(box!.x).toEqual(rail[0]!.x)
+      if (i) expect(box!.y).toBeGreaterThanOrEqual(rail[i - 1]!.y + rail[i - 1]!.height)
     }
     for (const control of [guide(page), brief(page), header(page).getByRole('switch')]) {
       await expect(control).toBeVisible()
@@ -86,7 +86,8 @@ for (const width of [761, 901, 1440]) {
 test('views, guide and brief hold their position across views and a growing brief at 1440 px', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto('/')
-  const controls = [...names.map((name) => tab(page, name)), guide(page), brief(page)]
+  // The rail opens wider on hover. Its icons and the header buttons stay anchored.
+  const controls = [...names.map((name) => tab(page, name).locator('svg')), guide(page), brief(page)]
   const boxes = () => Promise.all(controls.map(async (control) => (await control.boundingBox())!))
   const before = await boxes()
   const unchanged = async (where: string) => {

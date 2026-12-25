@@ -1,5 +1,4 @@
-import { gameKey, type Match, type State, type Summary } from './analyze'
-import { callout } from './zones'
+import type { Match, State, Summary } from './analyze'
 import { evidenceFindings } from './evidence'
 import {
   assess,
@@ -17,7 +16,7 @@ export const topics = {
   variation: 'Outside the earlier range?',
   counter: 'What challenges the change?',
   confidence: 'How strong is the evidence?',
-  priority: 'What should we practice first?',
+  priority: 'What should we practise first?',
   sensitivity: 'Could one cast change it?',
   consistency: 'How consistent were casts?',
   matches: 'Across other matches?',
@@ -105,42 +104,7 @@ export function reviewFocus(s: Summary, periods = splitGames(s)) {
   }
   const { latest, range } = periods
   const headline = `The latest game had ${latest.hits} of ${latest.points.length} inside (${Math.round(latest.rate)}%), ${range.position} the earlier range of ${rangeLabel(range)}`
-  return { ...assessment, coverage, headline, link: latestEvidence(periods, 'Review the') }
-}
-
-const numbers = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine']
-
-// Name a place only on the original diagrams, and only when its own share moved out of the earlier
-// range in the same direction. The 5 m circle and a painted site are separate measurements.
-function placeOf(s: Summary, map: string, position: 'below' | 'above') {
-  const name = s.center && callout(map, s.center)
-  if (!name) return undefined
-  const rates = s.matches.filter((m) => m.qualified).map((m) => {
-    const casts = s.points.filter((p) => gameKey(p.round) === gameKey(m))
-    return casts.filter((p) => callout(map, p.xy) === name).length / casts.length
-  })
-  const latest = rates.pop()!
-  return (position === 'below' ? latest < Math.min(...rates) : latest > Math.max(...rates)) ? name : undefined
-}
-
-// The headline describes recorded cast origins. It never names a cause or an individual player.
-export function stageLine(
-  s: Summary,
-  periods: Periods | null,
-  { agent, map, local }: { agent: string; map: string; local: boolean },
-) {
-  const { level, reason, headline } = reviewFocus(s, periods)
-  if (level !== 'review' || !periods?.range) return { title: headline, detail: reason }
-  const { earlier, latest, range } = periods
-  const [low, high] = [Math.round(range.low), Math.round(range.high)]
-  const detail = `The latest game had ${latest.hits} of ${latest.points.length} inside the usual area. The ${numbers[range.games] ?? range.games} games before had ${low === high ? low + '%' : low + '% to ' + high + '%'}.`
-  if (range.position === 'within') return { title: `${agent} casts stayed in their usual range`, detail }
-  const hits = earlier.matches.filter((m) => m.qualified).map((m) => m.hits)
-  const below = range.position === 'below'
-  const plain = below ? latest.hits < Math.min(...hits) : latest.hits > Math.max(...hits)
-  const amount = plain ? (below ? 'Fewer' : 'More') : `A ${below ? 'smaller' : 'larger'} share of`
-  const place = (!local && placeOf(s, map, range.position)) || 'the usual area'
-  return { title: `${amount} ${agent} casts came from ${place}`, detail }
+  return { ...assessment, coverage, headline, link: latestEvidence(periods, 'Open') }
 }
 
 function variation(periods: Periods | null, manual: boolean, warning: string): Finding {
@@ -238,7 +202,7 @@ function sensitivity(s: Summary, periods: Periods | null): Finding {
     answer: `Moving at most one cast across the boundary puts the latest share at ${span}. The earlier range is ${rangeLabel(range)}. The comparison ${check.changes ? 'could change' : 'would hold'}.`,
     advice:
       (level === 'thin' || level === 'gaps' ? reason + ' ' : '') +
-      `This checks ${latest.points.length} observed positions at a fixed center. It cannot establish a trend.`,
+      `This checks ${latest.points.length} observed positions at a fixed centre. It cannot establish a trend.`,
     link: {
       label: 'Check latest casts',
       group: { label: 'Latest casts', rows: latest.rows.filter((e) => e.cast?.point) },
@@ -257,7 +221,7 @@ function consistency(s: Summary, periods: Periods | null, warning: string): Find
     answer: `${earlier.points.length} earlier and ${latest.points.length} latest casts. ${timingComparison(periods)}${consistencyText(periods)}`,
     advice:
       warning +
-      'Spread measures the typical difference from each period’s median cast time. The earlier casts helped set the center, so their distances can be smaller by design.',
+      'Spread measures the typical difference from each period’s median cast time. The earlier casts helped set the centre, so their distances can be smaller by design.',
     link: {
       label: 'Check reliable casts',
       group: { label: 'Reliable casts', rows: s.rows.filter((e) => e.cast?.point) },
