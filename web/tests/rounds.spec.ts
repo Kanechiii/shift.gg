@@ -129,3 +129,18 @@ test('a flashcard turns both ways, keeps the keyboard and prints its question', 
   await guidance.getByRole('button', { name: 'Strength', exact: true }).click()
   await expect(page.locator('.finding .flashTitle')).toHaveText('How strong is the evidence?')
 })
+
+test('a slow frame never pulls the keyboard back to a flashcard title', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.requestAnimationFrame = (run) => window.setTimeout(() => run(performance.now()), 400)
+  })
+  await page.goto('/')
+  await ask(page, 'How consistent were casts?')
+  const evidence = page.locator('.finding').getByRole('button', { name: 'Check reliable casts' })
+  await evidence.focus()
+  // Outlast the delayed frame before pressing the key.
+  await page.waitForTimeout(600)
+  await expect(evidence).toBeFocused()
+  await evidence.press('Enter')
+  await expect(page.getByTestId(count)).toHaveText('40 rounds')
+})

@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type CSSProperties } from 'react'
+import { flushSync } from 'react-dom'
 import { Fold } from './Fold'
 import { glide } from './reflow'
 import { topicDecks, topics, type Topic, type Finding, type Link } from './questions'
@@ -141,14 +142,15 @@ export function ReviewQuestions({
   const deck = useRef<HTMLDivElement>(null)
   const [label, cards] = topicDecks.find(([, list]) => list.includes(topic))!
   function turn(key: Topic, show: boolean) {
-    setClosed(show ? null : key)
-    if (key !== topic) choose(key)
-    // The pressed side turns away. Keep the keyboard on the side that faces the reader.
-    requestAnimationFrame(() => {
-      const card = deck.current?.querySelector<HTMLElement>('[data-topic="' + key + '"]')
-      card?.querySelector<HTMLElement>(show ? '.flashTitle' : '.flashFront')?.focus({ preventScroll: true })
-      card?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: glide() })
+    // The pressed side turns away. Move the keyboard to the side that faces the reader
+    // within this event, since a late frame could take focus from the reader's next step.
+    flushSync(() => {
+      setClosed(show ? null : key)
+      if (key !== topic) choose(key)
     })
+    const card = deck.current?.querySelector<HTMLElement>('[data-topic="' + key + '"]')
+    card?.querySelector<HTMLElement>(show ? '.flashTitle' : '.flashFront')?.focus({ preventScroll: true })
+    card?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: glide() })
   }
   return (
     <section id="reviewDetails" tabIndex={-1} className="card guidance" aria-label="Review questions">

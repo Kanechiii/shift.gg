@@ -1,5 +1,6 @@
 """Serve a local, index-driven review. The static build is always fictional."""
 import argparse
+import errno
 import json
 import os
 import socket
@@ -200,6 +201,11 @@ def _loopback_origin(port: int) -> str:
 
 
 class _LocalServer(ThreadingHTTPServer):
+    # Address reuse lets two Windows processes answer on one port, so a second
+    # launch could show another sample. Elsewhere it only permits quick restarts.
+    allow_reuse_address = os.name != 'nt'
+    allow_reuse_port = False
+
     def handle_error(self, request, client_address):
         # The default handler prints a traceback with local paths and values.
         print('Local request failed.', file=sys.stderr)
@@ -430,7 +436,9 @@ def main():
             serve(load(args.root, args.series, args.team or 'Cloud9 GC'), args.port, not args.no_browser)
         else:
             serve(None, args.port, not args.no_browser, catalog=Catalog(args.root))
-    except INPUT_ERRORS + (RuntimeError,):
+    except INPUT_ERRORS + (RuntimeError,) as error:
+        if isinstance(error, OSError) and error.errno == errno.EADDRINUSE:
+            parser.error(f'Port {args.port} is already in use. Close the other review or choose another --port.')
         parser.error('Review unavailable. Check the external checkout, completed selections and local port.')
 
 

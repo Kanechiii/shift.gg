@@ -10,6 +10,7 @@ import pytest
 
 from scout.importer import Review
 from scout.serve import encode_review, make_server
+from tests.test_importer import game_row, write_indexes
 
 
 BUILD_HEAD = '<head><meta name="shift-gg-build" content="2"></head>'
@@ -363,6 +364,28 @@ def test_picker_restarts_on_the_same_loopback_port(tmp_path):
                 worker.join(timeout=3)
         assert not worker.is_alive()
         assert service.socket.fileno() == -1
+
+
+def test_second_launch_never_shares_a_port_and_explains_why(tmp_path, monkeypatch, capsys):
+    # Windows lets two listeners share an address unless reuse is off. A second
+    # launch could then answer the page with another sample's data.
+    import scout.serve as app
+    page = tmp_path / 'index.html'
+    page.write_text(BUILD_HEAD, encoding='utf-8')
+    root = tmp_path / 'checkout'
+    write_indexes(root, [game_row('alpha')])
+    monkeypatch.setattr(app, 'PAGE', page)
+    monkeypatch.delenv('CI', raising=False)
+    monkeypatch.delenv('GITHUB_ACTIONS', raising=False)
+    with make_server(None, page, 0, catalog=FixtureCatalog()) as first:
+        port = first.server_port
+        with pytest.raises(OSError):
+            make_server(None, page, port, catalog=FixtureCatalog()).server_close()
+        monkeypatch.setattr('sys.argv', ['serve', '--root', str(root), '--port', str(port), '--no-browser'])
+        with pytest.raises(SystemExit):
+            app.main()
+    error = capsys.readouterr().err
+    assert f'Port {port} is already in use' in error and str(root) not in error
 
 
 def test_review_service_locks_after_judging(picker, monkeypatch):
