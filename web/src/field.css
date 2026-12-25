@@ -157,7 +157,6 @@
 }
 .mapCard .cardHead h2:has(.mapProfile) { flex-shrink: 0; }
 .mapFrame .plot:has(.floorPlan) { background: radial-gradient(ellipse, #1c2c42, #0d1523 78%); }
-.tacticalStage .mapFrame .arena:has(.floorPlan) { max-height: none; }
 .mapCard .mapBar { padding-block: 6px; }
 .mapBar[data-compact] .mapGuide {
   position: absolute;
@@ -170,24 +169,7 @@
 .mapBar .zoom button[aria-expanded=true] { color: var(--sg-interactive); background: var(--sg-selected); }
 .mapCard .legend { padding-block: 6px; min-height: 0; }
 .mapCard .legend button { border-radius: 12px; justify-content: center; }
-.insight .periodCompare {
-  border-radius: 14px;
-  margin-top: 8px;
-  background: var(--sg-surface-inset);
-  font-size: var(--sg-type-evidence);
-  padding-inline: 12px;
-}
 .periodCompare > summary { cursor: pointer; padding: 9px 0; color: var(--sg-interactive); font-weight: 650; }
-.insight .periodCompare .trend { padding: 0 0 10px; margin-top: 0; }
-.insight .exception {
-  background: var(--sg-selected);
-  color: var(--sg-interactive);
-  border-radius: var(--sg-radius-control);
-  font-weight: 620;
-  font-size: 13px;
-  padding: 9px 12px;
-}
-.insight .exception:hover { background: var(--sg-selected-strong); }
 @container (max-width: 410px) {
   .mapBar { gap: 4px; }
   .mapBar .zoom button { width: 30px; }
@@ -222,7 +204,6 @@
 .mapGuide .shotReadout span:last-child { color: var(--muted); }
 /* Keep the map scale independent of the chart and the changing keyboard readout. */
 @media screen and (min-width: 901px) {
-  .workspace .mapCard { align-self: start; }
   .mapCard .plot:has(.floorPlan) {
     flex: none;
     block-size: 62.27cqw;
@@ -230,78 +211,10 @@
 }
 
 /* Keep the same roster and selection mounted in the rail and the wider view. */
-.lineups { position: relative; }
-.lineups .widenLineups { display: none; }
-.rosters { display: grid; grid-template-columns: minmax(0, 1fr); }
-.rosters .lineupGame { grid-column: 1 / -1; }
-@media (min-width: 1140px) {
-  .lineups .widenLineups {
-    display: inline-flex;
-    position: absolute;
-    inset: 6px 0 auto auto;
-    padding: 0;
-    width: 30px;
-    min-height: 30px;
-    border-radius: 9px;
-    background: var(--sg-selected);
-    color: var(--sg-interactive);
-  }
-  .lineups .widenLineups:hover { background: var(--sg-selected-strong); }
-  .lineups summary { margin-inline-end: 36px; }
-  .tacticalStage:has(.lineups[data-expanded]) {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto;
-    row-gap: var(--sg-space-3);
-  }
-  .tacticalStage:has(.lineups[data-expanded]) > :is(.toolbar, .message, .leadFinding, .workspace, .jumpLinks) {
-    grid-area: auto;
-  }
-  .tacticalStage:has(.lineups[data-expanded]) .toolbar {
-    display: grid;
-    grid-template-columns: 1fr 1fr 1.35fr auto;
-  }
-  .lineups[data-expanded] .rosters { animation: sg-settle .34s var(--sg-ease-glide); }
-  .lineups[data-expanded] .squad [data-player] { grid-template-columns: 44px auto 1fr 54px; }
-  .lineups[data-expanded] .localSquad button { grid-template-columns: 54px minmax(0, 1fr) auto; }
-  .lineups[data-expanded] .squad .agentPhoto { width: 54px; height: 54px; }
-  .lineups[data-expanded] .playerPhoto { width: 42px; height: 42px; }
-  .lineups[data-expanded] .squad button { padding: 5px 8px; gap: 2px 10px; }
-  .lineups[data-expanded] .squad button :is(strong, span) { font-size: 15px; font-weight: 650; }
-  .lineups[data-expanded] .skillCount { font-size: 14px; }
-  .lineups[data-expanded] .rosters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
-}
-@media (min-width: 700px) and (max-width: 1139px) {
-  .lineups .rosters { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-}
 
 /* The finding comes first, then the map that supports it. */
-.leadFinding {
-  margin-bottom: var(--sg-space-3);
-  padding: 11px var(--sg-panel-inset);
-  border: 1px solid var(--sg-border-structure);
-  border-radius: var(--sg-radius-surface);
-  background: var(--sg-surface-1);
-  color: var(--sg-text);
-  font-size: var(--sg-type-heading);
-  font-weight: 620;
-  line-height: 1.4;
-}
-.reviewSkeleton .leadFinding { min-height: 46px; }
 @media (max-width: 640px) {
-  .leadFinding { padding-inline: 12px; font-size: 15px; }
-  .reviewSkeleton .leadFinding { min-height: 66px; }
   .actionsSkeleton { height: 44px; }
-}
-.workspace .flowCard { min-width: 0; margin: 0; grid-template-columns: minmax(0, 1fr); }
-.workspace .flowCard .flowFoot { grid-column: 1; }
-@media (min-width: 901px) {
-  /* Timing fills the space below the map while the results keep their own column. */
-  .workspace { grid-template-rows: auto 1fr; }
-  .workspace .insight { grid-row: 1 / 3; grid-column: 2; }
-  .workspace .flowCard { grid-template-rows: auto 1fr auto; }
-  .workspace .flowButtons { grid-template-columns: repeat(3, minmax(0, 1fr)); align-self: stretch; }
-  .workspace .flowButtons button { grid-template-columns: minmax(0, 1fr) auto; align-content: center; row-gap: 14px; }
-  .workspace .flowButtons .bar { grid-area: 2 / 1 / auto / -1; }
 }
 .fold > summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; }
 .fold > summary::after {
@@ -331,11 +244,6 @@
 
 /* Section links stay on one line inside the filter bar. */
 .frame .toolbar { border-radius: var(--sg-radius-surface); }
-.reviewStage:not(.tacticalStage) .toolbar {
-  padding: 10px 12px;
-  border: 1px solid var(--sg-border-structure);
-  box-shadow: var(--sg-shadow-panel);
-}
 .toolbar .jumpLinks { display: flex; flex-wrap: nowrap; background: none; box-shadow: none; }
 
 .history .more { width: 100%; justify-content: center; margin-top: 4px; }
@@ -350,16 +258,9 @@
   .mapBar .zoom button { width: 44px; height: 44px; }
 }
 @media (max-width: 640px) {
-  .top :is(.help, .restore, .jumpTrigger, .themeToggle, .policy, .brief) { height: 44px; min-height: 44px; }
-  .top :is(.help, .restore, .jumpTrigger, .themeToggle) { width: 40px; min-width: 40px; }
-}
-@media (max-width: 900px) {
-  .tacticalStage .jumpLinks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
-@media (max-width: 474px) {
-  .top:has(.restore) :is(.help, .restore, .jumpTrigger, .themeToggle) { width: 31px; min-width: 31px; }
+  .top :is(.help, .restore, .jumpTrigger, .themeToggle, .brief) { height: 44px; min-height: 44px; }
+  .top :is(.help, .restore, .jumpTrigger, .themeToggle) { width: 44px; min-width: 44px; }
 }
 @media (max-width: 374px) {
   .mapBar .zoom button { width: 36px; }
-  .top :is(.help, .restore, .jumpTrigger, .themeToggle) { width: 31px; min-width: 31px; }
 }

@@ -6,8 +6,9 @@ const tab = (page: Page, name: string) =>
 const settled = (page: Page) => page.evaluate(() => Promise.allSettled(
   document.getAnimations().filter((a) => a.timeline === document.timeline).map((a) => a.finished)))
 
-test('the Riot notice is on the page in every view without opening a dialog', async ({ page }) => {
+test('the Riot disclaimer closes every view and stays out of the top bar', async ({ page }) => {
   await page.goto('/')
+  await expect(page.locator('header')).not.toContainText('Riot')
   for (const view of ['Team', 'Utility', 'Operator', 'Compare']) {
     await tab(page, view).click()
     const notice = page.locator('main footer')
@@ -42,15 +43,14 @@ test('reduced motion stops every animation, smooth scroll and scripted transitio
   await page.getByRole('switch', { name: 'Dark mode' }).click()
   await expect(page.locator('.themeWave')).toHaveCount(0)
   await page.getByRole('button', { name: 'Zoom in' }).click()
-  await page.getByRole('button', { name: 'Expand lineups' }).click()
   await page.locator('[data-player="Kest"]').click()
-  await page.getByRole('group', { name: 'Jump to section' }).getByRole('button', { name: /Evidence/ }).click()
+  await page.locator('.tape > button').last().click()
   await expect(page.getByRole('heading', { name: /Round evidence/ })).toBeInViewport()
   for (const view of ['Team', 'Operator', 'Compare']) await tab(page, view).click()
   await tab(page, 'Team').click()
   await page.getByRole('button', { name: 'Expand chart' }).click()
   await page.setViewportSize({ width: 900, height: 830 })
-  await page.getByRole('button', { name: 'Riot notice' }).click()
+  await page.getByRole('button', { name: 'Review guide' }).click()
   await expect(page.getByRole('dialog')).toBeVisible()
   expect(await page.evaluate(() => {
     const { started, smooth } = window as unknown as { started: number; smooth: number }
@@ -64,6 +64,14 @@ test('all twelve review questions are visible without scrolling a list', async (
     await page.setViewportSize({ width, height: 860 })
     await page.goto('/')
     const list = page.locator('.topics')
+    if (width <= 640) {
+      // Phones offer the same twelve in one native list, so the answer stays on screen.
+      await expect(page.getByLabel('Review question', { exact: true }).locator('option')).toHaveCount(12)
+      await expect(list).toBeHidden()
+      await page.getByLabel('Review question', { exact: true }).selectOption({ label: 'What is missing?' })
+      await expect(page.locator('.finding')).toContainText('without a recorded cast')
+      continue
+    }
     await expect(list.getByRole('button')).toHaveCount(12)
     expect(await list.evaluate((el) => el.scrollHeight <= el.clientHeight + 1), 'questions at ' + width).toBe(true)
   }
@@ -103,7 +111,7 @@ test('evidence actions share a row and desktop columns end close together', asyn
       return box.y + box.height
     }
     const gap = (await bottom('.insight')) - (await bottom('.workspace .flowCard'))
-    expect(Math.abs(gap), 'space under the map at ' + width).toBeLessThan(2)
+    expect(Math.abs(gap), 'supporting columns at ' + width).toBeLessThan(2)
     for (const view of ['Operator', 'Compare']) {
       await tab(page, view).click()
       const tops = await page.locator('.jumpLinks button').evaluateAll((all) => all.map((el) => el.getBoundingClientRect().top))
@@ -140,12 +148,12 @@ test('map zoom keeps keyboard focus when a limit disables the pressed button', a
 test('phone controls have comfortable targets and longer sections start folded', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
-  for (const selector of ['.zoom button', '.zoneList button', 'header nav button', '.top .help', '.top .policy',
+  for (const selector of ['.zoom button', '.zoneList button', 'header nav button', '.top .help',
     '.top .themeToggle', '.top .jumpTrigger', '.top .brief']) {
     for (const box of await page.locator(selector).evaluateAll((all) => all.map((el) => el.getBoundingClientRect().toJSON())))
       expect(box.height, selector).toBeGreaterThanOrEqual(43.5)
   }
-  for (const [name, action] of [['Cast timing', /^Under 10 s/], ['Practice topic', 'Open practice pair']] as const) {
+  for (const [name, action] of [['Casts by map area', 'Site A 24'], ['Cast timing', /^Under 10 s/], ['Practice topic', 'Open practice pair']] as const) {
     const section = page.getByRole('region', { name })
     const button = section.getByRole('button', { name: action })
     await expect(button).toBeHidden()
@@ -155,13 +163,14 @@ test('phone controls have comfortable targets and longer sections start folded',
 })
 
 test('the finding leads the Utility view and follows the selection', async ({ page }) => {
+  await page.setViewportSize({ width: 820, height: 1000 })
   await page.goto('/')
   const lead = page.locator('.leadFinding')
-  await expect(lead).toContainText('The latest game had 3 of 10 inside (30%), below the earlier range of 60–80%')
+  await expect(lead).toContainText('The latest game had 3 of 10 inside the usual area. The three games before had 60% to 80%.')
   expect((await lead.boundingBox())!.y).toBeLessThan((await page.locator('.mapCard').boundingBox())!.y)
   await page.locator('svg.arena g[aria-label]').first().press('Enter')
   await expect(lead).toContainText('Exploratory selection')
-  await expect(lead).not.toContainText('below the earlier range')
+  await expect(lead).not.toContainText('Fewer')
 })
 
 test('coral marks the comparison area only, while results and possession use their own marks', async ({ page }) => {

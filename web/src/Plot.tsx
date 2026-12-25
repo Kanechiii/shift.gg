@@ -1,9 +1,11 @@
-import { memo, useState, useId, useLayoutEffect, useRef } from 'react'
+import { memo, useState, useId, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
 import { Minus, Plus, Scan, LocateFixed, RotateCcw, ScanFace, Keyboard } from 'lucide-react'
 import { tint } from './Lineups'
 import { stillMotion } from './reflow'
 import { callout, sites } from './zones'
 import { teams } from './fictional'
+import { fanOut } from './fan'
+import { gameKey } from './analyze'
 import type { Encounter } from './encounters'
 import portraits from './agents.webp?inline'
 import { Deck } from './Deck'
@@ -88,7 +90,18 @@ type Props = {
   agent: string
   portrait?: number
   manual: boolean
+  // The game whose casts carry their round numbers. Leave it out when the order is unknown.
+  numbered?: string
+  // Portraits group nearby casts. Without them each cast keeps its own exact mark.
+  faces: boolean
+  showFaces?: (on: boolean) => void
   choose?: (xy: XY | null) => void
+}
+const small = '(max-width: 640px)'
+function onSize(notify: () => void) {
+  const media = matchMedia(small)
+  media.addEventListener('change', notify)
+  return () => media.removeEventListener('change', notify)
 }
 function pointLabel(p: Point, area: boolean) {
   const state = area ? (p.inside ? 'Inside area' : 'Elsewhere') : 'Recorded'
@@ -150,8 +163,8 @@ function useCastPreview(point: Point | null) {
   return { anchor, preview }
 }
 
-// A group represents nearby casts. Its centre is always an observed point, never a synthetic average.
-// Use bounded grid neighbourhoods so large samples do not need all-pairs comparisons.
+// A group represents nearby casts. Its center is always an observed point, never a synthetic average.
+// Use bounded grid neighborhoods so large samples do not need all-pairs comparisons.
 function groupPins(points: Point[], distance: number) {
   const cells = new Map<string, Point[]>()
   const counts = new Map<Point, { total: number; inside: number }>()
@@ -211,9 +224,10 @@ function Rifle() {
   )
 }
 
-export function Plot({ encounters, points, center, all, local, map, agent, portrait, manual, choose }: Props) {
+export function Plot({ encounters, points, center, all, local, map, agent, portrait, manual, numbered, faces, showFaces, choose }: Props) {
   const [showGuide, toggleGuide] = useState(false)
-  const [precise, setPrecise] = useState(false)
+  const precise = !faces
+  const compact = useSyncExternalStore(onSize, () => matchMedia(small).matches)
   const [zoom, changeZoom] = useState(1)
   const [pan, setPan] = useState<XY>([0, 0])
   const drag = useRef<{ x: number; y: number; scale: number; id: number } | null>(null)
@@ -304,11 +318,17 @@ export function Plot({ encounters, points, center, all, local, map, agent, portr
   const size = (3.25 * u) / zoom
   const pins = !precise && face >= 0 ? groupPins(visible, size * 2.55) : null
   const group = hover && pins?.get(hover)
-  const { anchor, preview } = useCastPreview(pins && zoom === 1 ? hover : null)
+  // Numbers keep a readable size on phones. A thin line joins a moved number to its recorded position.
+  const mark = ((compact ? 2.9 : 1.75) * u) / zoom
+  const rounds = pins ? [] : visible.filter((p) => gameKey(p.round) === numbered)
+  const spots = fanOut(rounds.map((p) => view(p.xy)), mark * 2.24)
+  const spot = (p: Point) => spots[rounds.indexOf(p)]
+  const { anchor, preview } = useCastPreview(zoom === 1 ? hover : null)
   const plot = (
     <div className={local ? 'plot metricGrid' : 'plot'}>
       <svg
         className="arena"
+        data-rounds={rounds.length > 0 || undefined}
         onMouseLeave={() => setPointer(null)}
         data-pannable={zoom > 1 || undefined}
         onPointerDown={beginDrag}
@@ -371,6 +391,7 @@ export function Plot({ encounters, points, center, all, local, map, agent, portr
           </g>
           {active && (
             <g
+              data-area=""
               transform={'translate(' + active.join(' ') + ')'}
               fill="none"
               stroke="var(--area-stroke, #c63e21)"
@@ -385,13 +406,14 @@ export function Plot({ encounters, points, center, all, local, map, agent, portr
             const cluster = pins?.get(p)
             const count = cluster?.total ?? 0
             const inside = cluster?.inside ?? 0
+            const at = spot(p)
             const interactive = !!(choose && center)
             const select = () => {
               if (!interactive) return
               setPan([0, 0])
               choose?.(p.xy)
             }
-            const label = (interactive ? 'Centre on ' : 'Cast on ') + pointLabel(p, !!center)
+            const label = (interactive ? 'Center on ' : 'Cast on ') + pointLabel(p, !!center)
               + (!local && callout(map, p.xy) ? ', ' + callout(map, p.xy) : '')
               + (member ? ', ' + member.player + ' as ' + member.agent : local ? ', ' + agent + ', ' + coordinates(p) : '')
               + (count > 1 ? ', ' + count + ' casts' + (center ? ', ' + inside + ' inside' : '') : '')
@@ -400,7 +422,7 @@ export function Plot({ encounters, points, center, all, local, map, agent, portr
                 key={p.round.key}
                 transform={'translate(' + x + ' ' + y + ')'}
                 ref={hover === p ? anchor : undefined}
-                className={pins ? 'castTarget illustrated' : 'castTarget'}
+                className={pins || at ? 'castTarget illustrated' : 'castTarget'}
                 role={interactive ? 'button' : 'img'}
                 tabIndex={p === entry ? 0 : -1}
                 aria-label={label}
@@ -438,7 +460,7 @@ export function Plot({ encounters, points, center, all, local, map, agent, portr
                 onClick={(e) => {
                   // A touchscreen has no hover state. Preview the cluster before
                   // the second tap changes the coach's comparison area.
-                  if (count && e.nativeEvent instanceof window.PointerEvent && e.nativeEvent.pointerType === 'touch') {
+                  if (interactive && e.nativeEvent instanceof window.PointerEvent && e.nativeEvent.pointerType === 'touch') {
                     if (focusState !== 'touch' || focus !== p) {
                       e.currentTarget.focus({ preventScroll: true })
                       setFocusState('touch')
@@ -458,7 +480,7 @@ export function Plot({ encounters, points, center, all, local, map, agent, portr
                     aria-hidden="true"
                     transform={'scale(' + size + ')'}
                   >
-                    {/* A wider invisible target helps on touchscreens. Neighbouring groups never overlap it. */}
+                    {/* A wider invisible target helps on touchscreens. Neighboring groups never overlap it. */}
                     <circle r="1.27" fill="transparent" />
                     <g className="portraitFace">
                       <circle r="1.04" fill="none" stroke="var(--sg-data-other)" strokeWidth=".09" />
@@ -477,11 +499,18 @@ export function Plot({ encounters, points, center, all, local, map, agent, portr
                       )}
                     </g>
                   </g>
+                ) : at ? (
+                  <g className="roundMark" data-inside={p.inside || undefined} aria-hidden="true"
+                    transform={'translate(' + (at[0] - x) + ' ' + (at[1] - y) + ')'}>
+                    {(at[0] !== x || at[1] !== y) && <line x1={x - at[0]} y1={y - at[1]} x2="0" y2="0" strokeWidth={0.18 * u} />}
+                    <circle r={mark} strokeWidth={mark * 0.17} />
+                    <text dy=".35em" textAnchor="middle" fontSize={mark * (p.round.number > 99 ? 0.8 : 1.04)}>{p.round.number}</text>
+                  </g>
                 ) : !pins ? (
                   <>
                     <circle r={u} fill="transparent" />
                     <circle
-                      r={(hover === p ? 0.93 : 0.46) * u}
+                      r={(hover === p ? 0.93 : rounds.length ? 0.36 : 0.46) * u}
                       fill={p.inside ? '#fff5da' : '#dff7ff'}
                       stroke={p.inside ? '#bf331b' : '#0568bd'}
                       strokeWidth={0.14 * u}
@@ -491,8 +520,8 @@ export function Plot({ encounters, points, center, all, local, map, agent, portr
               </g>
             )
           })}</g>
-          {aimMarker && pins && (
-            <g className="reticle" transform={'translate(' + view(aimMarker.xy).join(' ') + ') scale(' + size + ')'}>
+          {aimMarker && (pins || spot(aimMarker)) && (
+            <g className="reticle" transform={'translate(' + (spot(aimMarker) ?? view(aimMarker.xy)).join(' ') + ') scale(' + (pins ? size : mark) + ')'}>
               <path d="M1.31 0A1.31 1.31 0 1 1 0 -1.31" fill="none" stroke="currentColor" strokeWidth=".085" />
               <path d="M-1.54 0h.4 M1.54 0h-.4 M0 -1.54v.4 M0 1.54v-.4" stroke="currentColor" strokeWidth=".11" />
             </g>
@@ -550,7 +579,7 @@ export function Plot({ encounters, points, center, all, local, map, agent, portr
             )}
             {choose && (
               <span role="status" aria-label="Map visibility" aria-live="polite" aria-atomic="true">
-                {focusState === 'touch' && focus && pins && center && 'Tap again to centre. '}
+                {focusState === 'touch' && focus && center && 'Tap again to center. '}
                 {visible.length} of {points.length} {points.length === 1 ? 'cast' : 'casts'} in view
               </span>
             )}
@@ -588,8 +617,8 @@ export function Plot({ encounters, points, center, all, local, map, agent, portr
               <button
                 aria-label="Agent portraits"
                 aria-pressed={!precise}
-                title={precise ? 'Show agent portraits' : 'Show exact cast positions'}
-                onClick={() => setPrecise(!precise)}
+                title={precise ? 'Show agent portraits' : 'Show round numbers and exact positions'}
+                onClick={() => showFaces?.(!faces)}
               >
                 <ScanFace />
               </button>

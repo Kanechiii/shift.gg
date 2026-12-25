@@ -1,6 +1,4 @@
 /* Keep the objects carrying data crisp. Only floating controls sample the backdrop. */
-.viewRail { display: contents; }
-.pinRail { display: none; }
 @media screen {
   /* Keep the wash independent of the length of the evidence table. */
   #root:has(header) { isolation: isolate; }
@@ -20,7 +18,7 @@
     backdrop-filter: none;
     box-shadow: 0 4px 20px #09264f06;
   }
-  /* A filter on the header itself would anchor the fixed rail to the scrolling header. */
+  /* A filter on the header itself would anchor the fixed phone tabs to the header. */
   header::before {
     content: '';
     position: absolute;
@@ -35,7 +33,7 @@
   .frame :is(.card, .toolbar, .jumpLinks, .reviewCover) {
     border-color: color-mix(in srgb, var(--sg-surface-1) 56%, var(--sg-border-strong));
   }
-  .frame .card, .tacticalStage .toolbar, .tacticalStage .jumpLinks {
+  .frame .card {
     background-color: color-mix(in srgb, var(--sg-surface-1) 89%, transparent);
     box-shadow: var(--sg-shadow-panel);
   }
@@ -60,98 +58,9 @@
   .top [data-hint]:has(.help) { grid-area: help; }
 
 }
-@media screen and (min-width: 761px) {
-  header, header + main { --rail-space: 88px; }
-  header:has([data-pinned=true]) + main { --rail-space: 200px; }
-  header .frame { width: min(1720px, calc(100% - 40px)); }
-  header + main.frame {
-    width: min(1640px, calc(100% - var(--rail-space) - 20px));
-    margin-left: max(var(--rail-space), (100% - 1720px) / 2 + var(--rail-space) - 20px);
-  }
-  .viewRail, .top .navSkeleton {
-    --rail-size: 60px;
-    --slot: 46px;
-    position: fixed;
-    top: calc(var(--sg-header-h) + 12px);
-    left: max(14px, (100% - 1720px) / 2);
-    width: var(--rail-size);
-    max-height: calc(100svh - var(--sg-header-h) - 24px);
-    overflow: hidden auto;
-    display: block;
-    padding: 6px;
-    border-radius: 23px;
-    background: var(--sg-surface-1);
-    border: 1px solid var(--sg-border-structure);
-    box-shadow: 0 8px 22px -8px #14375f20, inset 0 1px 0 #ffffff24;
-    transition: width 270ms var(--sg-ease-glide), box-shadow 220ms ease;
-  }
-  .viewRail:is([data-pinned=true], :has(:focus-visible)) {
-    --rail-size: 172px;
-    box-shadow: 0 14px 32px -8px #0a315e30;
-  }
-  @media (hover: hover) {
-    .viewRail:hover {
-      --rail-size: 172px;
-      box-shadow: 0 14px 32px -8px #0a315e30;
-    }
-  }
-  .viewRail nav {
-    width: 100%;
-    grid-template-columns: minmax(0, 1fr);
-    grid-auto-rows: var(--slot);
-    gap: 4px;
-  }
-  .viewRail nav::before {
-    inset: 0 0 auto;
-    height: var(--slot);
-    width: 100%;
-    transform: translateY(calc(var(--view) * (100% + 4px)));
-    background: linear-gradient(160deg, var(--sg-interactive), var(--sg-interactive-hover));
-    box-shadow: 0 4px 9px color-mix(in srgb, var(--sg-interactive) 20%, transparent);
-    border-radius: 16px;
-  }
-  .viewRail nav button::after { display: none; }
-  .viewRail button {
-    display: flex;
-    width: 100%;
-    padding: 0;
-    justify-content: flex-start;
-    gap: 0;
-    height: var(--slot);
-    white-space: nowrap;
-    font-weight: 570;
-    font-size: var(--sg-type-body);
-    border-radius: 16px;
-    color: var(--sg-text-secondary);
-  }
-  .viewRail button > svg { flex: 0 0 20px; margin-inline: 13px; width: 20px; height: 20px; }
-  .viewRail button > span {
-    overflow: hidden;
-    opacity: 0;
-    transform: translateX(-7px);
-    transition: transform 240ms var(--sg-ease-glide), opacity 160ms ease;
-  }
-  .viewRail:is([data-pinned=true], :has(:focus-visible), :hover) span { opacity: 1; transform: none; }
-  .viewRail .pinRail { margin-bottom: 8px; }
-  .viewRail .pinRail::after {
-    content: '';
-    position: absolute;
-    top: calc(10px + var(--slot));
-    left: 18px;
-    right: 18px;
-    height: 1px;
-    background: var(--sg-border-structure);
-  }
-  .viewRail button:hover { background: var(--sg-selected); color: var(--sg-interactive); }
-  .viewRail [aria-pressed=true]:not(.pinRail) { background: transparent; color: var(--sg-on-interactive); }
-  .viewRail nav [aria-pressed=true] svg { color: inherit; }
-  .viewRail nav button:focus-visible { outline-offset: 1px; }
-  .top .navSkeleton { height: 264px; }
-  .top .navSkeleton i { display: block; margin: 6px auto; width: 42px; height: 42px; }
-}
 @media screen and (prefers-reduced-transparency: no-preference) and (forced-colors: none) and (prefers-contrast: no-preference) {
-  header::before, .viewRail { background: var(--sg-glass); }
-  header::before, .viewRail:is(:hover, :has(:focus-visible)):not([data-pinned=true]) {
+  header::before { background: var(--sg-glass); }
+  header::before {
     backdrop-filter: saturate(140%) blur(12px);
   }
   /* Nothing scrolls under the header at the top of the page. */
@@ -164,7 +73,7 @@
   body:has(> .themeWave) header::before { backdrop-filter: none; }
 }
 @media (forced-colors: active) {
-  .viewRail nav button[aria-pressed=true] { border: 2px solid Highlight; }
+  nav button[aria-pressed=true] { border: 2px solid Highlight; }
 }
 
 /* Team view */
@@ -367,17 +276,6 @@
 
 /* Keep the plotting surface opaque, so the ambient tint never affects a map legend. */
 main.frame .card.mapCard { background: var(--sg-surface-1); }
-.ringValue {
-  position: relative;
-  display: grid;
-  place-items: center;
-  width: 104px;
-  flex: none;
-}
-.ringValue strong, .ringValue .shareRing { grid-area: 1 / 1; }
-.insight .metric strong { font-size: 26px; color: var(--sg-text); }
-.insight .metric { gap: 20px; margin: 10px 0; }
-.insight .metric span b { font-size: var(--sg-type-workspace); letter-spacing: -.03em; }
 .shareRing { width: 100%; color: var(--sg-data-focus); }
 .shareValue { display: flex; align-items: center; gap: 10px; }
 .shareValue .shareRing { width: 36px; }
@@ -386,7 +284,7 @@ main.frame .card.mapCard { background: var(--sg-surface-1); }
 :not(.teamGrid) > .op .gridrow .bar i, .operatorFacts .bars .bar i { background-color: var(--sg-data-possession); }
 .op .opIntro strong, .loadouts .loadoutRate:nth-child(2) strong { color: var(--sg-data-possession); }
 .operatorFacts .flowButtons button > small { grid-column: 2 / -1; }
-.matchChart .bar i, .groupBody .bar i { width: var(--portion); }
+.groupBody .bar i { width: var(--portion); }
 .frame .bar { border-radius: var(--sg-radius-pill); }
 .frame .gridrow .bar, .frame .inventoryBars .bar { height: 8px; }
 .frame .inventoryBars button { background-color: var(--sg-surface-2); border-radius: 16px; }
@@ -394,41 +292,6 @@ main.frame .card.mapCard { background: var(--sg-surface-1); }
 .frame :is(.groupBody, .op, .loadouts, .flowCard) .bar i {
   background-image: linear-gradient(90deg, transparent, #ffffff30);
 }
-.matchChart { container-type: inline-size; }
-.matchChart .bars[data-columns] {
-  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-  justify-items: stretch;
-  gap: 0;
-}
-.matchChart .bars[data-columns] button {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  border-radius: 14px;
-  padding: 5px 0;
-  gap: 7px;
-  font-size: var(--sg-type-meta);
-  font-weight: 540;
-}
-.bars[data-columns] button > span:first-child { order: 3; }
-.bars[data-columns] button > svg { display: none; }
-.bars[data-columns] .bar {
-  order: 2;
-  height: 86px;
-  width: min(60%, 45px);
-  display: flex;
-  align-items: end;
-  border-radius: 13px;
-  background: color-mix(in srgb, var(--sg-data-focus) 10%, var(--sg-surface-1));
-}
-.bars[data-columns] .bar i {
-  width: 100%;
-  height: var(--portion);
-  background: linear-gradient(170deg, color-mix(in srgb, var(--sg-data-focus) 78%, var(--sg-surface-1)), var(--sg-data-focus));
-}
-.bars[data-columns] strong { text-align: center; }
-.insight .trendDetails summary { color: var(--sg-interactive); font-weight: 560; }
 .frame .guidance .topics {
   border-radius: 16px;
   background: var(--sg-surface-2);
@@ -449,7 +312,6 @@ main.frame .card.mapCard { background: var(--sg-surface-1); }
   .shareRing, .frame .bar, .frame .bars button, .frame .inventoryBars button,
   .frame .gridrow button, .frame .loadoutRow { transition: transform 260ms var(--sg-ease-glide); }
   .metric:hover .shareRing, .shareValue:hover .shareRing, button:hover .shareRing { transform: scale(1.05); }
-  .bars[data-columns] button:is(:hover, :focus-visible) .bar { transform: scaleX(1.1); }
   .frame :is(.bars, .inventoryBars, .gridrow) button:is(:hover, :focus-visible):enabled,
   .frame .loadoutRow:is(:hover, :focus-visible) { transform: translateY(-2px); }
   .frame :is(.bars, .inventoryBars, .gridrow) button:active:enabled,
@@ -471,7 +333,6 @@ main.frame .card.mapCard { background: var(--sg-surface-1); }
 @keyframes sg-ring-in { from { transform: rotate(-34deg) scale(.9); opacity: .48; } }
 @media (forced-colors: active) {
   .shareArc { stroke: Highlight; }
-  .bars[data-columns] .bar i { background: Highlight; }
 }
 .historyGame summary { padding: 6px 2px; border-radius: 8px; }
 .historyGame summary:hover { color: var(--sg-interactive); }
@@ -496,17 +357,14 @@ main.frame .card.mapCard { background: var(--sg-surface-1); }
   border: 1px solid var(--sg-border-strong);
   color: var(--sg-text-secondary);
 }
-.reviewTools .policy { font-size: 13px; font-weight: 600; white-space: nowrap; gap: 5px; }
 .reviewTools .restore { color: var(--sg-interactive); background: var(--sg-selected); }
-.dialogBody footer { padding: 0; margin: 0; font-size: 15px; color: var(--sg-text); }
 .top .reviewTools [data-hint]:has(.restore)::after { right: -30px; }
 @media (max-width: 640px) {
   .top, .reviewTools { column-gap: 3px; }
   .top :is(.help, .restore, .jumpTrigger, .themeToggle) {
     width: 31px; min-width: 31px; height: 34px; min-height: 34px; padding: 0;
   }
-  .reviewTools .policy { min-height: 34px; padding-inline: 5px; font-size: 12px; }
-  .policy svg, .top .brief > svg { display: none; }
+  .top .brief > svg { display: none; }
   .top .brief { padding-inline: 5px; }
   .top:has(.restore) .briefName { display: none; }
   .top:has(.restore) .briefShort { display: inline; }

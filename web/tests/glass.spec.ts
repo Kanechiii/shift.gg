@@ -1,35 +1,17 @@
 import { test, expect } from '@playwright/test'
 
-test('sidebar expands without shifting the map and keeps keyboard navigation', async ({ page }) => {
+test('the top bar views keep arrow keys and activate only on request', async ({ page }) => {
   await page.goto('/')
   const nav = page.getByRole('navigation', { name: 'Review views' })
-  const controls = page.locator('.viewRail')
-  const before = await page.locator('.mapCard').boundingBox()
-  await expect(controls).toBeVisible()
-  const width = async () => Math.round((await controls.boundingBox())!.width)
-  expect(await width()).toBeLessThan(80)
-  await nav.hover()
-  await expect.poll(width).toBeGreaterThan(150)
-  await expect(page.locator('.mapCard')).toHaveCount(1)
-  expect((await page.locator('.mapCard').boundingBox())!.x).toBe(before!.x)
-  await page.getByRole('button', { name: 'Pin sidebar', exact: true }).click()
-  await page.mouse.move(700, 20)
-  await expect(page.getByRole('button', { name: 'Unpin sidebar' })).toBeVisible()
-  await page.setViewportSize({ width: 981, height: 850 })
-  const practice = page.locator('.practiceTopic')
-  await expect(practice).toBeVisible()
-  expect(await practice.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await expect(nav.getByRole('button')).toHaveText(['Team', 'Utility', 'Operator', 'Compare'])
   await nav.getByRole('button', { name: 'Utility' }).focus()
-  await page.keyboard.press('ArrowDown')
+  await page.keyboard.press('ArrowRight')
   await expect(nav.getByRole('button', { name: 'Operator' })).toBeFocused()
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Utility review')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Operator profile')
-  await page.keyboard.press('Escape')
-  await page.mouse.click(700, 20)
-  await expect.poll(width).toBeLessThan(80)
   await page.setViewportSize({ width: 390, height: 800 })
-  await expect(nav.getByRole('button')).toHaveCount(4)
-  await expect(page.locator('.pinRail')).toBeHidden()
+  await expect(nav.locator('svg:visible')).toHaveCount(4)
 })
 
 test('a game on the chart matches the underlying round history, including on mobile', async ({ page }) => {
@@ -71,13 +53,13 @@ test('a game on the chart matches the underlying round history, including on mob
   await expect(page.locator('.chartReading')).not.toContainText('35 of 66 won')
 })
 
-test('the cast share ring follows the period and each game opens its evidence', async ({ page }) => {
+test('the cast share follows the period and each game opens its evidence', async ({ page }) => {
   await page.goto('/')
-  const arc = page.locator('.insight .shareArc')
-  await expect(arc).toHaveAttribute('stroke-dasharray', '30 100')
+  const share = page.locator('.insight .metric strong')
+  await expect(share).toHaveText('30%')
   await page.getByRole('button', { name: /^Earlier games,/ }).click()
-  await expect(arc).toHaveAttribute('stroke-dasharray', '70 100')
-  await page.locator('.matchChart .bars button').last().click()
+  await expect(share).toHaveText('70%')
+  await page.locator('.tape > button').last().click()
   await expect(page.locator('#roundEvidence')).toBeInViewport()
 })
 
@@ -124,15 +106,15 @@ test('team marks, kit readouts and header actions follow selection', async ({ pa
   }
   await page.locator('header').getByRole('button', { name: 'Return to saved selection' }).click()
   await expect(page.getByLabel('Mark round').first()).toBeChecked()
-  await page.getByRole('button', { name: 'Riot notice' }).click()
-  await expect(page.getByRole('dialog')).toContainText("isn't endorsed by Riot Games")
+  await page.getByRole('button', { name: 'Review guide' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('button', { name: 'Riot notice' })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Review guide' })).toBeFocused()
 })
 
 test('a named zone opens its own rounds independently of the comparison radius', async ({ page }) => {
   await page.goto('/')
-  const sites = page.getByRole('group', { name: 'Casts by map area' })
+  const sites = page.getByRole('region', { name: 'Casts by map area' })
   await expect(sites.getByRole('button').first()).toBeVisible()
   await sites.getByRole('button', { name: 'Site A 24' }).click()
   await expect(page.getByTestId('evidence-count')).toHaveText('24 rounds')

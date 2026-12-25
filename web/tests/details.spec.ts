@@ -4,7 +4,7 @@ test('the default stays light and the dashboard uses readable labels in all view
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.goto('/')
   await expect(page.locator('html')).toHaveCSS('color-scheme', 'light')
-  await expect(page.locator('.mapCard')).toHaveCSS('background-color', 'rgb(255, 255, 255)')
+  await expect(page.locator('header')).toHaveCSS('color', 'rgb(21, 33, 54)')
   for (const view of ['Team', 'Utility', 'Operator', 'Compare']) {
     await page.getByRole('button', { name: view, exact: true }).click()
     const content = await page.locator('main').innerText()
@@ -36,6 +36,7 @@ test('hover and keyboard reveal context without changing the sample or marks', a
 
 test('hovered portraits preserve badge and face strokes and keyboard focus', async ({ page }) => {
   await page.goto('/')
+  await page.getByRole('button', { name: 'Agent portraits' }).click()
   const pin = page.locator('.arena .castTarget').first()
   const strokes = () => pin.locator('circle').evaluateAll((items) =>
     items.map((item) => [getComputedStyle(item).strokeWidth, getComputedStyle(item).stroke]))
@@ -58,7 +59,12 @@ test('hovered portraits preserve badge and face strokes and keyboard focus', asy
 test('tapped details stay in the viewport and do not select the row', async ({ browser }) => {
   const page = await browser.newPage({ hasTouch: true, viewport: { width: 320, height: 740 } })
   await page.goto('/')
-  for (const button of ['.scope .team', '.scope .patch', '.scope .range', '.row .roundFacts']) {
+  // Phones fold the patch and dates into the team detail.
+  await page.locator('.scope .team').tap()
+  await expect(page.getByRole('tooltip')).toContainText('Patch13.04')
+  await expect(page.getByRole('tooltip')).toContainText('Nov 2 – Nov 16, 2026')
+  await page.locator('.scope .team').tap()
+  for (const button of ['.scope .team', '.row .roundFacts']) {
     const target = page.locator(button).first()
     await target.tap()
     const tip = page.getByRole('tooltip')
@@ -92,6 +98,7 @@ test('team metrics explain their denominators and keep unknown results separate'
 test('a desktop preview sits beside the agent without obscuring another portrait', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 940 })
   await page.goto('/')
+  await page.getByRole('button', { name: 'Agent portraits' }).click()
   await page.locator('.portrait').first().hover()
   const card = page.locator('.tooltip[data-floating]')
   await expect(card).toBeVisible()
@@ -111,11 +118,12 @@ test('a desktop preview sits beside the agent without obscuring another portrait
 test('touch previews a portrait before placing the manual area', async ({ browser }) => {
   const page = await browser.newPage({ hasTouch: true, viewport: { width: 390, height: 844 } })
   await page.goto('/')
+  await page.getByRole('button', { name: 'Agent portraits' }).tap()
   const portrait = page.locator('.arena .portrait').first()
   const reset = page.getByRole('button', { name: 'Restore automatic area' })
   await portrait.tap()
   await expect(page.locator('.tooltip')).toContainText('Lumi as Vesper')
-  await expect(page.locator('.mapGuide')).toContainText('Tap again to centre')
+  await expect(page.locator('.mapGuide')).toContainText('Tap again to center')
   await expect(reset).toHaveCount(0)
   await portrait.tap()
   await expect(reset).toBeVisible()

@@ -20,12 +20,9 @@ import {
   GitCompareArrows,
   HelpCircle,
   History,
-  Info,
   Layers3,
   Map as MapIcon,
   MessagesSquare,
-  PanelLeftClose,
-  PanelLeftOpen,
   Printer,
   RotateCcw,
   Shield,
@@ -42,7 +39,7 @@ import { contrast, practice } from './contrast'
 import type { Review, Round, Side } from './model'
 import { overview, timing, profile, facts, roundFacts, type EvidenceGroup } from './scouting'
 import { Loadouts, LoadoutBrief, PracticeTopic, PracticeBrief } from './Coaching'
-import { consistencyText, questions, reviewFocus, topics, type Topic } from './questions'
+import { consistencyText, questions, reviewFocus, stageLine, topics, type Topic } from './questions'
 import { CastTiming, Possession, ReviewQuestions } from './Insights'
 import { TeamOverview } from './Overview'
 import { JumpMenu } from './JumpMenu'
@@ -50,6 +47,8 @@ import { JumpMenu } from './JumpMenu'
 const viewIcons = { Team: ChartNoAxesCombined, Utility: Layers3, Operator: Crosshair, Compare: GitCompareArrows }
 const modes = ['Team', 'Utility', 'Operator', 'Compare'] as const
 type Mode = (typeof modes)[number]
+// A round is a tall card on a phone, so show fewer before asking for more.
+const evidencePage = () => (matchMedia('(max-width: 640px)').matches ? 5 : 10)
 // Moving focus previews the available choices. Only activation changes the evidence.
 function navigateViews(event: KeyboardEvent<HTMLButtonElement>, index: number) {
   if (event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return
@@ -213,9 +212,8 @@ export function ReviewPage({
   const local = review.source === 'local',
     source = local ? 'Local data' : 'Fictional data'
   const warningText = uniq(review.warnings).join(', ').replaceAll(' · ', ', ')
-  const [pinned, setPinned] = useState(false)
   const [mode, setMode] = useState<Mode>('Utility')
-  const [dialog, setDialog] = useState<'' | 'help' | 'notice' | 'brief' | 'matches'>('')
+  const [dialog, setDialog] = useState<'' | 'help' | 'brief' | 'matches'>('')
   const [selectedKeys, mark] = useState<string[]>([])
   const [note, setNote] = useState('')
   const drafts = useRef(new Map<string, { keys: string[]; note: string }>())
@@ -227,10 +225,10 @@ export function ReviewPage({
   const [period, setPeriod] = useState<Period>('all')
   const [timeBand, setTimeBand] = useState<number | null>(null)
   const [group, setGroup] = useState<EvidenceGroup | null>(null)
-  const [limit, setLimit] = useState(10)
+  const [limit, setLimit] = useState(evidencePage)
   const [markedOnly, setMarkedOnly] = useState(false)
   const workspace = useRef<HTMLElement>(null)
-  useReflow(workspace, mode + (pinned ? '-pinned' : ''))
+  useReflow(workspace, mode)
   const views = useRef<HTMLElement>(null)
   // Drafts live in memory. Ask before a reload or closed tab discards them.
   useEffect(() => {
@@ -256,6 +254,7 @@ export function ReviewPage({
   const s = useMemo(() => analyze(review, f), [review, f])
   const periods = useMemo(() => splitGames(s), [s])
   const focus = useMemo(() => reviewFocus(s, periods), [s, periods])
+  const line = useMemo(() => stageLine(s, periods, { agent: title(f.agent), map: f.map, local }), [s, periods, f.agent, f.map, local])
   const scope = period !== 'all' && periods ? periods[period] : s
   const rounds = useMemo(() => pool(review, f), [review, f])
   const totals = useMemo(() => overview(rounds), [rounds])
@@ -299,7 +298,7 @@ export function ReviewPage({
     setState(type)
     setInv(stock)
     setGame(m ? gameKey(m) : '')
-    setLimit(10)
+    setLimit(evidencePage())
     if (scroll) jump('#roundEvidence')
   }
   function selectView(name: Mode) {
@@ -581,9 +580,6 @@ export function ReviewPage({
             <RotateCcw size={15} />
             <span className="resetLabel">Reset</span>
           </button>
-          {mode === 'Utility' && (!local || looks) && (
-            <Lineups filters={f} change={change} rows={scope.rows} input={input} looks={looks} />
-          )}
           {mode !== 'Utility' && sectionLinks}
         </div>
         {mode !== 'Operator' && !f.agent && (
@@ -595,12 +591,13 @@ export function ReviewPage({
             </span>
           </div>
         )}
-        {mode === 'Utility' && f.agent && (
-          <p className="leadFinding" role="status" aria-label="Main finding">{focus.headline}</p>
-        )}
         {mode === 'Utility' ? (
           <Utility
             {...props}
+            line={line}
+            roster={(!local || looks) && (
+              <Lineups filters={f} change={change} rows={scope.rows} input={input} looks={looks} />
+            )}
             period={period}
             scope={scope}
             periods={periods}
@@ -637,7 +634,6 @@ export function ReviewPage({
         ) : (
           <Compare {...props} />
         )}
-        {mode === 'Utility' && sectionLinks}
       </div>
       {mode === 'Operator' && (
         <>
@@ -715,7 +711,7 @@ export function ReviewPage({
               ]}
               onChange={(v) => {
                 setState(v)
-                setLimit(10)
+                setLimit(evidencePage())
               }}
               icon={<SlidersHorizontal />}
             />
@@ -725,7 +721,7 @@ export function ReviewPage({
               options={[['All', 'Any inventory'], ...inventoryStates]}
               onChange={(v) => {
                 setInv(v)
-                setLimit(10)
+                setLimit(evidencePage())
               }}
             />
           </div>
@@ -736,7 +732,7 @@ export function ReviewPage({
             disabled={!marked.length}
             onClick={() => {
               setMarkedOnly(!markedOnly)
-              setLimit(10)
+              setLimit(evidencePage())
             }}
           >
             <Bookmark size={15} /> Marked only
@@ -804,7 +800,7 @@ export function ReviewPage({
               <span className="castFacts">
                 {reason && !(cast?.point && s.center) && <span>{reason.replaceAll(' · ', ', ')}</span>}
                 {cast?.point && <span>+{cast.second.toFixed(1)}s</span>}
-                {cast?.point && s.center && <span>{distance(cast.point, s.center).toFixed(1)} m from centre</span>}
+                {cast?.point && s.center && <span>{distance(cast.point, s.center).toFixed(1)} m from center</span>}
               </span>
             </small>
           </div>
@@ -848,26 +844,6 @@ export function ReviewPage({
             shift.gg
           </div>
           {local && <span className="source local">{source}</span>}
-          <div
-            className="viewRail"
-            data-pinned={pinned}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                setPinned(false)
-                event.currentTarget.closest('header')?.querySelector<HTMLButtonElement>('.help')?.focus()
-              }
-            }}
-          >
-            <button
-              type="button"
-              className="pinRail"
-              aria-pressed={pinned}
-              aria-label={pinned ? 'Unpin sidebar' : 'Pin sidebar'}
-              onClick={() => setPinned(!pinned)}
-            >
-              {pinned ? <PanelLeftClose /> : <PanelLeftOpen />}
-              <span>{pinned ? 'Unpin' : 'Pin sidebar'}</span>
-            </button>
             <nav
               ref={views}
               aria-label="Review views"
@@ -888,7 +864,6 @@ export function ReviewPage({
                 )
               })}
             </nav>
-          </div>
           <div className="reviewTools">
             <div data-hint="Review guide">
               <button className="ghost help" aria-label="Review guide" onClick={() => setDialog('help')}>
@@ -904,10 +879,6 @@ export function ReviewPage({
                 </button>
               </div>
             )}
-            <button className="ghost policy" aria-label="Riot notice" aria-haspopup="dialog"
-              onClick={() => setDialog('notice')}>
-              <Info size={16} />Riot notice
-            </button>
           </div>
           <div data-hint="Switch theme">
             <ThemeToggle hint={false} />
@@ -947,7 +918,7 @@ export function ReviewPage({
         </div>
       </header>
       <main className="frame" data-view={mode} ref={workspace}>
-        <div className="titleRow cover reviewCover">
+        <div className="titleRow cover reviewCover" key={mode === 'Utility' ? 'line' : 'banner'}>
           <div className="teamBanner" aria-hidden="true">
             {local ? <Mark /> : (
               <div className="matchup">
@@ -974,6 +945,8 @@ export function ReviewPage({
                 <span>Rounds won<strong>{totals.results.known
                   ? totals.results.yes + ' of ' + totals.results.known
                   : 'Unknown'}</strong></span>
+                <span>Patch<strong>{f.patch}</strong></span>
+                {range && <span>Dates<strong>{range}</strong></span>}
               </>
             }>
               {team}
@@ -1032,7 +1005,7 @@ export function ReviewPage({
       </main>
       {dialog && (
         <Modal
-          title={{ notice: 'Riot notice', brief: 'Review brief', help: 'Review guide', matches: 'Select matches' }[dialog]}
+          title={{ brief: 'Review brief', help: 'Review guide', matches: 'Select matches' }[dialog]}
           onClose={() => setDialog('')}
           footer={
             dialog === 'brief' ? (
@@ -1069,7 +1042,7 @@ export function ReviewPage({
             )
           }
         >
-          {dialog === 'notice' ? <Disclaimer /> : dialog === 'matches' ? (
+          {dialog === 'matches' ? (
             <>
               <p>
                 {team}, {source}
@@ -1126,8 +1099,8 @@ export function ReviewPage({
                 Tab to the map and use the arrow keys to browse casts. Home and End jump to the first and last.
                 Escape closes the preview.
                 {!local && ' Site counts use the painted rectangles. Lanes cover the remaining ground. The 5 m circle can cross boundaries.'}
-                {' '}Press Enter or Space, or click a cast to move the five-metre area.
-                {(!local || looks) && ' On touchscreens, tap a portrait to preview it and tap again to move the area.'}
+                {' '}Press Enter or Space, or click a cast to move the five-meter area.
+                {(!local || looks) && ' On touchscreens, tap a cast to preview it and tap again to move the area.'}
               </p>
               {!local && (
                 <p>
@@ -1139,7 +1112,7 @@ export function ReviewPage({
               <h3>Check what repeats</h3>
               <p>
                 shift.gg selects the densest area from earlier games and checks it against the latest one.
-                Switch between earlier and latest to filter the map and evidence. The bars, timing groups,
+                Switch between earlier and latest to filter the map and evidence. The rounds for each game, timing groups,
                 questions and brief always cover all selected games. Same-day labels stay fixed across filters
                 within the loaded team review. Letters distinguish games when the order is unknown.
               </p>
@@ -1148,12 +1121,12 @@ export function ReviewPage({
                 covered game separately. The range question compares rounded percentages. The change in
                 percentage points (pp) compares the unrounded latest share with all earlier casts pooled. The
                 median measures seconds from round start. Timing spread is the median absolute difference from
-                each period’s median cast time. It needs at least two casts. Both periods use the same centre.
+                each period’s median cast time. It needs at least two casts. Both periods use the same center.
                 Earlier casts helped place it, so a larger latest distance alone cannot establish a shift.
               </p>
               <h3>Review exceptions</h3>
               <p>
-                The shortcut under Latest game needs an automatic area, at least two earlier games and ten reliable casts per
+                The exceptions shortcut beside the map needs an automatic area, at least two earlier games and ten reliable casts per
                 game. It pauses for unreliable origins or if moving one latest cast across the boundary could
                 change the range comparison. This is a sensitivity check on observed casts.
               </p>
