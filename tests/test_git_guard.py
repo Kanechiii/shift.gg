@@ -79,8 +79,8 @@ def test_ignored_even_before_guard_and_forced_add_rejected(path):
 
 def test_source_and_inline_fictional_tests_are_accepted():
     paths = [
-        "README.md", "AGENTS.md", "LICENSE", "VERIFICATION.md", "AI_SHOWCASE.md",
-        "SETUP.md", ".github/pull_request_template.md", ".github/workflows/guard.yml",
+        "README.md", "AGENTS.md", "LICENSE", "AI_SHOWCASE.md",
+        "SETUP.md", ".github/workflows/guard.yml",
         ".run/Local review.run.xml", "tools/build.py", "docs/notes.md",
         "web/src/Review.tsx", "web/src/analyze.test.ts", "web/src/style.css",
         "web/tests/access.spec.ts", "scout/serve.py", "tests/test_importer.py",
@@ -464,7 +464,7 @@ def test_retired_profile_only_accepts_reviewed_history(monkeypatch):
 
 
 @pytest.mark.parametrize("path", [
-    "web/src/duel.json", "web/src/players.webp", "web/src/portraits.webp", "web/src/splash.webp", "web/src/zero.woff",
+    "web/src/duel.json", "web/src/players.webp", "web/src/portraits.webp", "web/src/zero.woff",
     "web/src/agents.webp", "web/src/atlas.webp", "web/src/decks.webp",
 ])
 def test_dashboard_asset_requires_the_exact_source_and_path(path):

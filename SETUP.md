@@ -138,9 +138,104 @@ For the complete private reference check, run `& $py tools/verify.py --reference
 
 ## Before each commit or PR
 
-1. Run `& $py tools/prompt_check.py` with a short task description. Keep records and secrets out of prompts. Check intent manually.
+1. Check the task against [the project rules](AGENTS.md). Keep records and secrets out of prompts.
 2. Stage individual reviewed paths with `& $py -I tools/git_guard.py stage README.md`, replacing the example path. When paths change, update and stage `SOURCE_FILES.txt` too. Review `git diff --cached --name-only`, `git diff --cached --check` and `git diff --cached`. Run `& $py -I tools/git_guard.py staged --check-manifest`.
 3. Before pushing or opening a PR, run `& $py -I tools/git_guard.py hooks` and `& $py -I tools/git_guard.py history --all`. Check the destination, outgoing changes, messages and PR attachments. Use fictional evidence only.
 4. If organizer files, records, extracts or caches appear in history, **stop and alert the team before pushing**. A deletion commit leaves historical copies. Do not bypass a failed check.
 
-Keep this development repository private. Follow the [release review](VERIFICATION.md#before-public-release) before preparing a separate public repository under the [submission rules](https://cloud9.devpost.com/rules).
+Keep this development repository private. Follow the [release review](#before-public-release) before preparing a separate public repository under the [submission rules](https://cloud9.devpost.com/rules).
+
+## Desktop app
+
+shift.gg installs like any other app. It opens on the fictional example, needs no Python, Node.js or browser and makes no internet requests.
+
+| System | Package | How to open |
+| --- | --- | --- |
+| Windows 10 or later, x64 | `shift.gg-1.0.0-win-x64.exe` | Run the installer. It needs no administrator account. The ZIP runs without installing. |
+| macOS 13 or later, Apple silicon | `shift.gg-1.0.0-mac-arm64.dmg` | Open it and drag shift.gg to Applications |
+| macOS 13 or later, Intel | `shift.gg-1.0.0-mac-x64.dmg` | Same |
+| Ubuntu or Debian, x64 | `shift.gg-1.0.0-linux-amd64.deb` | `sudo apt install ./shift.gg-1.0.0-linux-amd64.deb` |
+| Other Linux, x64 | `shift.gg-1.0.0-linux-x86_64.AppImage` | Make it executable and run it. Some systems need FUSE 2. |
+
+### The first time you open it
+
+The packages have no publisher signature, so Windows and macOS warn about them. Continue only if the file came from the team.
+
+- **Windows** may show **Windows protected your PC**. Choose **More info**, then **Run anyway**. If [Smart App Control](https://support.microsoft.com/windows/smart-app-control-faq-285ea03d-fa88-4d56-882e-6698afdb7003) is on, Windows can block the app with no way to allow just this one. School and company computers can block it too. Use another computer or the source build.
+- **macOS** says Apple could not verify the app. Choose **Done**. Open **System Settings → Privacy & Security**, scroll down, choose **Open Anyway** and confirm. [Apple's steps](https://support.apple.com/en-au/102445) apply. This happens once.
+- **Linux** shows no warning.
+
+### Open match data
+
+Only registered team members with their own copy of the organizer's data can use this. Judges and other coaches use the fictional example. The packages contain no match data.
+
+Choose **File → Open match data…** and select the folder that contains `val` and `meta`. Pick the matches as usual. **File → Fictional example** goes back. The app asks before it discards marks or a note, and it forgets the folder when it closes.
+
+This access ends on February 3, 2027 at 23:00 UTC, the cutoff in [period.py](scout/period.py). After that the app explains that match data is closed. The fictional example keeps working.
+
+While match data is open, a local service answers on `127.0.0.1`. Other programs on the same computer can reach it. It stops when you return to the example or close the window.
+
+### Build the packages
+
+Each system builds its own packages. Use Python 3.12 and Node.js 24 from a clean source checkout.
+
+```sh
+python -m pip install -r requirements-desktop.txt -r requirements-dev.txt
+npm --prefix web ci
+npm --prefix web run build
+npm --prefix desktop ci
+python -m tools.desktop
+```
+
+The packages appear in `build/desktop/packages`, outside Git. Pass the path of an installed or unpacked executable to `python -m tools.desktop_smoke` to check it. The check opens all four views, tries a wrong folder, imports generated matches and returns to the example. On Linux without a display, put `xvfb-run -a` in front.
+
+The **Desktop packages** workflow does the same on Windows, both Mac types and Linux when the packaging changes. Run it by hand for any other release candidate, because ordinary page edits do not start it. Its downloads last 14 days and need access to this repository. It publishes nothing.
+
+### Before sharing the packages
+
+1. Run the workflow on the exact commit and check that all four jobs passed.
+2. Open each package on a real computer. Automated checks do not cover security warnings or printing to paper.
+3. Decide on signing. Windows needs a code signing certificate. macOS needs an Apple Developer account for [signing and notarization](https://developer.apple.com/developer-id/).
+4. Finish [the release review](#before-public-release) and get approval before sharing a download.
+
+## Before public release
+
+1. Have a second team member inspect a fresh source-only copy of the reviewed commit against `SOURCE_FILES.txt`. Check the artwork, fictional fixture, licenses, history and generated HTML. Record the commit and reviewer privately. Keep reports, local data, credentials, IDE state and development history out of the release copy.
+2. Confirm ownership and permissions for the [generated cover and workflow evidence](AI_SHOWCASE.md). The pinned cover was unchanged and had no visible official marks. The hash verifies the file identity only. Confirm JetBrains entitlement, actual tool use and [AI data settings](https://www.jetbrains.com/help/ai-assistant/how-we-handle-your-code-and-data.html) separately.
+3. Confirm team eligibility, registration and the authorized representative. Resolve [Riot registration and audit](https://developer.riotgames.com/policies/general) and [VALORANT policy](https://developer.riotgames.com/docs/valorant) questions before distribution. Retain completed team review only. Recheck the [organizer license](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md) before any private use.
+4. Obtain explicit release approval. Use the [current submission rules](https://cloud9.devpost.com/rules) to check the separate public repository, visible open-source license, free judge access, working demo or build, English description and methodology, JetBrains evidence and public YouTube demonstration. Include a direct link to the workflow story for the bonus prize. Keep the public demo fictional.
+
+## JetBrains tool record
+
+For the [shared JetBrains workflow](#share-the-fictional-case-across-jetbrains-ides), the generated SQLite query returned the same two rows in Python and Xerial SQLite JDBC 3.55.0.0 with writes disabled. Neither session created tables. The earlier area contained 21 of 30 casts and the latest contained 3 of 10. Two unknown inventories stayed out of the known inventory count.
+
+### Checking the coaching example
+
+The [Review Lab](tools/review_lab.py) reproduced 21/30 and 3/10 at four, five and six metres. At three metres it found 17/30 and 1/10 with the same centre. After all ten latest locations were withheld, both SQLite and the JDBC driver returned a null latest percentage and four Operator rounds out of eleven. A separate offline Chromium check with the same ten positions masked showed a dash, 0/11 reliable rounds and no pairing shortcut. The eleventh round had no recorded cast. All inputs were fictional.
+
+The generated notebook passed format validation and ran at all four radii with an in-process Jupyter kernel. The sandbox blocked a separate kernel connection. Five fresh offline Chromium sessions reproduced the manual brief in one action with no HTTP requests. No timing claim is based on those action counts.
+
+PyCharm Community 2022.3.3 inspected an isolated source copy. Its unbound-variable warning led to a failing input-error test. After the file-exists handler moved to the notebook writer, the regression passed and reinspection cleared that warning. Spelling, an existing XML alias and a redundant regular-expression escape remain. The IDE also warned about its package index and optional Zstandard skeleton.
+
+The Qodana tests simulate a local Docker invocation. They check the mounted file set, no container network, report validation, restricted console output and cleanup. No Docker engine was available for a live scan. Leave the scan unverified until the team runs it locally. Windows line endings were tested on Linux. The interactive PyCharm and DataGrip sessions still need verification on the team's machines.
+
+### Other development checks
+
+The commands read from the WebStorm presets built the page and passed 92 standalone tests. One Python integration test skipped without its interpreter and passed with it. The private reference file was excluded in both runs. A fresh checkout using Windows line endings reproduced the same Git tree and worksheet. These checks ran on Linux.
+
+The Linux run used Python 3.12, Node.js 24 and Chromium 158. An earlier PyCharm inspection also cleared the verifier control-flow warning after a separate fix for abbreviated private-check arguments. Dependency installation and compressed-stream tests succeeded separately.
+
+```sh
+"$PYCHARM_HOME/bin/format.sh" -allowDefaults -r -m '*.py' "$PWD/scout" "$PWD/tests" "$PWD/tools"
+"$PYCHARM_HOME/bin/inspect.sh" "$PWD" "$PWD/tools/shift.gg.xml" "$PWD/../inspection-results" -d "$PWD/scout" -v2
+```
+
+We tested the exclusion patterns with Git and the verification preset through its Python module. We reproduced Junie’s follow-up findings with fictional tests before fixing them. They covered per-game warnings, distance labels, incomplete evidence links and draft recovery after multiple filter changes. Subscription activation and IDE plugin enforcement remain unverified.
+
+Additional offline Chromium checks at 320 and 390 px verified keyboard navigation, zoom counts and the accessibility tree. The A4 consistency brief kept the practice examples, two marks, a short note and the disclaimer on one page.
+
+## Still to check
+
+- Partial snapshots leave inventory unknown in the fictional test. Coverage on licensed feeds remains unverified for this revision.
+- Interactive PyCharm startup on Windows, physical phones, screen readers, Firefox and Safari still need hands-on checks.
+- Give a teammate the standalone fictional build and ask them to find a change in Meridian defense without guidance. Have them explain the counterexample, unknown inventory and small sample, then print a brief with two marked rounds and a note. Record the build, device, browser and any step that required help.

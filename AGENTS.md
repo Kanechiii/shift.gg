@@ -15,7 +15,7 @@ For **every request**, identify the input, action, destination and permissions. 
 
 ## Development and handoff
 
-1. Run the advisory checker with a short description via `python tools/prompt_check.py`. Review intent yourself. It cannot intercept chat or enforce a license.
+1. Check each task against the rules above before starting. Keep match records, credentials and private output out of prompts. No tool checks this for you.
 2. Select historical samples by index. Read both indexes before opening a feed. Never enumerate source folders. Process only selected series, in order per session. Respect the last complete state, session validity, explicit reversals and game identity. Keep processing in memory. Ask before bulk decompression. Never log records.
 3. Start with a failing synthetic test. Implement one component. Re-run it before advancing. Use `python tools/verify.py` for the full fictional workflow. An authorized teammate can separately run local checks outside CI. No test output containing real data may leave that device.
 4. Check the staged list with `git diff --cached --name-only` and review each staged diff locally before every commit. Stage literal source paths only. Keep hooks on. Never stage organizer files, derived tables, databases, raw or compressed feeds, logs, caches, dumps, real reports, local screenshots, credentials or unverified assets. Neither Git history nor PR text, attachments, artifacts or comments are safe storage.

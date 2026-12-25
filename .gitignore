@@ -24,7 +24,6 @@ val-ability-supplements/
 !/SETUP.md
 !/SOURCE_FILES.txt
 !/THIRD_PARTY_NOTICES.txt
-!/VERIFICATION.md
 !/requirements-desktop.txt
 !/requirements-dev.txt
 !/requirements.txt
@@ -33,7 +32,6 @@ val-ability-supplements/
 !/.githooks/pre-commit
 !/.githooks/pre-push
 !/.github/
-!/.github/pull_request_template.md
 !/.github/workflows/
 !/.github/workflows/desktop.yml
 !/.github/workflows/guard.yml
@@ -76,7 +74,6 @@ val-ability-supplements/
 !/web/src/duel.json
 !/web/src/players.webp
 !/web/src/portraits.webp
-!/web/src/splash.webp
 !/web/src/zero.woff
 !/web/tests/
 !/web/tests/*.ts

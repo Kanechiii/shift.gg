@@ -2,7 +2,7 @@
 
 **Trace team results, utility patterns and Operator possession back to completed VALORANT rounds.** Built for Category 1 of the Cloud9 × JetBrains hackathon. shift.gg works at team level and keeps a coach’s interpretation separate from the measurements.
 
-[Windows and PyCharm setup](SETUP.md) · [Agent workflow](AI_SHOWCASE.md) · [Test results](VERIFICATION.md) · [Project rules](AGENTS.md)
+[Windows and PyCharm setup](SETUP.md) · [Agent workflow](AI_SHOWCASE.md) · [Project rules](AGENTS.md)
 
 ## Try the fictional case
 
@@ -45,7 +45,7 @@ Tab enters the map once. Arrow keys cycle through visible casts. Home and End ju
 
 ## Install the desktop app
 
-Packages for Windows, macOS and Linux open the fictional example without Python, Node.js or a browser. See [Desktop packages](docs/desktop.md) for installing, first-launch warnings and building.
+Packages for Windows, macOS and Linux open the fictional example without Python, Node.js or a browser. See [Desktop app](SETUP.md#desktop-app) for installing, first-launch warnings and building.
 
 ## Use the authorized local data
 
