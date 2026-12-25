@@ -17,7 +17,7 @@ PROFILE = 'tools/shift.gg.xml'
 SOURCES = (
     'scout/__init__.py', 'scout/catalog.py', 'scout/importer.py', 'scout/period.py',
     'scout/preflight.py', 'scout/serve.py', 'tools/datagrip.py', 'tools/git_guard.py',
-    'tools/profile_backend.py', 'tools/prompt_check.py', 'tools/qodana.py',
+    'tools/profile_backend.py', 'tools/qodana.py',
     'tools/review_lab.py', 'tools/verify.py',
 )
 

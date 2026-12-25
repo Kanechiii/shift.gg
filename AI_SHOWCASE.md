@@ -53,7 +53,7 @@ We narrowed the file-exists handler to notebook creation. The old notebook stays
 1. Follow [PyCharm setup](SETUP.md#reproduce-the-coaching-check-in-pycharm). Run **shift.gg Review Lab**. Compare the four rows above with the console or change the radius in the generated local notebook.
 2. Run **shift.gg DataGrip** for the checked SQL. Use a blank in-memory SQLite console to inspect the two rows.
 3. Run **shift.gg Demo** and choose **Pair examples**. Compare the marked rounds. In **Review questions**, choose **Outside the earlier range?** to inspect the seven latest exceptions.
-4. Run **shift.gg Verify** to repeat the fictional regressions. See [verification and limitations](VERIFICATION.md) for platforms and untested steps.
+4. Run **shift.gg Verify** to repeat the fictional regressions. See [what still needs checking](SETUP.md#still-to-check) for untested steps.
 
 AI helped us design the shortcut and find counterexamples. The dashboard calculates locally and makes no AI requests. We used Junie for read-only review, Codex for implementation and tests, PyCharm Community's command-line tools for formatting and inspection, and OpenAI image generation for the fictional cover. We checked the notebook with an in-process Jupyter kernel and the SQL with SQLite and JDBC. Coach interpretation and release decisions stay with people.
 
