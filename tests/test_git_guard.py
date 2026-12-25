@@ -273,7 +273,7 @@ def pre_push(monkeypatch, oid, url=URL, response: object = ..., authenticated=Tr
             if not authenticated:
                 raise subprocess.CalledProcessError(1, args, stderr=MARKER.encode())
             return subprocess.CompletedProcess(args, 0, b"")
-        assert args[1] == "api" and "repos/example/notes" in args
+        assert args[1] == "api" and args[2].lower() in ("repos/example/notes", "repos/kanechiii/shift.gg")
         return subprocess.CompletedProcess(args, 0, json.dumps(response).encode())
 
     with monkeypatch.context() as patch:
@@ -301,6 +301,22 @@ def test_private_remote_must_be_verified_for_this_exact_destination(monkeypatch,
         assert pre_push(monkeypatch, oid, response=bad) == 1
     assert pre_push(monkeypatch, oid, authenticated=False) == 1
     assert MARKER not in capsys.readouterr().err
+
+
+def test_only_the_project_repository_may_be_public(monkeypatch):
+    oid = commit()
+    url = "https://github.com/Kanechiii/shift.gg.git"
+    public = {"full_name": "Kanechiii/shift.gg", "private": False, "visibility": "public"}
+    assert pre_push(monkeypatch, oid, url, response=public) == 0
+    assert pre_push(monkeypatch, oid, url, response=public | {"private": True, "visibility": "private"}) == 0
+    # A redirect to another repository, a mixed answer or any other public repository stays blocked.
+    for bad in (public | {"full_name": "example/notes"}, public | {"private": True},
+                public | {"visibility": "internal"}):
+        assert pre_push(monkeypatch, oid, url, response=bad) == 1
+    assert pre_push(monkeypatch, oid, response=PRIVATE | {"private": False, "visibility": "public"}) == 1
+    # Going public does not relax the content checks.
+    commit("meta/games.csv", MARKER)
+    assert pre_push(monkeypatch, git("rev-parse", "HEAD"), url, response=public) == 1
 
 
 def test_pre_push_scans_the_actual_outgoing_tip_and_its_ancestors(monkeypatch):
@@ -466,6 +482,7 @@ def test_retired_profile_only_accepts_reviewed_history(monkeypatch):
 @pytest.mark.parametrize("path", [
     "web/src/duel.json", "web/src/players.webp", "web/src/portraits.webp", "web/src/zero.woff",
     "web/src/agents.webp", "web/src/atlas.webp", "web/src/decks.webp",
+    "assets/brief.webp", "assets/compare.webp", "assets/demo.gif", "assets/operator.webp", "assets/team.webp",
 ])
 def test_dashboard_asset_requires_the_exact_source_and_path(path):
     image = (ROOT / path).read_bytes()

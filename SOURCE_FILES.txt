@@ -20,6 +20,11 @@ README.md
 SETUP.md
 SOURCE_FILES.txt
 THIRD_PARTY_NOTICES.txt
+assets/brief.webp
+assets/compare.webp
+assets/demo.gif
+assets/operator.webp
+assets/team.webp
 desktop/icon.png
 desktop/main.cjs
 desktop/package-lock.json

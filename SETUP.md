@@ -4,7 +4,7 @@ Open only the shift.gg project in PyCharm. Keep the licensed checkout beside it,
 
 ## Check the project
 
-Use [Python 3.12](https://www.python.org/downloads/), [Node.js 24](https://nodejs.org/), [Git](https://git-scm.com/downloads), [GitHub CLI](https://cli.github.com/) and [PyCharm](https://www.jetbrains.com/pycharm/). This guide assumes an existing clone of the private application. Adjust the first path to match your computer.
+Use [Python 3.12](https://www.python.org/downloads/), [Node.js 24](https://nodejs.org/), [Git](https://git-scm.com/downloads), [GitHub CLI](https://cli.github.com/) and [PyCharm](https://www.jetbrains.com/pycharm/). This guide assumes an existing clone of the application. Adjust the first path to match your computer.
 
 ```powershell
 Set-Location 'D:\Hackathon2026\shift.gg'
@@ -15,7 +15,7 @@ gh repo view --json nameWithOwner,visibility
 py -3.12 --version
 ```
 
-Confirm the intended repository is private. If GitHub CLI needs authentication, use `gh auth login --hostname github.com --web` and repeat the check. If Python is missing, run `winget install --exact --id Python.Python.3.12 --scope user`, then restart PyCharm. Run the following on each new clone. Repeat the interpreter and hook setup after replacing the virtual environment.
+Confirm the repository is `Kanechiii/shift.gg`. The push check accepts it whether it is private or public, and every other destination must be private. If GitHub CLI needs authentication, use `gh auth login --hostname github.com --web` and repeat the check. If Python is missing, run `winget install --exact --id Python.Python.3.12 --scope user`, then restart PyCharm. Run the following on each new clone. Repeat the interpreter and hook setup after replacing the virtual environment.
 
 **Existing clones upgrading to shift.gg** can keep their current folder and Git remote. Run the hook install and check commands below before committing or pushing from this branch. The hooks now read `shiftgg.python` from local Git configuration. Rebuild the offline page before opening a local review. The full verifier does this automatically. Never mix an older HTML build with a newer server. If the IDE uses a different module name, choose your project module and interpreter in a personal copy of the run configuration. Keep the shared presets unchanged.
 
@@ -143,7 +143,7 @@ For the complete private reference check, run `& $py tools/verify.py --reference
 3. Before pushing or opening a PR, run `& $py -I tools/git_guard.py hooks` and `& $py -I tools/git_guard.py history --all`. Check the destination, outgoing changes, messages and PR attachments. Use fictional evidence only.
 4. If organizer files, records, extracts or caches appear in history, **stop and alert the team before pushing**. A deletion commit leaves historical copies. Do not bypass a failed check.
 
-Keep this development repository private. Follow the [release review](#before-public-release) before preparing a separate public repository under the [submission rules](https://cloud9.devpost.com/rules).
+This repository is the public entry under the [submission rules](https://cloud9.devpost.com/rules). Finish the [release review](#before-public-release) before making it public or publishing a release.
 
 ## Desktop app
 
@@ -189,7 +189,7 @@ python -m tools.desktop
 
 The packages appear in `build/desktop/packages`, outside Git. Pass the path of an installed or unpacked executable to `python -m tools.desktop_smoke` to check it. The check opens all four views, tries a wrong folder, imports generated matches and returns to the example. On Linux without a display, put `xvfb-run -a` in front.
 
-The **Desktop packages** workflow does the same on Windows, both Mac types and Linux when the packaging changes. Run it by hand for any other release candidate, because ordinary page edits do not start it. Its downloads last 14 days and need access to this repository. It publishes nothing.
+The **Desktop packages** workflow does the same on Windows, both Mac types and Linux when the packaging changes. Run it by hand for any other release candidate, because ordinary page edits do not start it. Its downloads last 14 days and need a GitHub sign-in. Judges use the assets of a release. It publishes nothing.
 
 ### Before sharing the packages
 
@@ -200,10 +200,10 @@ The **Desktop packages** workflow does the same on Windows, both Mac types and L
 
 ## Before public release
 
-1. Have a second team member inspect a fresh source-only copy of the reviewed commit against `SOURCE_FILES.txt`. Check the artwork, fictional fixture, licenses, history and generated HTML. Record the commit and reviewer privately. Keep reports, local data, credentials, IDE state and development history out of the release copy.
+1. Have a second team member inspect a fresh source-only copy of the reviewed commit against `SOURCE_FILES.txt`. Check the artwork, fictional fixture, licenses, history and generated HTML. Record the commit and reviewer privately. Keep reports, local data, credentials and IDE state out of the repository. The development history becomes public with it.
 2. Confirm ownership and permissions for the [generated cover and workflow evidence](AI_SHOWCASE.md). The pinned cover was unchanged and had no visible official marks. The hash verifies the file identity only. Confirm JetBrains entitlement, actual tool use and [AI data settings](https://www.jetbrains.com/help/ai-assistant/how-we-handle-your-code-and-data.html) separately.
 3. Confirm team eligibility, registration and the authorized representative. Resolve [Riot registration and audit](https://developer.riotgames.com/policies/general) and [VALORANT policy](https://developer.riotgames.com/docs/valorant) questions before distribution. Retain completed team review only. Recheck the [organizer license](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md) before any private use.
-4. Obtain explicit release approval. Use the [current submission rules](https://cloud9.devpost.com/rules) to check the separate public repository, visible open-source license, free judge access, working demo or build, English description and methodology, JetBrains evidence and public YouTube demonstration. Include a direct link to the workflow story for the bonus prize. Keep the public demo fictional.
+4. Obtain explicit release approval. Use the [current submission rules](https://cloud9.devpost.com/rules) to check the public repository, visible open-source license, free judge access, working demo or build, English description and methodology, JetBrains evidence and public YouTube demonstration. Include a direct link to the workflow story for the bonus prize. Keep the public demo fictional.
 
 ## JetBrains tool record
 

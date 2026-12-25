@@ -1,102 +1,147 @@
-# shift.gg
+<h1 align="center">
+  <img src="desktop/icon.png" alt="" width="64" align="absmiddle">
+  shift.gg
+</h1>
 
-**Trace team results, utility patterns and Operator possession back to completed VALORANT rounds.** Built for Category 1 of the Cloud9 × JetBrains hackathon. shift.gg works at team level and keeps a coach’s interpretation separate from the measurements.
+<p align="center"><strong>See what changed in your team's game, and the rounds that prove it.</strong></p>
 
-[Windows and PyCharm setup](SETUP.md) · [Agent workflow](AI_SHOWCASE.md) · [Project rules](AGENTS.md)
+<p align="center">
+  <a href="https://cloud9.devpost.com/"><img alt="Cloud9 × JetBrains hackathon, Category 1" src="https://img.shields.io/badge/Cloud9_%C3%97_JetBrains-Category_1-0b5cd5"></a>
+  <a href="https://github.com/Kanechiii/shift.gg/actions/workflows/guard.yml"><img alt="Source guard status" src="https://github.com/Kanechiii/shift.gg/actions/workflows/guard.yml/badge.svg?branch=main"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-1a7f4e"></a>
+  <br>
+  <a href="#download"><img alt="Windows, macOS and Linux" src="https://img.shields.io/badge/Windows_%7C_macOS_%7C_Linux-Desktop_app-162238"></a>
+  <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-3776ab">
+  <img alt="React 19" src="https://img.shields.io/badge/React-19-087ea4">
+  <img alt="TypeScript 5.9" src="https://img.shields.io/badge/TypeScript-5.9-3178c6">
+  <img alt="Works offline" src="https://img.shields.io/badge/Works-offline-6b4fbb">
+</p>
 
-## Try the fictional case
+<p align="center">
+  <img src="assets/demo.gif" alt="A coach selects the latest game, opens the seven rounds that break the usual pattern, turns over a review question and opens the printable brief." width="900">
+</p>
 
-From a source checkout, run `npm --prefix web ci` and `npm --prefix web run build`. Open `web/dist/index.html` and select **4 matches** to confirm **Fictional data**. The page runs offline.
+## WHAT CAN YOU DO
 
-In Utility, open **Lineups**. On desktop, **Expand lineups** shows both teams side by side. Escape returns to the compact view. Aster GC and Phoenix GC each have five players. Each row pairs a player on the left with their agent on the right. Choose a row to review that agent’s casts. Open the agent beside the map name for larger portraits and coverage in the active period. Choosing the opposing team flips the side for the same rounds. Map, patch and match selections stay in place. Reset returns to the first team. Only the independent demo pairs portraits with invented player handles.
+shift.gg reviews **completed** matches at team level. A coach picks a map, a side and an ability, and the app compares the latest game with the earlier ones.
 
-Hover, focus or tap the map name to see its landmarks. Select the agent portrait for four skills. Only the first skill has observations. Hover, focus or tap a cast for its round details. When the same round has a scripted Operator elimination, the preview identifies the shooter, target, time and locations. The shooter may belong to either team. Use the arrow keys to inspect individual rounds in a group.
+| A coach asks | shift.gg shows | View |
+| --- | --- | --- |
+| Did the team change where it uses an ability? | The usual area, the latest game's share and every cast on the map | **Utility** |
+| Which rounds should we watch? | The exact rounds that follow or break the pattern | **Round evidence** |
+| Can I trust that number? | Sample sizes, missing positions and rounds that point the other way | **Review questions** |
+| When does the team have the Operator? | Possession by map, side and team loadout | **Operator** |
+| Does utility look different with the Operator? | Both groups side by side at the same scale | **Compare** |
+| How are results trending? | Wins, plants and loadouts by game, date and side | **Team** |
+| What do I bring to the review? | One finding, one question and the rounds to watch on one page | **Review brief** |
 
-The 40 scripted examples span both teams and ten games. They have their own coordinates and times. Inventory alone never creates an elimination. The illustrated terrain has no effect on sight lines, site counts or the five-metre comparison. Local review uses the recorded coordinates and inventory without adding fictional events, callouts or abilities.
+<table>
+  <tr>
+    <td width="50%"><img src="assets/team.webp" alt="Team overview with win rate by game"><br><strong>Team.</strong> Results by game, map and side.</td>
+    <td width="50%"><img src="assets/operator.webp" alt="Operator possession by map and side"><br><strong>Operator.</strong> How often the team has it.</td>
+  </tr>
+  <tr>
+    <td><img src="assets/compare.webp" alt="Two maps comparing casts with and without the Operator"><br><strong>Compare.</strong> The same ability with and without it.</td>
+    <td><img src="assets/brief.webp" alt="Review brief with one finding and two rounds to watch"><br><strong>Review brief.</strong> One page, ready to print.</td>
+  </tr>
+</table>
 
-1. In **Team**, review results across the selected matches. **Game history** starts with five games. Use **Show all** for the rest. Select **Meridian defense** to open its utility.
-2. The line above the map states the main finding for the current selection. Under **Latest game**, choose **Open 7 exceptions**. The same area contains 21 of 30 earlier casts and 3 of 10 latest casts. **Could one cast change it?** checks whether the latest share could reach the earlier range.
-3. Choose **What challenges the change?** and **Review counterexamples**. Nine earlier casts were already outside and three latest casts were still inside. Check **How strong is the evidence?** for sample sizes and missing positions.
-4. Use **Open practice pair** to compare two casts at 14.6 seconds. **What should we practise first?** opens a ranked list. Neither action changes your marks or notes.
-5. In **Operator**, select **Below median** to review all 21 rounds in that loadout group. Use **Compare** to view both inventory groups at the same scale.
-6. Return to **Utility**. **Pair examples** marks a repeat and an exception. Add a note and print **Review brief**. Each selection keeps its draft in memory until you reload or load another sample. The browser asks before a reload or closed tab discards one.
+## LATEST RELEASES
 
-Open **Jump to** with the search icon, Ctrl+K or ⌘K. Type part of a destination, move with Up or Down and press Enter. Escape closes the menu. Choosing **Round evidence** keeps your period and marks. Search stays on this device and matches navigation labels only.
+Get the file for your computer from the [latest release](https://github.com/Kanechiii/shift.gg/releases/latest).
 
-Hover or focus the sidebar to reveal its labels. Pin it to keep it open. On phones the views sit below the top bar. Use the arrow keys to move focus or Home and End to jump to either end. Enter or Space opens the focused view. Selecting the current view returns to the top and keeps the evidence filters. If your system asks for reduced motion, views, charts and scrolling change without animation.
+| Your computer | File | How to open it |
+| --- | --- | --- |
+| **Windows** 10 or later, x64 | `shift.gg-1.0.0-win-x64.exe` | Run the installer |
+| **Mac** with Apple silicon, macOS 13 or later | `shift.gg-1.0.0-mac-arm64.dmg` | Open it and drag shift.gg to Applications |
+| **Mac** with Intel, macOS 13 or later | `shift.gg-1.0.0-mac-x64.dmg` | Same as above |
+| **Ubuntu or Debian**, x64 | `shift.gg-1.0.0-linux-amd64.deb` | `sudo apt install ./shift.gg-1.0.0-linux-amd64.deb` |
+| **Other Linux**, x64 | `shift.gg-1.0.0-linux-x86_64.AppImage` | Make it executable, then run it |
 
-In **Team**, point to a bar, focus it or tap it to read the round counts. Expand the chart in place for a closer look. Press Escape or use Collapse chart to return. Choose **Date** to pool known round results by date. Points are spaced by observation, and missing results break the line. Game numbers match **Game history**. Same-day games may have no known play order.
+## JETBRAINS TOOL
 
-The dashboard opens in light mode. Use the sun or moon in the top bar to change themes in the picker or review. The setting lasts until reload. Printed briefs stay light.
+| Product | How we used it | What came out of it |
+| --- | --- | --- |
+| **PyCharm** | Ran the demo from a shared run configuration. Its command-line tools formatted and inspected the Python code. | An inspection warning exposed a crash in our review lab. We [reproduced it with a test](AI_SHOWCASE.md#pycharm-caught-a-problem-in-our-checking-tool) and fixed it. |
+| **WebStorm** | Frontend development in React and TypeScript | The dashboard in [`web/`](web), with shared [run configurations](.run) for its tests and build |
+| **DataGrip** | Database work with an [in-memory SQLite query](SETUP.md#pycharm-and-datagrip) over the fictional rounds | The SQL recounts the example separately from the app: 21 of 30 earlier casts inside the area and 3 of 10 latest casts |
+| **Junie** | Code review in read-only mode | It found a [100% headline with no usable positions](AI_SHOWCASE.md#junie-questioned-a-perfect-score) and a timing link that opened only half of a tie. Both now have tests. |
+| **JetBrains Air** | Planning and coding with an agent | Helped plan features and write code for the app |
 
-Hover, focus or tap the team, patch, dates or team totals to see what the numbers cover. Press Escape or tap outside to dismiss a preview.
+## METHODOLOGY
 
-In **Round evidence**, each game card previews its rounds. Coral cells are inside the area, blue cells are outside it and hollow cells have no usable position. Choose a card to see only that game. Each round card shows the result, where the cast started and a violet mark when the Operator was present. Open one to see its place on the map, cast time, distance and team loadout. Opening a round does not mark it. Sort by date, distance or loadout. On phones the details open from the bottom of the screen. Swipe or use the arrows to change rounds.
+**The problem.** A coach can see that a team's utility looks different. Finding the rounds that prove it, and knowing whether ten rounds are enough to act on, takes much longer.
 
-**Review questions** has three decks of four cards, **Change**, **Strength** and **Practice**. Choose a card to turn it over and read the answer. The last question you turn over also prints in the brief. The brief suggests two rounds to watch until you mark your own. On phones, swipe between cards.
+**The approach.** Every number leads back to its rounds, and the app says when the evidence is thin.
 
-In Demo, **By area** counts the painted sites and surrounding lanes for the selected period. Choose an area to read its rounds. The 5 m test is independent and may cross a site boundary. Each lineup shows the first observed cast of its listed skill per round, including events without a reliable location. Open the agent profile for the fictional skill effect and starting charges. Available charges do not establish actual use.
+| Step | What the app does | Why |
+| ---: | --- | --- |
+| 1 | Takes the first reliable cast of an ability in each round | One round counts once |
+| 2 | Finds the 5 m circle that holds the most **earlier** casts | The latest game cannot influence its own comparison |
+| 3 | Compares the latest share with the range of earlier games | A normal swing between games is not reported as a change |
+| 4 | Checks whether moving one cast would change the answer | Small samples are easy to overread |
+| 5 | Lists the rounds that disagree | The coach sees both sides before deciding |
 
-The Riot disclaimer sits at the end of every view. Switching away from a marked or annotated selection makes **Return to saved selection** available in the top bar when the new selection has no draft. The artwork and controls resist accidental text selection. This does not prevent copying or screen capture.
+**What it cannot tell you.** Positions are estimates of where the player stood, not where the ability landed. Counts do not establish cause or intent. That judgment stays with the coach.
 
-Hover or focus a portrait to identify the agent. The tooltip also shows when and where the cast happened. A badge counts nearby casts. The ring shows the share inside the area in coral and the rest in blue. Coral always means the comparison area. Round wins are green, lost rounds are short grey marks and Operator possession is violet. Switch off **Agent portraits** beside Fit map to see exact locations. A group is anchored to one recorded cast. Clicking it places the area on that cast. On touchscreens, tap a portrait to preview it and tap again to place the area. Zoom in and drag the background to pan.
-
-Tab enters the map once. Arrow keys cycle through visible casts. Home and End jump to the first and last. Enter or Space moves the area when selection is available. Cast details appear beside the portrait when space allows. On narrow or crowded maps and while zoomed, the readout stays below the map with the visible count and zoom controls. Press Escape on a focused cast to dismiss its details. Fit map restores all points.
-
-## Install the desktop app
-
-Packages for Windows, macOS and Linux open the fictional example without Python, Node.js or a browser. See [Desktop app](SETUP.md#desktop-app) for installing, first-launch warnings and building.
-
-## Use the authorized local data
-
-From a configured environment, check the four-match reference with `python -m scout.preflight`. Run `python -m scout.serve` to launch the picker. The picker reads the series and game indexes before opening any compressed match files. Choose one event, team and patch, then one to eight completed matches. The limit keeps the local workload small. Canceling a selection preserves the current review. A failed import never substitutes the fictional example.
-
-In **Utility**, expand **Lineups**. The date selects a lineup to inspect. Select an agent to focus all views on one completed game. The other team shows the opposite side of those same rounds. **Return to sample** restores the wider selection and its draft. A single game supports cast inspection and zoom. Comparing games requires an earlier sample.
-
-Local portraits are original visual keys for agent names within the loaded sample. The dashboard omits player identities. An incomplete roster stays unavailable. The map shows estimated cast origins on a measured grid. Hover or focus for coordinates in metres. The fictional walls and area names stay in Demo.
-
-The local service binds to `127.0.0.1`. Use a trusted computer. Other processes on that computer can access the service. Keep reports and printed copies private. Stop with Ctrl+C. See [the walkthrough](SETUP.md) for access and setup.
-
-### What the local service checks
-
-The picker and direct review use the same [review schema](schema/review.json). The selected team and patch define the sample. The service pairs each row with the other team by match, session, game and round number. Each team has its own utility, economy and outcome observations. Totals count only the active team. A game is identified by match, session and game ID. Keep that identity when comparing rounds. A missing cast origin stays empty, and a confirmed zero loadout stays zero. Warnings cover the loaded sample. Each round’s issue explains its exclusion from utility analysis.
-
-The importer excludes a game if its final score still counts a reversed round. Conflicting buy-end times leave inventory, loadout and cast timing unknown. Independently verified results remain available. A cast can establish coverage only for its own team before buying ends. If two sessions match a single cast record, neither receives its position.
-
-If a selection fails, check the two indexes and the selected files privately. A damaged final game triggers a warning. Every selected series must still contribute a completed round. Conflicting indexes and incomplete compressed streams block the import. The importer accepts up to 16 MiB per decompressed event envelope and 1 MiB per ability supplement line. Oversized lines stop the entire selection. Retry the selection or cancel to keep the current draft.
-
-## Read the numbers
+<details>
+<summary><strong>Definitions of every measure</strong></summary>
 
 | Measure | Meaning |
 | --- | --- |
-| Team | Map counts show games played. Wins require round winners that reconcile with final scores. Attack plants require agreement with the team objective total. Site locations are unavailable. |
-| Mean loadout | Average of observed team loadout values at buy end. Missing or conflicting snapshots stay unknown. |
-| Cast timing | Seconds from round start to the first reliable pre-round cast per ability. The three groups start at 0, 10 and 20 seconds. |
-| Consistency | Timing spread is the median absolute difference from the period’s median time and requires two casts. Median distance uses the same earlier centre for both periods. |
-| Cast coverage | Eligible rounds with a reliable pre-round position divided by all eligible rounds. If the first cast is unreliable, the first later reliable cast supplies both origin and time. Missing sources, invalid boundaries and uncertain or absent agents are excluded. |
-| Origin | Estimated caster position from a joined observation of acceptable quality. The landing location is unknown. Local review uses a 10 m grid. |
-| Area recurrence | Share of qualifying observations within 5 m of the densest earlier observation. Earliest observation breaks ties. The latest game is held out when the order is known. Same-day labels stay fixed across filters within the loaded team review. Numbers indicate known order. Letters are identifiers only. A manually chosen centre is exploratory. |
-| Game periods | The map and evidence follow the selected period. The default headline shows the latest game. A dash means its share is unavailable. The brief shows each game and marks the latest. The range question compares whole percentages. Change in percentage points uses unrounded rates with all earlier casts pooled. The range uses each earlier game with coverage once and requires two such games. Medians use the qualifying casts in each period. |
-| Possession | Team rounds with observed Operator inventory when buying ends divided by known rounds. Unknown inventory stays separate. The snapshot cannot verify purchases. |
-| Loadout groups | Split all rounds on the selected map and side at the observed team median. Ties go in the upper group. Missing loadout stays separate. Wins use known results. Equipped items contribute to loadout. |
-| Comparison | A group below ten qualifying rounds gets a warning. Empty groups suppress percentages. A concentration flag needs an automatic area, latest coverage, ten qualifying casts per group and at least ten inside the flagged group. Inventory can be observed after a cast, so the results cannot establish cause. |
+| Wins and plants | Counted only when round results agree with the final score and the team objective total. |
+| Mean loadout | Average team loadout value when buying ends. Missing or conflicting values stay unknown. |
+| Cast timing | Seconds from round start to the first reliable cast, grouped from 0, 10 and 20 seconds. |
+| Cast coverage | Eligible rounds with a reliable position divided by all eligible rounds. |
+| Origin | Estimated caster position. Local review uses a 10 m grid. |
+| Area recurrence | Share of located casts within 5 m of the densest earlier cast. A centre placed by hand is exploratory. |
+| Possession | Rounds with an Operator in the team inventory when buying ends, divided by known rounds. It does not show who bought it. |
+| Loadout groups | Rounds split at the team's median loadout. Ties go in the upper group. |
+| Small samples | A comparison group with fewer than ten rounds gets a warning. An empty group shows no percentage. |
+| Latest game exceptions | The shortcut needs two or more earlier games, ten reliable casts in each game, no cast without a position and a result that one cast could not change. |
+| Practice topic | Pairs rounds with the closest cast times, up to two seconds apart. |
 
-The exception shortcut on **Latest game** requires an automatic area, two or more earlier games, at least ten reliable casts per game and no recorded casts left without reliable origins. It withholds the shortcut if moving one latest cast inside or outside would change the rounded range comparison. These are review heuristics. They cannot establish a trend.
+</details>
 
-**Evidence checks** distinguish excluded rounds, rounds without a recorded cast and casts without a reliable position. Confidence depends on coverage, sample size and sensitivity. These checks do not estimate a probability. Counterexamples show earlier and latest casts that run against the direction of a supported change.
+<details>
+<summary><strong>How match files are checked</strong></summary>
 
-**Across other matches?** compares the latest game with at least two other matches. It pools qualifying casts within each match, compares rounded shares and counts each match once. It leaves out the entire latest match from the comparison group. Earlier games still define the area. The timing comparison uses each earlier game's median to the nearest tenth of a second.
+| Situation | What the importer does |
+| --- | --- |
+| A final score still counts a reversed round | Leaves out that game |
+| Two sources disagree on when buying ended | Marks inventory, loadout and timing as unknown |
+| A position is missing | Leaves it empty and never estimates it |
+| The indexes conflict or a compressed file is incomplete | Stops the import and keeps your current review |
 
-**Loadout comparison** uses the same team median for every match. The pooled rates include all rounds with known loadout and inventory. The match counts require both groups in the same match and compare exact possession fractions. A difference cannot establish cause.
+Every review must match the [review schema](schema/review.json) before it opens.
 
-On phones, **Cast timing** and **Practice topic** start folded. Tap a heading to open it.
+</details>
 
-**Practice topic** matches the closest times up to two seconds apart, with the earliest pair breaking ties. A share within the range gets two repeats. Outside it, the pair contrasts a repeat and an exception. **Open ranked pairs** takes the closest remaining pair each time, up to three pairs without reusing rounds. This orders examples by timing similarity. The coach decides what to practise.
+## RUN FROM SOURCE
 
-## Tools and rights
+You need [Python 3.12](https://www.python.org/downloads/) and [Node.js 24](https://nodejs.org/).
 
-PyCharm Community formatted and inspected Python code. OpenAI Codex assisted with planning, code, testing and review. The app performs deterministic calculations and sends no requests to AI services. OpenAI image generation produced the original player and agent portraits, map panoramas, floor textures, match selection art and the original crest concepts. The interface draws the Aster and Phoenix crests and the cutaway maps as vectors. The slashed zero is a custom single-digit typeface. No official models, player photos, map artwork, logos or footage are bundled.
+```sh
+npm --prefix web ci
+npm --prefix web run build
+python -m scout.serve --demo
+```
 
-The [MIT license](LICENSE) covers original code and fictional fixtures. [Dependency notices](THIRD_PARTY_NOTICES.txt) apply separately. [Starter instructions](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/AGENTS.md), [data license](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md), [event rules](https://cloud9.devpost.com/rules) and [Riot policies](https://developer.riotgames.com/docs/valorant) govern their respective uses. This is a private development build. Release and rights checks remain open.
+| I want to | Go to |
+| --- | --- |
+| Set up Windows and PyCharm step by step | [SETUP.md](SETUP.md) |
+| Run every fictional check | `python tools/verify.py`, after the [setup steps](SETUP.md#check-the-project) |
+| Open licensed match data as a registered team member | [Authorized inputs](SETUP.md#get-the-authorized-inputs) |
+
+## LICENSE
+
+| Item | Source |
+| --- | --- |
+| Code and fictional matches | [MIT license](LICENSE) |
+| Coding assistance | OpenAI Codex for planning, code, tests and review. Junie and JetBrains Air as described [above](#jetbrains-tools). |
+| Portraits, textures and scenery | Original images generated with OpenAI |
+| Maps, crests and icons | Drawn as vectors in the app, with [Lucide](https://lucide.dev/) icons |
+| Bundled libraries | [Third-party notices](THIRD_PARTY_NOTICES.txt) |
+| Match data | None included. The [organizer's license](https://github.com/cloud9esports/stl-hackathon-2026-grid-starter/blob/main/LICENSE.md) and [event rules](https://cloud9.devpost.com/rules) apply separately. |
 
 shift.gg isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone officially involved in producing or managing Riot Games properties. Riot Games, and all associated properties are trademarks or registered trademarks of Riot Games, Inc.
