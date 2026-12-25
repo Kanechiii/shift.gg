@@ -2,7 +2,7 @@ import { eventsFor } from './encounters'
 import { MapProfile, SkillGuide } from './FieldGuide'
 import { kit } from './fictional'
 import { zoneCounts } from './zones'
-import { useId, useState, type CSSProperties, type ReactNode } from 'react'
+import { useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { profileFor, sprite, tint } from './Lineups'
 import {
   BarChart3,
@@ -28,7 +28,8 @@ import {
   type Periods,
 } from './periods'
 import { Plot } from './Plot'
-import type { Summary, Filters, Match, Group } from './analyze'
+import { Fold } from './Fold'
+import type { Summary, Filters, Match, Group, Evidence, State } from './analyze'
 import type { Side, XY } from './model'
 export const title = (s: string) => s.replace(/(^|[-_ ])\w/g, (m) => m.replace(/[-_]/, ' ').toUpperCase())
 // Reuse the formatters across evidence rows. No dates or review data are cached here.
@@ -75,8 +76,7 @@ function Breakdown({
 }) {
   const max = Math.max(1, ...matches.map((m) => m.qualified))
   return (
-    <div className="bars" data-columns={!inv && matches.length >= 2 && matches.length <= 5 &&
-      matches.every((m) => !m.suffix && m.date !== 'Undated') || undefined}>
+    <div className="bars">
       {matches.map((m) => (
         <button key={gameKey(m)} onClick={() => inspect(m, 'All', inv)}>
           <span>
@@ -196,6 +196,60 @@ function LatestCoverage({
   )
 }
 
+// One cell per round, in order. A long history keeps the latest games in view until asked.
+function RoundTape({ s, inspect }: { s: Summary; inspect: Props['inspect'] }) {
+  const [all, setAll] = useState(false)
+  const shown = 6
+  const games = useMemo(() => {
+    const rows = new Map<string, Evidence[]>()
+    for (const e of s.rows) {
+      const key = gameKey(e.round)
+      if (!rows.has(key)) rows.set(key, [])
+      rows.get(key)!.push(e)
+    }
+    return s.matches.map((match) => ({ match, rows: rows.get(gameKey(match)) ?? [] }))
+  }, [s])
+  if (!games.length) return null
+  const list = all ? games : games.slice(-shown)
+  const slots = Math.max(...games.map((g) => g.rows.length))
+  const seen = new Set(s.rows.map((e) => e.state))
+  return (
+    <div className="tape" role="group" aria-label="Rounds by game" style={{ '--slots': slots } as CSSProperties}>
+      {list.map(({ match: m, rows }) => (
+        <button key={gameKey(m)} data-latest={(s.center && m === s.matches.at(-1)) || undefined}
+          onClick={() => inspect(m)}>
+          <b><span className="srOnly">Inspect </span>{date(m.date)}{m.suffix}</b>
+          <span className="cells" aria-hidden="true">
+            {rows.map((e) => <i key={e.round.key} data-state={e.state}>{e.round.number}</i>)}
+          </span>
+          <span className="tapeCount">
+            {m.qualified ? <><strong>{s.center ? m.hits : m.qualified}</strong> of {s.center ? m.qualified : m.eligible}</> : '—'}
+          </span>
+          <span className="srOnly">{s.center ? 'casts inside the area' : 'rounds located'}. Match {m.match}</span>
+        </button>
+      ))}
+      {games.length > shown && (
+        <button className="allGames" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? 'Show the latest ' + shown : 'Show all ' + games.length + ' games'}
+        </button>
+      )}
+      <div className="tapeKey" aria-hidden="true">
+        {tapeKey.filter(([state]) => seen.has(state)).map(([state, label]) => (
+          <span key={state}><i data-state={state} />{label}</span>
+        ))}
+      </div>
+    </div>
+  )
+}
+const tapeKey: [State, string][] = [
+  ['Inside area', 'Inside 5 m'],
+  ['Elsewhere', 'Outside'],
+  ['Observed', 'Located'],
+  ['No observed cast', 'No cast seen'],
+  ['Unreliable position', 'No position'],
+  ['Excluded', 'Excluded'],
+]
+
 export function Utility({
   s,
   f,
@@ -206,15 +260,18 @@ export function Utility({
   period,
   periods,
   scope,
+  line,
   inspectPeriod,
   inspectZone,
   exception,
   pair,
   help,
+  roster,
   children,
 }: Props & {
   period: Period
   periods: Periods | null
+  line: { title: string; detail: string }
   scope: Pick<Summary, 'rows' | 'matches' | 'points' | 'eligible' | 'hits'>
   exception?: { label: string; open: () => void }
   inspectZone: (label: string) => void
@@ -222,9 +279,11 @@ export function Utility({
   pair?: () => void
   choose: (p: XY | null) => void
   help: () => void
+  roster?: ReactNode
   children?: ReactNode
 }) {
   const [showProfile, setShowProfile] = useState(false)
+  const [faces, setFaces] = useState(false)
   const profileId = useId()
   const portrait = looks?.get(f.agent)
   const profile = !local ? profileFor(f) : portrait === undefined ? undefined : {
@@ -241,9 +300,42 @@ export function Utility({
     : s.center
       ? { hits: scope.hits, qualified: scope.points.length }
       : { hits: s.points.length, qualified: s.eligible }
+  // Number rounds only when one game is clearly the latest, or is the only one.
+  const last = s.matches.at(-1)
+  const numbered = last && (periods || s.matches.length === 1) ? gameKey(last) : undefined
+  const review = (
+    <button className={exception || pair ? 'matches openRows' : 'action'} onClick={() => inspectPeriod(period, 'All', true)}>
+      <ScanSearch size={17} />
+      Review rounds
+    </button>
+  )
   return (
-    <div className="workspace">
-      <section className="card mapCard">
+    <>
+    <section className="stage" aria-label="Utility finding">
+      <div className="say">
+        {f.agent && (
+          <div className="leadFinding" role="status" aria-label="Main finding">
+            <h2>{line.title}</h2>
+            <p>{line.detail}</p>
+          </div>
+        )}
+        <div className="reviewActions">
+          {exception ? <button className="action exception" onClick={exception.open}>{exception.label}</button> : review}
+          {pair && (
+            <button
+              type="button"
+              className="matches"
+              onClick={pair}
+              title="Add one earlier repeat and one recent exception to your brief"
+            >
+              Pair examples
+            </button>
+          )}
+        </div>
+      </div>
+      <RoundTape s={s} inspect={inspect} />
+      <section className="mapCard">
+        <div className="mapTop">
         <div className="cardHead">
           <h2>
             {local ? <><MapPin />{title(f.map)}</> : <MapProfile map={f.map} />}
@@ -267,26 +359,6 @@ export function Utility({
             </button>
           </span>
         </div>
-        {profile && showProfile && (
-          <section className="duoProfile" key={profile.agent} id={profileId} aria-label={local ? 'Agent profile' : 'Player and agent'}>
-            <div>
-              {profile.player && <i className="playerPhoto" style={{ backgroundPosition: profile.backgroundPosition, filter: tint(portrait) }} />}
-              <strong>{profile.player || sideNames[f.side]}</strong>
-              {profile.team}
-            </div>
-            <div>
-              <b>{periodLabels[period]}</b>
-              <strong>{scope.eligible ? scope.points.length + ' of ' + scope.eligible : '—'}</strong>
-              Rounds located
-            </div>
-            <div>
-              <i className="agentPhoto" style={{ backgroundPosition: profile.backgroundPosition, filter: tint(portrait) }} />
-              <strong>{profile.agent}</strong>
-              {profile.ability}
-            </div>
-            {skill && <SkillGuide agent={profile.agent} ability={profile.ability} />}
-          </section>
-        )}
         {periods && (
           <div className="periodRail">
             <div className="periodOptions" data-period={period} role="group" aria-label="Game period">
@@ -311,6 +383,27 @@ export function Utility({
             </span>
           </div>
         )}
+        </div>
+        {profile && showProfile && (
+          <section className="duoProfile" key={profile.agent} id={profileId} aria-label={local ? 'Agent profile' : 'Player and agent'}>
+            <div>
+              {profile.player && <i className="playerPhoto" style={{ backgroundPosition: profile.backgroundPosition, filter: tint(portrait) }} />}
+              <strong>{profile.player || sideNames[f.side]}</strong>
+              {profile.team}
+            </div>
+            <div>
+              <b>{periodLabels[period]}</b>
+              <strong>{scope.eligible ? scope.points.length + ' of ' + scope.eligible : '—'}</strong>
+              Rounds located
+            </div>
+            <div>
+              <i className="agentPhoto" style={{ backgroundPosition: profile.backgroundPosition, filter: tint(portrait) }} />
+              <strong>{profile.agent}</strong>
+              {profile.ability}
+            </div>
+            {skill && <SkillGuide agent={profile.agent} ability={profile.ability} />}
+          </section>
+        )}
         <Plot
           key={JSON.stringify([f.focused?.game, f.team, f.map, f.side, f.matches, f.agent, f.ability, f.patch])}
           encounters={local ? undefined : eventsFor(scope.rows)}
@@ -323,6 +416,9 @@ export function Utility({
           center={s.center}
           choose={choose}
           manual={!!f.manual}
+          numbered={numbered}
+          faces={faces}
+          showFaces={setFaces}
         />
         <div className="legend">
           {s.center && (
@@ -335,30 +431,23 @@ export function Utility({
             <i className="dot cool" />
             {s.center ? 'Beyond 5 m' : 'Observed'} <b>{scope.points.length - scope.hits}</b>
           </button>
+          {numbered && (
+            <span className="mapKey">
+              {period !== 'latest' && periods && <span><i />{periods.earlier.points.length} earlier casts</span>}
+              {period !== 'earlier' && <span><i className="ring" />{periods ? 'Latest game' : 'Casts'}, by round</span>}
+            </span>
+          )}
         </div>
       </section>
-      <section className="card insight">
-        <div>
-          <div className="cardHead">
-            <h2>
-              <Crosshair />
-              {latest
-                ? 'Latest game'
-                : s.manual
-                  ? 'Manual selection'
-                  : s.center
-                    ? 'Earlier games'
-                    : 'Cast coverage'}
-            </h2>
-            <button className="ghost" aria-label="How counts work" onClick={help}>
-              <CircleHelp size={17} />
-            </button>
-          </div>
+    </section>
+    {roster}
+    <div className="workspace">
+      <section className="insight">
+        <Fold heading={<><Crosshair />{
+          latest ? 'Latest game' : s.manual ? 'Manual selection' : s.center ? 'Earlier games' : 'Cast coverage'
+        }</>}>
           <div className="metric" key={period}>
-            <div className="ringValue">
-              <ShareRing part={metric?.hits ?? 0} total={metric?.qualified ?? 0} />
-              <strong>{metric ? pct(metric.hits, metric.qualified) : '—'}</strong>
-            </div>
+            <strong>{metric ? pct(metric.hits, metric.qualified) : '—'}</strong>
             <span>
               {metric ? (
                 <>
@@ -425,23 +514,26 @@ export function Utility({
           ) : (
             <p className="takeaway">{takeaway(s)}</p>
           )}
-        </div>
-        <div className="matchChart">
-          <div className="subhead">
-            <h3>
-              <BarChart3 size={17} />
-              By game
-            </h3>
-            <span>{s.center ? 'Within 5 m' : 'Casts'}</span>
+        <div className="insightBottom">
+          <div className="coverage">
+            <span>
+              Cast coverage
+              <button className="ghost" aria-label="How counts work" onClick={help}><CircleHelp size={16} /></button>
+            </span>
+            <b>
+              {scope.eligible
+                ? scope.points.length + ' of ' + scope.eligible + ' rounds'
+                : 'No eligible rounds'}
+            </b>
           </div>
-          <Breakdown matches={s.matches} inspect={inspect} area={!!s.center} />
+          {exception && review}
         </div>
-        {zones.length > 0 && (
-          <div className="zoneList" role="group" aria-label="Casts by map area">
-            <div className="subhead">
-              <h3><MapPin size={17} />By area</h3>
-              <span>{periodLabels[period]}</span>
-            </div>
+        </Fold>
+      </section>
+      {zones.length > 0 && (
+        <section className="zoneList" aria-label="Casts by map area">
+          <Fold heading={<><MapPin size={18} />By area</>}>
+            <span className="zonePeriod">{periodLabels[period]}</span>
             {zones.map(([name, count]) => (
               <button key={name} onClick={() => inspectZone(name)}>
                 {name}
@@ -449,41 +541,12 @@ export function Utility({
                 <b>{count}</b>
               </button>
             ))}
-          </div>
-        )}
-        <div className="insightBottom">
-          {exception && <button className="exception" onClick={exception.open}>{exception.label}</button>}
-          <div className="coverage">
-            <span>Cast coverage</span>
-            <b>
-              {scope.eligible
-                ? scope.points.length + ' of ' + scope.eligible + ' rounds'
-                : 'No eligible rounds'}
-            </b>
-          </div>
-          <div className="reviewActions">
-            <button
-              className={pair ? 'matches openRows' : 'action'}
-              onClick={() => inspectPeriod(period, 'All', true)}
-            >
-              <ScanSearch size={17} />
-              Review rounds
-            </button>
-            {pair && (
-              <button
-                type="button"
-                className="action"
-                onClick={pair}
-                title="Add one earlier repeat and one recent exception to your brief"
-              >
-                Pair examples
-              </button>
-            )}
-          </div>
-        </div>
-      </section>
+          </Fold>
+        </section>
+      )}
       {children}
     </div>
+    </>
   )
 }
 function AreaShare({ s, f, inspect }: Omit<Props, 'local'>) {
@@ -620,6 +683,7 @@ export function Compare({ s, f, local, looks, inspect }: Props) {
                 </div>
               </div>
               <Plot
+            faces
                 key={JSON.stringify([f.focused?.game, f.team, f.map, f.side, f.matches, f.agent, f.ability])}
                 points={s.points.filter((p) => p.round.inventory === inv)}
                 all={s.points}

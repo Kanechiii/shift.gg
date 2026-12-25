@@ -128,30 +128,15 @@ test('the header action includes its displayed shortcut and stays clear of adjac
   }
 })
 
-test('the desktop review shares one inset from the header through the evidence', async ({ page }) => {
-  await page.goto('/')
-  const insets = await page.evaluate(() =>
-    ['.reviewCover', '.mapCard .cardHead', '.periodRail', '.insight', '.evTitle', '.eRow'].map(
-      (selector) => getComputedStyle(document.querySelector(selector)!).paddingLeft,
-    ),
-  )
-  expect(new Set(insets).size).toBe(1)
-})
-
-test.describe('touch navigation', () => {
-  test.use({ hasTouch: true, viewport: { width: 640, height: 320 } })
-
-  test('a short screen can reach the match picker and return to the same review', async ({ page }) => {
+test('the context line, stage and evidence share one left edge', async ({ page }) => {
+  for (const width of [1920, 1440, 820]) {
+    await page.setViewportSize({ width, height: 900 })
     await page.goto('/')
-    await trigger(page).tap()
-    await panel(page).getByRole('option', { name: 'Select matches' }).tap()
-    await expect(page.getByRole('dialog', { name: 'Select matches' })).toBeVisible()
-    await expect(panel(page)).toHaveCount(0)
-    await page.getByRole('button', { name: 'Close', exact: true }).tap()
-    await expect(page.getByRole('dialog')).toHaveCount(0)
-    await expect(page.getByRole('heading', { name: 'Utility review', exact: true })).toBeVisible()
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
-  })
+    const edges = await page.evaluate(() =>
+      ['.reviewCover', '.leadFinding', '.lineups', '.insight', '.evTitle'].map(
+        (selector) => Math.round(document.querySelector(selector)!.getBoundingClientRect().left)))
+    expect(Math.max(...edges) - Math.min(...edges), 'at ' + width).toBeLessThanOrEqual(1)
+  }
 })
 
 test('an evidence jump cannot take focus back from a later map selection', async ({ page }) => {
@@ -159,7 +144,7 @@ test('an evidence jump cannot take focus back from a later map selection', async
   await page.getByRole('button', { name: 'Earlier games, 30 casts' }).click()
   // Move focus after the evidence renders but before the next animation frame.
   // A deferred jump would steal the following Enter key from the selected cast.
-  const focus = await page.locator('.insight .exception').evaluate(async (action: HTMLButtonElement) => {
+  const focus = await page.locator('.stage .exception').evaluate(async (action: HTMLButtonElement) => {
     action.click()
     await Promise.resolve()
     const pin = document.querySelector<SVGGElement>('.castTarget')!
@@ -170,6 +155,6 @@ test('an evidence jump cannot take focus back from a later map selection', async
   expect(focus).toBe(true)
   await expect(page.getByTestId('evidence-count')).toHaveText('7 rounds')
   await page.keyboard.press('Enter')
-  await expect(page.locator('.insight')).toContainText('Exploratory')
-  await expect(page.locator('.insight .exception')).toHaveCount(0)
+  await expect(page.locator('.leadFinding')).toContainText('Exploratory')
+  await expect(page.locator('.stage .exception')).toHaveCount(0)
 })

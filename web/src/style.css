@@ -14,6 +14,8 @@
 }
 :root {
   color-scheme: light;
+}
+:root, .stage {
   /* Legacy aliases. New rules use the semantic --sg-* tokens from tokens.css directly. */
   --bg: var(--sg-bg);
   --card: var(--sg-surface-1);
@@ -24,6 +26,8 @@
   --muted: var(--sg-text-secondary);
   --accent: var(--sg-data-focus);
   --aqua: var(--sg-data-other);
+}
+:root {
   font:
     14px/1.5 'Shift Zero', Inter,
     Arial,
@@ -459,11 +463,6 @@ select option {
 }
 
 /* Workspace surfaces */
-.workspace {
-  display: grid;
-  grid-template-columns: minmax(0, 1.87fr) minmax(340px, 1fr);
-  gap: 16px;
-}
 .card {
   background: var(--card);
   box-shadow: var(--sg-shadow-panel);
@@ -680,18 +679,6 @@ select option {
 }
 
 /* Headline observation beside the map */
-.insight {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding: clamp(20px, 1.8vw, 28px) var(--sg-panel-inset);
-  gap: 20px;
-}
-.insight h2 > svg {
-  color: var(--accent);
-  width: 19px;
-  height: 19px;
-}
 .metric {
   gap: 16px;
   margin: 20px 0 14px;
@@ -741,15 +728,6 @@ select option {
   font-size: 14px;
   color: var(--sg-text-secondary);
   line-height: 1.56;
-}
-.matchChart {
-  border-top: 1px solid var(--edge);
-  border-bottom: 1px solid var(--edge);
-  padding: clamp(16px, 1.3vw, 22px) 0;
-  flex-grow: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
 }
 .subhead {
   margin-bottom: 10px;
@@ -1274,14 +1252,6 @@ article {
   .frame {
     width: 94%;
   }
-  .workspace {
-    gap: 14px;
-    grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr);
-  }
-  .insight {
-    padding: 19px;
-    gap: 14px;
-  }
   .eRow {
     grid-template-columns: 46px 1.25fr 0.6fr 0.8fr 1.3fr 1.4fr 1.8fr;
     font-size: 12px;
@@ -1317,21 +1287,6 @@ article {
   .brief {
     padding: 0 5px 0 10px;
     font-size: 12px;
-  }
-  .workspace {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .insight {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 14px 24px;
-  }
-  .matchChart {
-    grid-column: 2;
-    grid-row: 1/3;
-    border: 0;
-    border-left: 1px solid var(--edge);
-    padding-left: 20px;
   }
   .insightBottom {
     grid-column: 1;
@@ -1443,16 +1398,6 @@ article {
   .legend {
     min-height: 44px;
     padding: 8px 14px;
-  }
-  .insight {
-    display: flex;
-    gap: 18px;
-  }
-  .matchChart {
-    border-left: none;
-    border-top: 1px solid var(--edge);
-    border-bottom: 1px solid var(--edge);
-    padding: 15px 0;
   }
   .metric {
     margin: 15px 0;

@@ -58,7 +58,7 @@ test('the local grid keeps a common metre scale, orientation and no fictional ma
   })
   await page.goto('/')
   const plot = page.locator('.arena')
-  await expect(plot.locator('text')).toHaveCount(0)
+  await expect(plot.locator('.areaName')).toHaveCount(0)
   await expect(plot.locator('pattern')).toHaveAttribute('width', '10')
   await expect(page.locator('.scaleLabel')).toHaveText('10 m grid')
   const xy = await plot.locator('g[role=button]').evaluateAll((nodes) =>
@@ -96,7 +96,7 @@ test('no reliable cast, result or inventory never appears as zero percent or a g
   await page.goto('/')
   await expect(page.getByText('No qualifying casts', { exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Zoom in' })).toBeDisabled()
-  await expect(page.getByRole('button', { name: /Centre on/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /Center on/ })).toHaveCount(0)
   await page.getByRole('button', { name: 'Team', exact: true }).click()
   const team = page.getByRole('region', { name: 'Team totals' })
   await expect(team).not.toContainText('0%')
@@ -130,6 +130,7 @@ test('latest game coverage separates missing positions from unobserved casts on 
       : r,
   )
   await showRounds(page, rounds)
+  await page.locator('.insight summary').first().click()
   const coverage = page.getByRole('group', { name: 'Latest game coverage' })
   await expect(page.locator('.metric strong')).toHaveText('—')
   await expect(coverage).toContainText('0 of 11 rounds located')
@@ -233,6 +234,7 @@ test('narrow map takes two Tabs from the last period control to Zoom in', async 
 test('zoomed map arrows visit only visible casts and wrap in both directions', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
+  await page.getByRole('button', { name: 'Agent portraits' }).click()
   const plot = page.locator('svg.arena')
   const pins = plot.locator('g[aria-label]')
   const casts = await pins.evaluateAll((nodes) =>

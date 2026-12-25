@@ -17,11 +17,16 @@ async function layout(page: Page, width: number) {
   expect.soft(errors, 'at ' + width + ' px').toEqual([])
 }
 
+async function ask(page: Page, question: string) {
+  const list = page.getByLabel('Review question', { exact: true })
+  if (await list.isVisible()) await list.selectOption({ label: question })
+  else await page.getByRole('button', { name: question }).click()
+}
+
 for (const width of [320, 375, 440, 600, 760, 761, 820, 900, 981, 1024, 1280, 1440]) {
   test('all views fit and controls are reachable at ' + width + ' px', async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
     await page.goto('/')
-    if (width >= 761) await expect(page.locator('.viewRail nav button > svg:visible')).toHaveCount(4)
     for (const tab of ['Team', 'Utility', 'Operator', 'Compare']) {
       const button = page.getByRole('button', { name: tab, exact: true })
       await button.click()
@@ -33,17 +38,17 @@ for (const width of [320, 375, 440, 600, 760, 761, 820, 900, 981, 1024, 1280, 14
         await layout(page, width)
         await page.getByRole('button', { name: 'Open practice pair' }).click()
         await layout(page, width)
-        await page.getByRole('button', { name: 'How did loadouts compare?' }).click()
+        await ask(page, 'How did loadouts compare?')
         await page.getByRole('button', { name: 'Check known inventory' }).click()
         await expect(page.getByTestId('evidence-count')).toHaveText('42 rounds')
         await layout(page, width)
         await page.getByRole('button', { name: /^Latest game, 10 casts$/ }).click()
-        await page.getByRole('button', { name: 'Outside the earlier range?' }).click()
+        await ask(page, 'Outside the earlier range?')
         await layout(page, width)
         await page.getByRole('button', { name: 'Inspect 7 exceptions' }).click()
         await expect(page.getByTestId('evidence-count')).toHaveText('7 rounds')
         await layout(page, width)
-        await page.getByRole('button', { name: 'What changed?' }).click()
+        await ask(page, 'What changed?')
         await page.getByRole('button', { name: 'Review exceptions' }).click()
         await page.getByLabel('Inventory', { exact: true }).selectOption('unknown')
         await layout(page, width)

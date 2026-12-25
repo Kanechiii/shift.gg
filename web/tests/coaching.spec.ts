@@ -11,20 +11,20 @@ test('the latest game opens exactly its latest evidence and respects manual and 
   await expect(focus).toContainText('60–80%')
   await expect(focus).toContainText('40 of 44')
   await page.getByRole('button', { name: 'Earlier games, 30 casts' }).click()
-  await focus.getByRole('button', { name: 'Open 7 exceptions' }).press('Enter')
+  await page.getByRole('button', { name: 'Review the 7 exceptions' }).press('Enter')
   await expect(page.getByTestId('evidence-count')).toHaveText('7 rounds')
   await expect(page.locator('.eRow.row').filter({ hasText: 'Nov 16' })).toHaveCount(7)
   await expect(page.getByLabel('Evidence type')).toHaveValue('Elsewhere')
   await page.locator('svg.arena g[aria-label]').first().press('Enter')
   await expect(focus).toContainText('Exploratory')
-  await expect(focus.locator('.exception')).toHaveCount(0)
+  await expect(page.locator('.exception')).toHaveCount(0)
   await page.getByRole('button', { name: '4 matches' }).click()
   const boxes = page.getByRole('dialog').getByRole('checkbox')
   for (let i = 3; i > 0; i--) await boxes.nth(i).uncheck()
   await page.getByRole('button', { name: 'Done' }).click()
   await expect(page.getByText('Distribution', { exact: true })).toBeVisible()
   await expect(focus).not.toContainText('60–80%')
-  await expect(focus.locator('.exception')).toHaveCount(0)
+  await expect(page.locator('.exception')).toHaveCount(0)
 })
 
 test('period consistency stays fixed while inspecting a layer and leaves manual areas exploratory', async ({
@@ -104,7 +104,7 @@ test('coaching questions open exact denominators, clear stale filters and make n
     await expect(page.getByTestId('evidence-count')).toHaveText(count + ' rounds')
     await expect(page.getByLabel('Inventory', { exact: true })).toHaveValue('All')
     if (count === 10) await expect(page.locator('.eRow.row').filter({ hasText: 'Nov 16' })).toHaveCount(10)
-    if (count === 40) await expect(page.locator('.eRow.row').first()).toContainText('m from centre')
+    if (count === 40) await expect(page.locator('.eRow.row').first()).toContainText('m from center')
     await page.getByRole('button', { name: 'Clear evidence group' }).click()
     await expect(page.getByTestId('evidence-count')).toHaveText('44 rounds')
   }
@@ -125,7 +125,7 @@ test('coaches can trace the supporting and contrary casts on a narrow screen wit
     ['Across other matches?', '3 higher, 0 tied, 0 lower', 'Check other matches', 30],
     ['What challenges the change?', '9 of 30 earlier', 'Review counterexamples', 12],
   ] as const) {
-    await q.getByRole('button', { name: topic }).press('Enter')
+    await q.getByLabel('Review question', { exact: true }).selectOption({ label: topic })
     await expect(q).toContainText(summary)
     await q.getByRole('button', { name: action }).press('Enter')
     await expect(count).toHaveText(total + ' rounds')
@@ -142,7 +142,7 @@ test('coaches can trace the supporting and contrary casts on a narrow screen wit
 test('ranked examples preserve pair order and all automatic advice clears on a manual area', async ({ page }) => {
   await page.goto('/')
   const q = page.getByRole('region', { name: 'Review questions' })
-  await q.getByRole('button', { name: 'What should we practise first?' }).click()
+  await q.getByRole('button', { name: 'What should we practice first?' }).click()
   await q.getByRole('button', { name: 'Open ranked pairs' }).click()
   const rows = page.locator('.eRow.row')
   await expect(rows).toHaveCount(6)
@@ -150,7 +150,7 @@ test('ranked examples preserve pair order and all automatic advice clears on a m
   await expect(page.getByTestId('print')).toContainText('2026-11-02 R4')
   await page.locator('svg.arena g[aria-label]').first().press('Enter')
   await expect(page.getByRole('button', { name: 'Clear evidence group' })).toHaveCount(0)
-  for (const topic of ['What challenges the change?', 'Across other matches?', 'How strong is the evidence?', 'What should we practise first?']) {
+  for (const topic of ['What challenges the change?', 'Across other matches?', 'How strong is the evidence?', 'What should we practice first?']) {
     await q.getByRole('button', { name: topic }).click()
     await expect(q.locator('.finding')).toContainText('exploratory')
     await expect(q.locator('.finding button')).toHaveCount(0)

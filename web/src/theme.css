@@ -51,23 +51,23 @@ body:has(> .themeWave) button { transition: none; }
   :root[data-theme='dark'] .coverArt::before {
     background: linear-gradient(90deg, #172f44, #172f448c 22%, transparent 61%);
   }
-  :root[data-theme='dark'] .reviewCover .detail:not(:hover, [aria-describedby]) {
+  :root[data-theme='dark'] main:not([data-view=Utility]) .reviewCover .detail:not(:hover, [aria-describedby]) {
     background: var(--sg-surface-2);
     box-shadow: var(--sg-shadow-cyan);
   }
   :root[data-theme='dark'] .shimmer::after { opacity: .25; }
   :root[data-theme='dark'] dialog::backdrop { background: #02081399; }
-  :root[data-theme='dark'] .plot {
+  :is(:root[data-theme='dark'], .stage) .plot {
     background-color: var(--sg-surface-inset);
     background-image:
       linear-gradient(#8aa5cb0c 1px, transparent 1px),
       linear-gradient(90deg, #8aa5cb0c 1px, transparent 1px),
       radial-gradient(ellipse at 50% 47%, #1b2b3d, #101923 76%);
   }
-  :root[data-theme='dark'] .metricGrid {
+  :is(:root[data-theme='dark'], .stage) .metricGrid {
     background: radial-gradient(ellipse at 50% 47%, #192838, var(--sg-surface-inset));
   }
-  :root[data-theme='dark'] .arena {
+  :is(:root[data-theme='dark'], .stage) .arena {
     --lane-shadow: #101823;
     --lane-outline: #64788f;
     --lane: #354659;
@@ -84,6 +84,6 @@ body:has(> .themeWave) button { transition: none; }
     --cast-halo: #4fcaff;
     --area-stroke: var(--sg-data-focus);
   }
-  :root[data-theme='dark'] .areaName { fill: #d1dfef; stroke: #1b293c; }
-  :root[data-theme='dark'] .areaName[data-site] { fill: #fff; }
+  :is(:root[data-theme='dark'], .stage) .areaName { fill: #d1dfef; stroke: #1b293c; }
+  :is(:root[data-theme='dark'], .stage) .areaName[data-site] { fill: #fff; }
 }

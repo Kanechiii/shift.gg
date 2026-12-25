@@ -2,7 +2,7 @@
 
 ## Review workspace
 
-The fictional suite checks the shift.gg package name, all eight JetBrains presets and the profile manifest. It rejects an incompatible page before serving a local review. In Chromium it checks sidebar and keyboard navigation, game and date charts, animated and reduced motion, text opacity at the start of a transition and map visibility at 390 × 844. It also checks that Jump to preserves marked rounds and filters when moving to evidence, stays closed over the sample picker and works on a short touch screen.
+The fictional suite checks the shift.gg package name, all eight JetBrains presets and the profile manifest. It rejects an incompatible page before serving a local review. In Chromium it checks view and keyboard navigation, game and date charts, animated and reduced motion, text opacity at the start of a transition and map visibility at 390 × 844. It also checks that Jump to preserves marked rounds and filters when moving to evidence, stays closed over the sample picker and works on a short touch screen.
 
 Rebuild the page and reinstall the Git hooks when switching to this branch. See [Setup](SETUP.md#check-the-project).
 
@@ -12,7 +12,7 @@ The demo pairs 220 synthetic rounds across ten games. Each team sees 220 rounds.
 
 The Python fixture test checks both rosters and regenerates the supplement in memory. The browser suite switches through ten assignments, checks period counts and exercises hover, keyboard focus, zoom, panning, exact coordinates and responsive reflow. The launcher checks a stamp covering the fictional rosters, portraits, terrain, skill guide and event examples.
 
-In Meridian defense, open the map name for the Observatory view and the agent portrait for four skills. Changing the skill description should leave coverage unchanged. With Lumi selected, focus the first cast. Its preview shows Vesper eliminating Ember at 42.8 seconds in round 1. Arrow Right moves to a round without a shot. Verify that the rifle and elimination disappear. Expand both lineups, choose Roan and check that the banner now highlights Phoenix GC. Local review must omit the scripted events, fictional guide, team crests and terrain.
+In Meridian defense, open the map name for the Observatory view and the agent portrait for four skills. Changing the skill description should leave coverage unchanged. With Lumi selected, focus the first cast. Its preview shows Vesper eliminating Ember at 42.8 seconds in round 1. Arrow Right moves to a round without a shot. Verify that the rifle and elimination disappear. In the strip under the map, choose Roan and check that the banner now highlights Phoenix GC. Local review must omit the scripted events, fictional guide, team crests and terrain.
 
 ### Motion and layout checks
 
@@ -37,6 +37,14 @@ npm.cmd --prefix web run e2e -- tests/design.spec.ts
 ```
 
 These checks ran in Chromium only. Try a real phone, a screen reader, Firefox and Safari before release.
+
+### Map-first Utility checks
+
+`web/tests/stage.spec.ts` covers the finding, the rounds for each game, the numbered casts, the agent strip and the phone layout. `web/src/stage.test.ts` checks that overlapping numbers move apart without changing the recorded locations.
+
+```powershell
+npm.cmd --prefix web run e2e -- tests/stage.spec.ts
+```
 
 ## Previous baseline
 
@@ -65,7 +73,7 @@ On Linux, Playwright also passed 98 tests each in Firefox and WebKit. The six te
 
 ### Reading the dashboard
 
-Open the demo with a dark system preference and check that the dashboard still starts in light mode. Hover or focus a team total, then press Escape. Open a round result and confirm that its checkbox stays unchanged. On a phone, tap a portrait once to inspect the cast and again to place a manual area. Restore the automatic area before comparing periods.
+Open the demo with a dark system preference and check that the dashboard still starts in light mode. Hover or focus a team total, then press Escape. Open a round result and confirm that its checkbox stays unchanged. On a phone, tap a cast once to inspect the cast and again to place a manual area. Restore the automatic area before comparing periods.
 
 ## Coaching checks
 

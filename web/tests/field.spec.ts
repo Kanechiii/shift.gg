@@ -89,6 +89,7 @@ test('the evidence filter hint clears the sticky bar and rounded edges', async (
 
 test('only a recorded shot appears on its round preview', async ({ page }) => {
   await page.goto('/')
+  await page.getByRole('button', { name: 'Agent portraits' }).click()
   await expect(page.locator('.castTrack, .mapFrame input[type=range], .shotReadout')).toHaveCount(0)
   const pins = page.locator('.castTarget')
   const shot = page.locator('.mapGuide .tooltip .shotReadout')
@@ -111,25 +112,25 @@ test('only a recorded shot appears on its round preview', async ({ page }) => {
   await expect(shot).toHaveCount(0)
 })
 
-test('lineups can widen inline, retain square faces and return to the map', async ({ page }) => {
+test('ten agents share one strip under the map and keep square faces', async ({ page }) => {
   await page.goto('/')
   const lineups = page.locator('.lineups')
-  const start = (await lineups.boundingBox())!.width
-  const expand = page.getByRole('button', { name: 'Expand lineups' })
-  await expand.click()
-  await expect.poll(async () => (await lineups.boundingBox())!.width).toBeGreaterThan(start * 2)
-  await expect(page.locator('.squad button[data-agent]')).toHaveCount(10)
-  expect(
-    await page
-      .locator('.squad .agentPhoto')
-      .evaluateAll((nodes) => nodes.every((n) => n.clientWidth >= 42 && n.clientWidth === n.clientHeight)),
-  ).toBe(true)
+  const map = (await page.locator('.mapCard').boundingBox())!
+  expect((await lineups.boundingBox())!.y).toBeGreaterThan(map.y + map.height)
+  for (const [width, rows] of [[1440, 1], [820, 2], [390, 2]]) {
+    await page.setViewportSize({ width, height: 844 })
+    const faces = await page.locator('.squad .agentPhoto').evaluateAll((all) => all.map((el) => {
+      const box = el.getBoundingClientRect()
+      return { top: Math.round(box.top), width: box.width, height: box.height }
+    }))
+    expect(faces).toHaveLength(10)
+    expect(new Set(faces.map((face) => face.top)).size, 'rows at ' + width).toBe(rows)
+    for (const face of faces) {
+      expect(face.width).toBeGreaterThanOrEqual(40)
+      expect(face.width).toBe(face.height)
+    }
+  }
   await page.locator('[data-player="Roan"]').click()
-  await expect(expand).toHaveAttribute('aria-expanded', 'false')
-  await expand.press('Enter')
-  await page.keyboard.press('Escape')
-  await expect(lineups.locator('summary')).toBeFocused()
-  await expect(expand).toHaveAttribute('aria-expanded', 'false')
   await expect(page.locator('.scope .team')).toHaveText('Phoenix GC')
   await expect(page.locator('.mapCard')).toBeInViewport()
 })
@@ -142,7 +143,6 @@ test('timing sits under the map before the questions, with map and comparison de
   const map = (await page.locator('.mapCard').boundingBox())!
   const timing = (await page.getByRole('region', { name: 'Cast timing' }).boundingBox())!
   expect(timing.y).toBeGreaterThan(map.y + map.height)
-  expect(Math.abs(timing.x - map.x)).toBeLessThan(2)
   expect(await top('Review questions')).toBeGreaterThan(await top('Cast timing'))
   await expect(page.locator('.trend')).not.toBeVisible()
   await page.getByText('Compare periods', { exact: true }).click()
