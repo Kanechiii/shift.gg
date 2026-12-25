@@ -40,7 +40,7 @@ These checks ran in Chromium only. Try a real phone, a screen reader, Firefox an
 
 ### Round and question card checks
 
-`web/tests/rounds.spec.ts` checks that game cards follow the other filters, sorting keeps marks, the round preview matches the main map and flashcards turn with a keyboard. It also covers the phone sheet and sideways swipes in emulated Chromium. `web/src/rounds.test.ts` checks ordering, whole-game pages and the question decks.
+`web/tests/rounds.spec.ts` checks that game cards follow the other filters, sorting keeps marks, the round preview matches the main map and flashcards turn with a keyboard. One check delays every animation frame and confirms that focus stays on the evidence button. It also covers the phone sheet and sideways swipes in emulated Chromium. `web/src/rounds.test.ts` checks ordering, whole-game pages and the question decks.
 
 ```powershell
 npm.cmd --prefix web run e2e -- tests/rounds.spec.ts
@@ -83,7 +83,7 @@ In additional local checks, the time ranking agreed with an exhaustive search ac
 
 ## Backend checks
 
-Run `python -m pytest -q tests/test_server.py` to repeat the fictional server checks. They cover conflicting observations, 100 rejected requests followed by a valid selection, late and incomplete bodies, idle connections, interrupted responses, concurrent selections and three starts on the same loopback port. Two checks pause the server after an import error reaches the client. An immediate retry succeeds for both invalid inputs and unexpected failures. The picker accepts up to 4096 bytes per selection. For early rejections it sends the status first, then discards at most 64 KiB of incoming socket data for up to half a second.
+Run `python -m pytest -q tests/test_server.py` to repeat the fictional server checks. They cover conflicting observations, 100 rejected requests followed by a valid selection, late and incomplete bodies, idle connections, interrupted responses, concurrent selections and three starts on the same loopback port. A second launch on a busy port must stop with a message naming the port. Two checks pause the server after an import error reaches the client. An immediate retry succeeds for both invalid inputs and unexpected failures. The picker accepts up to 4096 bytes per selection. For early rejections it sends the status first, then discards at most 64 KiB of incoming socket data for up to half a second.
 
 The full verifier supplies its Python interpreter to the TypeScript suite. One test generates eight fictional 13–11 games in a temporary directory, imports them and validates the encoded review against the shared schema. The dashboard calculations recover 104 wins in 192 rounds, 96 attacking casts and 12 latest-game hits. Moving one cast would change the comparison, so the automatic review shortcut stays unavailable. Standalone web tests skip this check without `SCOUT_PYTHON`.
 
