@@ -1,9 +1,11 @@
-import { useRef, useState } from 'react'
-import { Shield, Swords } from 'lucide-react'
+import { useLayoutEffect, useRef, useState } from 'react'
+import { ChevronDown, Maximize2, Minimize2, Shield, Swords } from 'lucide-react'
 import { teams, opposite, kit, skillCounts } from './fictional'
 import { abilities, gameKey, type Evidence, type Filters } from './analyze'
 import type { Review, Round } from './model'
 import { glide } from './reflow'
+
+const wide = '(min-width: 1140px)'
 
 // Vector versions of the original aster and phoenix marks, shared by the lineup and cover.
 export function Crest({ team }: { team: string }) {
@@ -117,7 +119,9 @@ function Squad({ rounds, looks, filters, choose, suffix }: {
 }
 
 export function Lineups({ filters, change, input, rows, looks }: Props) {
-  const panel = useRef<HTMLElement>(null)
+  const panel = useRef<HTMLDetailsElement>(null)
+  const trigger = useRef<HTMLElement>(null)
+  const [expanded, setExpanded] = useState(false)
   const [choice, setChoice] = useState('')
   const games = looks ? [...new Map(rows.map(e => [gameKey(e.round), e])).entries()] : []
   const current = games.find(([key]) => key === choice) ?? games.at(-1)
@@ -138,16 +142,56 @@ export function Lineups({ filters, change, input, rows, looks }: Props) {
   const complete = !looks || (sides.length === 2 && sides.every(group => group[0].agents.length === 5))
   function choose(patch?: Partial<Filters>) {
     if (patch) change(patch)
-    // The strip sits below the finding. Bring the finding back when choosing scrolled past it.
-    requestAnimationFrame(() => {
-      const stage = panel.current?.previousElementSibling
-      const bar = document.querySelector('header')?.getBoundingClientRect().bottom ?? 0
-      if (stage && stage.getBoundingClientRect().top < bar - 8) stage.scrollIntoView({ block: 'start', behavior: glide() })
-    })
+    if (expanded) {
+      setExpanded(false)
+      requestAnimationFrame(() => {
+        panel.current?.closest('.tacticalStage')?.querySelector('.mapCard')
+          ?.scrollIntoView({ block: 'nearest', behavior: glide() })
+      })
+    }
+    if (!matchMedia(wide).matches && panel.current) {
+      panel.current.open = false
+      trigger.current?.focus()
+    }
   }
+  const selected = looks ? undefined : profileFor(filters)
+  useLayoutEffect(() => {
+    const media = matchMedia(wide)
+    const resize = () => {
+      const block = panel.current
+      if (!block) return
+      if (!media.matches && block.contains(document.activeElement)) trigger.current?.focus({ preventScroll: true })
+      setExpanded(false)
+      block.open = media.matches
+    }
+    resize()
+    media.addEventListener('change', resize)
+    return () => media.removeEventListener('change', resize)
+  }, [])
   return (
-    <section ref={panel} className="lineups" aria-label="Lineups">
-      {!complete && <p className="lineupNote">Incomplete lineup</p>}
+    <section className="lineups" aria-label="Lineups" data-expanded={expanded || undefined}
+      onKeyDown={event => {
+        if (expanded && event.key === 'Escape') {
+          setExpanded(false)
+          trigger.current?.focus({ preventScroll: true })
+        }
+      }}>
+      <button className="widenLineups" type="button"
+        aria-label={expanded ? 'Shrink lineups' : 'Expand lineups'} aria-expanded={expanded}
+        title={expanded ? 'Shrink lineups' : 'Expand lineups'}
+        onClick={() => {
+          if (panel.current) panel.current.open = true
+          setExpanded(!expanded)
+        }}>
+        {expanded ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
+      </button>
+      <details ref={panel} onToggle={event => { if (!event.currentTarget.open) setExpanded(false) }}>
+        <summary ref={trigger}>
+          <h2>Lineups</h2>
+          <span>{selected ? selected.player + ' as ' + selected.agent : filters.agent}</span>
+          <b>{complete ? '5v5' : 'Incomplete'}</b>
+          <ChevronDown size={15} />
+        </summary>
         <div className="rosters">
           {looks ? (
             <>
@@ -208,6 +252,7 @@ export function Lineups({ filters, change, input, rows, looks }: Props) {
             )
           })}
         </div>
+      </details>
     </section>
   )
 }

@@ -23,7 +23,7 @@ test('choose evidence, print brief, and clear stale selections on a map change',
   await expect(page.getByTestId('print')).not.toContainText('Watch this setup')
 })
 test('manual area, possession navigation, comparison, match selection and reset', async ({ page }) => {
-  const pin = page.getByRole('button', { name: /Center on/ }).first()
+  const pin = page.getByRole('button', { name: /Centre on/ }).first()
   await pin.focus()
   await page.keyboard.press('Enter')
   await expect(page.getByText('Manual area', { exact: true })).toBeVisible()
@@ -63,7 +63,7 @@ for (const width of [1440, 1024, 768, 390, 320])
   })
 test('mark contrasting rounds by origin, print both and restore the automatic area', async ({ page }) => {
   await page
-    .getByRole('button', { name: /Center on/ })
+    .getByRole('button', { name: /Centre on/ })
     .first()
     .press('Enter')
   await page.getByRole('button', { name: 'Restore automatic area' }).click()
@@ -91,14 +91,14 @@ test('one game shows only the distribution, without a false manual selection', a
   for (let i = 3; i > 0; i--) await games.nth(i).uncheck()
   await page.getByRole('button', { name: 'Done' }).click()
   await expect(page.getByText('Distribution', { exact: true })).toBeVisible()
-  await expect(page.getByRole('button', { name: /Center on/ })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: /Centre on/ })).toHaveCount(0)
   await page.getByRole('button', { name: 'Compare', exact: true }).click()
   await expect(page.getByText('Insufficient coverage', { exact: true })).toBeVisible()
 })
 
 test('same Operator cell preserves the coach note, marked rounds and manual area', async ({ page }) => {
   await page
-    .getByRole('button', { name: /Center on/ })
+    .getByRole('button', { name: /Centre on/ })
     .first()
     .press('Enter')
   await page.getByLabel('Mark round').first().check()
@@ -114,7 +114,7 @@ test('same Operator cell preserves the coach note, marked rounds and manual area
 })
 test('both comparison plots identify a manual area', async ({ page }) => {
   await page
-    .getByRole('button', { name: /Center on/ })
+    .getByRole('button', { name: /Centre on/ })
     .first()
     .press('Enter')
   await page.getByRole('button', { name: 'Compare', exact: true }).click()

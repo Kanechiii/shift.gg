@@ -46,13 +46,25 @@
 .plot { contain: paint; transform: translateZ(0); }
 
 /* Shared lineup panel for generated and local reviews. */
-.squad h3, .squad h3 span {
+.lineups { grid-column: 1 / -1; width: 100%; min-width: 0; }
+.lineups summary, .squad h3, .squad h3 span {
   display: flex;
   align-items: center;
   gap: var(--sg-space-2);
 }
+.lineups summary {
+  min-height: 38px;
+  padding: 0 9px;
+  list-style: none;
+  cursor: pointer;
+  background: var(--sg-surface-1);
+  border-radius: var(--sg-radius-control);
+}
 summary::-webkit-details-marker { display: none; }
 summary:focus-visible { outline: 2px solid var(--sg-focus); outline-offset: 2px; }
+.lineups summary b { font-size: var(--sg-type-meta); margin-left: auto; color: var(--aqua); }
+.lineups summary span { font-size: var(--sg-type-meta); color: var(--muted); }
+.lineups [open] summary svg { transform: rotate(180deg); }
 .squad h3 { justify-content: space-between; padding: 9px 6px 5px; font-size: 13px; }
 .squad h3 span { color: var(--muted); font-size: var(--sg-type-meta); font-weight: 530; gap: 4px; }
 .squad button {
@@ -84,8 +96,13 @@ summary:focus-visible { outline: 2px solid var(--sg-focus); outline-offset: 2px;
 }
 .agentPhoto { aspect-ratio: 1; flex-shrink: 0; width: 32px; height: 32px; background-image: var(--sg-agents); border-radius: 5px; }
 .playerPhoto { width: 30px; height: 30px; background-image: url('./players.webp'); border-radius: 50%; }
+@media (min-width: 1140px) {
+  .lineups summary span { display: none; }
+  .lineups summary { padding-inline: 7px; min-height: 30px; }
+}
 @media screen {
-  .agentPhoto, .playerPhoto { transition: transform 220ms var(--sg-ease-glide); }
+  .lineups summary svg, .agentPhoto, .playerPhoto { transition: transform 220ms var(--sg-ease-glide); }
+  .lineups [open] .squad { animation: sg-settle var(--sg-duration-glide) var(--sg-ease-glide); }
   .squad button:is(:hover, :focus-visible) .agentPhoto { transform: translateX(-1px) scale(1.055); }
 }
 
@@ -137,14 +154,62 @@ summary:focus-visible { outline: 2px solid var(--sg-focus); outline-offset: 2px;
 /* Keep the play surface central and reserve the two outer columns for selection and results. */
 @media (min-width: 1140px) {
   .frame { width: min(1640px, calc(100% - 64px)); }
+  .tacticalStage {
+    display: grid;
+    column-gap: var(--sg-space-3);
+    grid-template-columns: clamp(224px, 17vw, 256px) minmax(0, 1fr);
+    grid-template-rows: auto auto 1fr auto;
+  }
+  .tacticalStage .toolbar {
+    grid-area: 1 / 1 / 4;
+    display: flex;
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+    gap: 6px;
+    padding: 10px;
+    margin: 0;
+    background: var(--sg-surface-1);
+    border: 1px solid var(--edge);
+    border-radius: var(--sg-radius-surface);
+    min-width: 0;
+  }
+  .tacticalStage .select { min-height: 38px; background: var(--sg-surface-inset); gap: 6px; }
+  .tacticalStage .select svg:first-child { display: none; }
+  .tacticalStage .select .chevron { margin-left: auto; }
+  .tacticalStage .reset { justify-content: flex-start; min-height: 30px; }
+  .tacticalStage .lineups { border-block: 1px solid var(--edge); padding-block: 6px; }
+  .tacticalStage .jumpLinks {
+    grid-area: 4 / 1;
+    margin: 8px 0 0;
+    padding: 6px 10px;
+    background: var(--sg-surface-1);
+    border: 1px solid var(--edge);
+    border-radius: var(--sg-radius-surface);
+  }
+  .tacticalStage > .message { grid-area: 1 / 2; }
+  .tacticalStage > .leadFinding { grid-area: 2 / 2; }
+  .tacticalStage .workspace {
+    grid-area: 3 / 2 / -1;
+    grid-template-columns: minmax(0, 1fr) clamp(294px, 24vw, 374px);
+    gap: var(--sg-space-3);
+  }
+  .workspace .insight { gap: 12px; padding-block: var(--sg-panel-inset); }
+  .insight .metric { margin: 12px 0; }
+  .insight .trend { margin-top: 8px; }
+  .insight .matchChart { padding-block: 12px; }
+  .tacticalStage .mapCard .cardHead { padding-block: 10px; }
+  .tacticalStage .arena { max-height: 560px; }
   .reviewCover, .reviewSkeleton .reviewCover {
     margin-block: var(--sg-space-3);
     min-height: 112px;
     padding-block: 8px;
   }
+  .reviewStage:not(.tacticalStage) .toolbar { align-items: center; }
   .reviewSkeleton .toolbar i { flex: none; }
 }
 @media (max-width: 1370px) and (min-width: 1140px) {
+  .tacticalStage .periodRail > span { position: absolute; clip-path: inset(50%); width: 1px; overflow: hidden; }
   .periodOptions { width: 100%; }
 }
 @media (min-width: 1140px) and (max-width: 1220px) {
@@ -227,12 +292,18 @@ summary::marker { color: var(--aqua); }
 .operatorFacts .flowButtons button { grid-template-columns: 1fr auto; }
 .operatorFacts .flowButtons button > small { grid-column: 1 / -1; }
 @media (max-width: 1139px) {
-  .reviewSkeleton .toolbar { display: grid; grid-template-columns: 1fr 1fr 1.35fr auto; }
+  .tacticalStage .toolbar, .reviewSkeleton .toolbar { display: grid; grid-template-columns: 1fr 1fr 1.35fr auto; }
+  .tacticalStage .lineups { border-block: 1px solid var(--edge); }
+  .tacticalStage .jumpLinks { margin: 10px 0 0; gap: 0; background: var(--sg-surface-1); }
+  .tacticalStage .jumpLinks button { min-height: 32px; }
 }
 @media (max-width: 880px) {
   .guidance { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 720px) {
+  .tacticalStage .toolbar { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; }
+  .tacticalStage .toolbar .select:nth-child(2) { grid-column: 2 / 4; }
+  .tacticalStage .toolbar .select:nth-child(3) { grid-column: 1 / 3; }
   .reviewSkeleton .toolbar { grid-template-columns: 1fr 1fr; }
   .flowButtons button { grid-template-columns: 1fr auto; }
   .flowButtons .bar { display: none; }
@@ -241,15 +312,18 @@ summary::marker { color: var(--aqua); }
   .reviewSkeleton .cover { min-height: 144px; }
   .mapCard .cardHead { padding-block: 5px; }
   .reviewCover .scope { background: var(--sg-surface-inset); }
+  .lineups summary { gap: 6px; }
   .mapCard .muted { gap: 2px; }
 }
 @media (max-width: 365px) {
   .guidance .topics button { font-size: 12px; padding-inline: 5px; }
+  .lineups summary span { display: none; }
 }
 
 /* A single entrance per group keeps chart lengths accurate and stops after navigation. */
 @media screen {
-  .teamTotals, .op, .comparisonInfo, .mapCard .cardHead, .pair .cardHead, .duoProfile, details[open] > p, .trendDetails[open] > div {
+  .teamTotals, .op, .comparisonInfo, .mapCard .cardHead, .insight, .lineups, .pair .cardHead, .duoProfile,
+  details[open] > p, .trendDetails[open] > div {
     animation: sg-arrive var(--sg-duration-glide) var(--sg-ease-glide);
   }
   .mapCard .legend button, .flowButtons button, .topics button, .squad button, .zoom button {

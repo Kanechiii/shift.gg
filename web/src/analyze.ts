@@ -233,7 +233,7 @@ export function analyze(review: Review, f: Filters): Summary {
     const inside = !!center && near(center, xy)
     if (center) {
       e.state = inside ? 'Inside area' : 'Elsewhere'
-      e.reason = inside ? 'Within 5 m of center' : 'Beyond 5 m from center'
+      e.reason = inside ? 'Within 5 m of centre' : 'Beyond 5 m from centre'
     }
     points.push({ round: e.round, suffix: e.suffix, second: e.cast!.second, xy, inside })
   }

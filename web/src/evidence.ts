@@ -21,7 +21,7 @@ function counterexamples({ earlier, latest, range }: Periods): Finding {
     answer: `${before.length} of ${earlier.points.length} earlier casts were already ${drop ? 'outside' : 'inside'}. ${after.length} of ${latest.points.length} latest casts were still ${drop ? 'inside' : 'outside'}.`,
     advice: rows.length
       ? 'Compare these rounds with the proposed change. Did the team use the same call?'
-      : 'No counterexamples in the observed casts. Check another game before generalizing.',
+      : 'No counterexamples in the observed casts. Check another game before generalising.',
     link: group('Review counterexamples', 'Counterexamples', rows),
   }
 }
