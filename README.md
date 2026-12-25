@@ -3,9 +3,7 @@
   shift.gg
 </h1>
 
-<p align="center">
-  <strong>See what a VALORANT team changed, open the rounds behind it and print a one-page brief.</strong>
-</p>
+<p align="center"><strong>See what changed in your team's game, and the rounds that prove it.</strong></p>
 
 <p align="center">
   <a href="https://cloud9.devpost.com/"><img alt="Cloud9 × JetBrains hackathon, Category 1" src="https://img.shields.io/badge/Cloud9_%C3%97_JetBrains-Category_1-0b5cd5"></a>
@@ -20,22 +18,10 @@
 </p>
 
 <p align="center">
-  <a href="#what-you-can-do">Features</a> ·
-  <a href="#download">Download</a> ·
-  <a href="#two-minute-tour">Tour</a> ·
-  <a href="#jetbrains-tools">JetBrains tools</a> ·
-  <a href="#methodology">Methodology</a> ·
-  <a href="#run-from-source">Run from source</a> ·
-  <a href="#find-your-way-around">Repository</a>
-</p>
-
-<p align="center">
   <img src="assets/demo.gif" alt="A coach selects the latest game, opens the seven rounds that break the usual pattern, turns over a review question and opens the printable brief." width="900">
 </p>
 
-<p align="center">Recorded in the app with its fictional example. The teams, players and matches are invented.</p>
-
-## What you can do
+## WHAT CAN YOU DO
 
 shift.gg reviews **completed** matches at team level. A coach picks a map, a side and an ability, and the app compares the latest game with the earlier ones.
 
@@ -60,9 +46,9 @@ shift.gg reviews **completed** matches at team level. A coach picks a map, a sid
   </tr>
 </table>
 
-## Download
+## LATEST RELEASES
 
-Get the file for your computer from the [latest release](https://github.com/Kanechiii/shift.gg/releases/latest). It opens on the fictional example. You do not need Python, Node.js, a browser or an account.
+Get the file for your computer from the [latest release](https://github.com/Kanechiii/shift.gg/releases/latest).
 
 | Your computer | File | How to open it |
 | --- | --- | --- |
@@ -72,31 +58,7 @@ Get the file for your computer from the [latest release](https://github.com/Kane
 | **Ubuntu or Debian**, x64 | `shift.gg-1.0.0-linux-amd64.deb` | `sudo apt install ./shift.gg-1.0.0-linux-amd64.deb` |
 | **Other Linux**, x64 | `shift.gg-1.0.0-linux-x86_64.AppImage` | Make it executable, then run it |
 
-The packages are not signed, so Windows and macOS show a warning the first time.
-
-| System | What you see | What to do |
-| --- | --- | --- |
-| Windows | **Windows protected your PC** | Choose **More info**, then **Run anyway** |
-| macOS | Apple could not verify the app | Choose **Done**, then **System Settings → Privacy & Security → Open Anyway** |
-
-If Smart App Control or a school or company policy blocks the app on Windows, [run it from source](#run-from-source).
-
-## Two-minute tour
-
-The example follows a fictional team, Aster GC, defending the map Meridian.
-
-| Step | Do this | You should see |
-| ---: | --- | --- |
-| 1 | Open the app on **Utility** | The latest game had 3 of 10 casts in the usual area. Earlier games ranged from 60% to 80%. |
-| 2 | Choose **Latest game** above the map | Only the ten latest casts |
-| 3 | Choose **Open 7 exceptions** | The seven rounds outside the usual area. Select one to see its position, time and loadout. |
-| 4 | Turn over **What challenges the change?** | 9 of 30 earlier casts were already outside and 3 of 10 latest casts were still inside |
-| 5 | Choose **Pair examples** | A brief with one round that repeats the pattern and one that breaks it |
-| 6 | Choose **Print brief** | One page for the team review |
-
-Press <kbd>Ctrl</kbd> <kbd>K</kbd> or <kbd>⌘</kbd> <kbd>K</kbd> to jump to any view. The map and menus also work from the keyboard.
-
-## JetBrains tools
+## JETBRAINS TOOL
 
 | Product | How we used it | What came out of it |
 | --- | --- | --- |
@@ -106,22 +68,7 @@ Press <kbd>Ctrl</kbd> <kbd>K</kbd> or <kbd>⌘</kbd> <kbd>K</kbd> to jump to any
 | **Junie** | Code review in read-only mode | It found a [100% headline with no usable positions](AI_SHOWCASE.md#junie-questioned-a-perfect-score) and a timing link that opened only half of a tie. Both now have tests. |
 | **JetBrains Air** | Planning and coding with an agent | Helped plan features and write code for the app |
 
-The full story is in the [AI workflow showcase](AI_SHOWCASE.md).
-
-**Try it in your own IDE.** The [`.run`](.run) folder holds ready-made configurations. All of them except **Local** use only the fictional example.
-
-| Open in | Configuration | What it does |
-| --- | --- | --- |
-| PyCharm | **shift.gg Demo** | Opens the built app |
-| PyCharm | **shift.gg Verify** | Runs every fictional check |
-| PyCharm | **shift.gg Review Lab** | Recounts the example at four radii and creates a Jupyter notebook |
-| PyCharm | **shift.gg DataGrip** | Prints a checked SQLite query to run in DataGrip |
-| PyCharm | **shift.gg Qodana** | Scans a copy of the Python source with Qodana in Docker |
-| PyCharm | **shift.gg Local** | Opens the match picker for authorized team members |
-| WebStorm | **shift.gg Web Tests** | Runs the TypeScript tests |
-| WebStorm | **shift.gg Web Build** | Builds the offline page |
-
-## Methodology
+## METHODOLOGY
 
 **The problem.** A coach can see that a team's utility looks different. Finding the rounds that prove it, and knowing whether ten rounds are enough to act on, takes much longer.
 
@@ -170,7 +117,7 @@ Every review must match the [review schema](schema/review.json) before it opens.
 
 </details>
 
-## Run from source
+## RUN FROM SOURCE
 
 You need [Python 3.12](https://www.python.org/downloads/) and [Node.js 24](https://nodejs.org/).
 
@@ -186,23 +133,7 @@ python -m scout.serve --demo
 | Run every fictional check | `python tools/verify.py`, after the [setup steps](SETUP.md#check-the-project) |
 | Open licensed match data as a registered team member | [Authorized inputs](SETUP.md#get-the-authorized-inputs) |
 
-**Match data is not included.** Judges and other coaches use the fictional example. Licensed files stay on the team member's computer, and the app sends nothing to AI services.
-
-## Find your way around
-
-| Path | What is inside |
-| --- | --- |
-| [`web/`](web) | The interface, in React and TypeScript |
-| [`scout/`](scout) | The importer and local service, in Python |
-| [`desktop/`](desktop) | The desktop window, in Electron |
-| [`schema/`](schema) | The format every review must match |
-| [`tests/`](tests) and [`web/tests/`](web/tests) | Checks on generated and fictional matches |
-| [`tools/`](tools) | Verification, packaging and source checks |
-| [`.run/`](.run) | Shared JetBrains run configurations |
-| [AI_SHOWCASE.md](AI_SHOWCASE.md) | How AI and JetBrains tools shaped the project |
-| [AGENTS.md](AGENTS.md) | Rules for data, assets and contributions |
-
-## Credits and license
+## LICENSE
 
 | Item | Source |
 | --- | --- |
