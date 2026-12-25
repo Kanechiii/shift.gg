@@ -1,0 +1,51 @@
+{
+  "name": "shift-gg",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Review completed VALORANT matches as a team",
+  "author": "shift.gg team",
+  "license": "MIT",
+  "homepage": "https://cloud9.devpost.com/",
+  "desktopName": "shift-gg.desktop",
+  "main": "main.cjs",
+  "scripts": {
+    "pack": "electron-builder --publish never"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "26.18.0"
+  },
+  "build": {
+    "appId": "app.shiftgg.review",
+    "productName": "shift.gg",
+    "copyright": "MIT License",
+    "npmRebuild": false,
+    "publish": null,
+    "artifactName": "shift.gg-${version}-${os}-${arch}.${ext}",
+    "directories": { "output": "../build/desktop/packages" },
+    "files": ["main.cjs"],
+    "extraResources": [
+      { "from": "../build/desktop/backend/shift-gg-backend", "to": "backend" },
+      { "from": "../build/desktop/licenses", "to": "licenses" }
+    ],
+    "win": { "target": ["nsis", "zip"], "icon": "icon.png" },
+    "nsis": { "oneClick": true, "perMachine": false, "deleteAppDataOnUninstall": true },
+    "mac": {
+      "target": ["dmg"],
+      "icon": "icon.png",
+      "category": "public.app-category.sports",
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false
+    },
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "icon": "icon.png",
+      "category": "Sports",
+      "executableName": "shift-gg",
+      "maintainer": "shift.gg team",
+      "syncDesktopName": true
+    },
+    "deb": { "compression": "gz" }
+  }
+}

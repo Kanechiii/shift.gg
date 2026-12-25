@@ -43,6 +43,10 @@ Hover or focus a portrait to identify the agent. The tooltip also shows when and
 
 Tab enters the map once. Arrow keys cycle through visible casts. Home and End jump to the first and last. Enter or Space moves the area when selection is available. Cast details appear beside the portrait when space allows. On narrow or crowded maps and while zoomed, the readout stays below the map with the visible count and zoom controls. Press Escape on a focused cast to dismiss its details. Fit map restores all points.
 
+## Install the desktop app
+
+Packages for Windows, macOS and Linux open the fictional example without Python, Node.js or a browser. See [Desktop packages](docs/desktop.md) for installing, first-launch warnings and building.
+
 ## Use the authorized local data
 
 From a configured environment, check the four-match reference with `python -m scout.preflight`. Run `python -m scout.serve` to launch the picker. The picker reads the series and game indexes before opening any compressed match files. Choose one event, team and patch, then one to eight completed matches. The limit keeps the local workload small. Canceling a selection preserves the current review. A failed import never substitutes the fictional example.
