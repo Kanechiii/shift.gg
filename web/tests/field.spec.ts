@@ -40,7 +40,7 @@ test('each cutaway contains every located cast on both fictional teams', async (
         return [...round.casts, ...home.casts, ...away.casts].flatMap((c) => (c.point ? [c.point] : []))
       })
     expect(casts.length).toBeGreaterThan(0)
-    const outside = await page.locator('.peekDeck clipPath path').evaluate((el, points) => {
+    const outside = await page.locator('.arena .peekDeck clipPath path').evaluate((el, points) => {
       const floor = el as SVGPathElement
       const deck = floor.closest<SVGGElement>('.peekDeck')!
       const camera = deck.closest<SVGGElement>('.camera')!

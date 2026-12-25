@@ -136,7 +136,7 @@ test('a named zone opens its own rounds independently of the comparison radius',
   await expect(sites.getByRole('button').first()).toBeVisible()
   await sites.getByRole('button', { name: 'Site A 24' }).click()
   await expect(page.getByTestId('evidence-count')).toHaveText('24 rounds')
-  await expect(page.locator('.eRow.row').first()).toContainText('Site A')
+  await expect(page.locator('.roundCard').first()).toContainText('Site A')
   await page.getByRole('button', { name: 'Clear evidence group, Site A' }).click()
   await page.getByRole('button', { name: 'Latest game, 10 casts' }).click()
   await sites.getByRole('button', { name: 'Site A 3' }).click()

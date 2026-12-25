@@ -22,13 +22,10 @@ test('hover and keyboard reveal context without changing the sample or marks', a
   await expect(peek).toHaveCount(0)
   const marked = page.getByLabel('Mark round').first()
   await page.getByLabel('Side', { exact: true }).selectOption('attacker')
-  const detail = page.locator('.row .roundFacts').first()
-  await detail.focus()
-  await expect(peek).toContainText('loadout')
-  await expect(detail).toContainText(/Plant|No plant/)
-  await page.keyboard.press('Escape')
-  await expect(detail).toBeFocused()
-  await expect(peek).toHaveCount(0)
+  const face = page.locator('.roundFace').nth(2)
+  await face.press('Enter')
+  await expect(page.locator('.roundPane')).toContainText(/Round 14.*Team loadout[\d,]+.*Spike(Plant|No plant)/s)
+  await expect(face).toBeFocused()
   await expect(marked).not.toBeChecked()
   await marked.check()
   await expect(page.locator('header .brief b')).toHaveText('1')
@@ -55,10 +52,10 @@ test('hovered portraits preserve badge and face strokes and keyboard focus', asy
   await expect(page.locator('.reticle')).toBeVisible()
 })
 
-test('tapped details stay in the viewport and do not select the row', async ({ browser }) => {
+test('tapped details stay in the viewport and do not mark a round', async ({ browser }) => {
   const page = await browser.newPage({ hasTouch: true, viewport: { width: 320, height: 740 } })
   await page.goto('/')
-  for (const button of ['.scope .team', '.scope .patch', '.scope .range', '.row .roundFacts']) {
+  for (const button of ['.scope .team', '.scope .patch', '.scope .range']) {
     const target = page.locator(button).first()
     await target.tap()
     const tip = page.getByRole('tooltip')
@@ -124,14 +121,12 @@ test('touch previews a portrait before placing the manual area', async ({ browse
   await page.close()
 })
 
-test('reading the popover cannot mark the round behind it', async ({ page }) => {
+test('opening a round never marks it', async ({ page }) => {
   await page.goto('/')
-  const row = page.locator('.row').first()
-  const mark = row.getByRole('checkbox')
-  await row.locator('.roundFacts').hover()
-  await page.getByRole('tooltip').click()
-  await expect(mark).not.toBeChecked()
-  await page.keyboard.press('Escape')
-  await row.locator('.roundCode').click()
-  await expect(mark).toBeChecked()
+  const row = page.locator('.roundCard').nth(1)
+  await row.locator('.roundFace').click()
+  await expect(row.locator('.roundFace')).toHaveAttribute('aria-pressed', 'true')
+  await expect(row.getByRole('checkbox')).not.toBeChecked()
+  await page.locator('.roundPane').getByRole('button', { name: 'Add to brief' }).click()
+  await expect(row.getByRole('checkbox')).toBeChecked()
 })

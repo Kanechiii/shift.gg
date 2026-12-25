@@ -123,11 +123,6 @@
   color: var(--sg-data-focus);
   font-size: 12px;
 }
-@media (max-width: 600px) {
-  .topics button:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-  }
-}
 .periodReport {
   width: 100%;
   border-collapse: collapse;

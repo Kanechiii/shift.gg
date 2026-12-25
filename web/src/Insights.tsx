@@ -1,6 +1,8 @@
+import { useId, useRef, useState, type CSSProperties } from 'react'
 import { Fold } from './Fold'
-import { topics, type Topic, type Finding, type Link } from './questions'
-import { Timer, MessagesSquare, ChartColumn } from 'lucide-react'
+import { glide } from './reflow'
+import { topicDecks, topics, type Topic, type Finding, type Link } from './questions'
+import { Timer, MessagesSquare, ChartColumn, RotateCw } from 'lucide-react'
 import { pct, date, title, sideNames, ShareRing } from './Panels'
 import { gameKey, type Summary, type Match, type Filters } from './analyze'
 import type { timing, profile } from './scouting'
@@ -122,45 +124,77 @@ export function Possession({
   )
 }
 
+// The selected question also prints in the brief, so the deck and the open card both follow it.
 export function ReviewQuestions({
   topic,
   choose,
-  finding,
+  findings,
   open,
 }: {
   topic: Topic
   choose: (topic: Topic) => void
-  finding: Finding
+  findings: Record<Topic, Finding>
   open: (link: Link) => void
 }) {
-  const { answer, advice, link } = finding
+  const [closed, setClosed] = useState<Topic | null>(null)
+  const id = useId()
+  const deck = useRef<HTMLDivElement>(null)
+  const [label, cards] = topicDecks.find(([, list]) => list.includes(topic))!
+  function turn(key: Topic, show: boolean) {
+    setClosed(show ? null : key)
+    if (key !== topic) choose(key)
+    // The pressed side turns away. Keep the keyboard on the side that faces the reader.
+    requestAnimationFrame(() => {
+      const card = deck.current?.querySelector<HTMLElement>('[data-topic="' + key + '"]')
+      card?.querySelector<HTMLElement>(show ? '.flashTitle' : '.flashFront')?.focus({ preventScroll: true })
+      card?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: glide() })
+    })
+  }
   return (
     <section id="reviewDetails" tabIndex={-1} className="card guidance" aria-label="Review questions">
-      <div>
+      <div className="guideHead">
         <h2>
           <MessagesSquare />
           Review questions
         </h2>
-      </div>
-      <div className="topics">
-        {(Object.keys(topics) as Topic[]).map((key) => (
-          <button key={key} aria-pressed={topic === key} onClick={() => choose(key)}>
-            {topics[key]}
-          </button>
-        ))}
-      </div>
-      <div className="finding">
-        <div aria-live="polite" aria-atomic="true">
-          <div key={topic} className="findingCopy">
-            <strong>{answer}</strong>
-            <p>{advice}</p>
-          </div>
+        <div className="topicDecks" role="group" aria-label="Question decks">
+          {topicDecks.map(([name, list]) => (
+            <button key={name} aria-pressed={name === label} onClick={() => {
+              if (name === label) return
+              setClosed(null)
+              choose(list[0])
+            }}>{name}</button>
+          ))}
         </div>
-        {link && (
-          <button className="matches" onClick={() => open(link)}>
-            {link.label}
-          </button>
-        )}
+      </div>
+      <div className="topics" ref={deck} key={label}>
+        {cards.map((key, i) => {
+          const shown = key === topic && closed !== key
+          const { answer, advice, link } = findings[key]
+          return (
+            <article key={key} className="flashcard" data-topic={key} data-open={shown || undefined}
+              style={{ '--i': i } as CSSProperties}>
+              <div className="flashTurn">
+                <button className="flashFront" aria-expanded={shown} inert={shown} onClick={() => turn(key, true)}>
+                  <span>{topics[key]}</span>
+                  <RotateCw aria-hidden="true" />
+                </button>
+                <div className={shown ? 'flashBack finding' : 'flashBack'} inert={!shown}>
+                  <button className="flashTitle" aria-expanded={shown} aria-describedby={id + key}
+                    onClick={() => turn(key, false)}>
+                    <span>{topics[key]}</span>
+                    <RotateCw aria-hidden="true" />
+                  </button>
+                  <div id={id + key}>
+                    <strong>{answer}</strong>
+                    <p>{advice}</p>
+                  </div>
+                  {link && <button className="matches" onClick={() => open(link)}>{link.label}</button>}
+                </div>
+              </div>
+            </article>
+          )
+        })}
       </div>
     </section>
   )

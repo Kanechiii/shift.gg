@@ -35,8 +35,7 @@ export function Detail({ className, children, detail }: Props) {
       const x = rect.left + (rect.width - tip.offsetWidth) / 2
       const below = rect.bottom + 8
       const above = rect.top - tip.offsetHeight - 8
-      const preferAbove = button.closest('.row') && above > 110
-      const y = preferAbove || below + tip.offsetHeight > clientHeight - 8 ? above : below
+      const y = below + tip.offsetHeight > clientHeight - 8 ? above : below
       tip.style.left = Math.max(8, Math.min(x, clientWidth - tip.offsetWidth - 8)) + 'px'
       tip.style.top = Math.max(8, y) + 'px'
       if (rect.bottom < 0 || rect.top > clientHeight) close()

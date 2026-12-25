@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, KeyboardEvent, ReactNode } from 'react'
 import {
   Activity,
+  ArrowDownUp,
   ArrowUp,
   Bookmark,
   ChartNoAxesCombined,
@@ -33,17 +34,18 @@ import {
   TriangleAlert,
   X,
 } from 'lucide-react'
-import { distance, abilities, analyze, defaults, gameKey, perspective, pool, selected, uniq } from './analyze'
+import { abilities, analyze, defaults, gameKey, perspective, pool, selected, uniq } from './analyze'
 import type { Filters, Match } from './analyze'
 import { Compare, Operator, Utility, PeriodReport, date, title, takeaway, sideNames } from './Panels'
 import { periodLabels, splitGames, type Period } from './periods'
 import { contrast, practice } from './contrast'
 import type { Review, Round, Side } from './model'
-import { overview, timing, profile, facts, roundFacts, type EvidenceGroup } from './scouting'
+import { overview, timing, profile, facts, type EvidenceGroup } from './scouting'
 import { Loadouts, LoadoutBrief, PracticeTopic, PracticeBrief } from './Coaching'
 import { consistencyText, questions, reviewFocus, topics, type Topic } from './questions'
 import { CastTiming, Possession, ReviewQuestions } from './Insights'
 import { TeamOverview } from './Overview'
+import { arrange, GameStrip, inventoryLabels, nextPage, orders, RoundDeck, type Order } from './Rounds'
 import { JumpMenu } from './JumpMenu'
 
 const viewIcons = { Team: ChartNoAxesCombined, Utility: Layers3, Operator: Crosshair, Compare: GitCompareArrows }
@@ -95,7 +97,9 @@ const headings = {
   Operator: 'Operator profile',
   Compare: 'Compare utility',
 }
-const labels = { with: 'With Operator', without: 'Without Operator', unknown: 'Unknown inventory' }
+const labels = inventoryLabels
+// Two games fill the height of the round preview on wide screens. A phone starts with one.
+const pageSize = () => (matchMedia('(max-width: 760px)').matches ? 12 : 24)
 const inventoryStates = Object.entries(labels)
 function Select({
   name,
@@ -134,26 +138,6 @@ export function Mark() {
     </svg>
   )
 }
-function RoundFacts({ round }: { round: Round }) {
-  const { result, plant, loadout } = roundFacts(round)
-  return (
-    <Detail className="roundFacts" detail={
-      <>
-        <b>Round {round.number} on {title(round.map)}</b>
-        <span>{sideNames[round.side]} on {date(round.date, true)}</span>
-        <span>{round.loadout == null ? 'Team loadout unavailable' : 'Team loadout at buy end'}
-          {round.loadout != null && <strong>{round.loadout.toLocaleString('en-US')}</strong>}
-        </span>
-        <span>{labels[round.inventory]}</span>
-      </>
-    }>
-      <b data-result={round.won ?? undefined}>{result}</b>
-      {plant && <span>{plant}</span>}
-      <span>{loadout}</span>
-    </Detail>
-  )
-}
-
 // The title bar and action footer stay fixed while only the body scrolls, so Close and the primary
 // action remain reachable in long content and focused body content is never covered.
 function Modal({
@@ -226,8 +210,9 @@ export function ReviewPage({
   const [period, setPeriod] = useState<Period>('all')
   const [timeBand, setTimeBand] = useState<number | null>(null)
   const [group, setGroup] = useState<EvidenceGroup | null>(null)
-  const [limit, setLimit] = useState(10)
+  const [limit, setLimit] = useState(0)
   const [markedOnly, setMarkedOnly] = useState(false)
+  const [order, setOrder] = useState<Order>('date')
   const workspace = useRef<HTMLElement>(null)
   useReflow(workspace, mode + (pinned ? '-pinned' : ''))
   const views = useRef<HTMLElement>(null)
@@ -298,7 +283,7 @@ export function ReviewPage({
     setState(type)
     setInv(stock)
     setGame(m ? gameKey(m) : '')
-    setLimit(10)
+    setLimit(0)
     if (scroll) jump('#roundEvidence')
   }
   function selectView(name: Mode) {
@@ -349,14 +334,17 @@ export function ReviewPage({
   const narrowed =
     markedOnly || game !== '' || state !== 'All' || inv !== 'All' ||
     period !== 'all' || group !== null || timeBand !== null
-  const filtered = visible.filter(
+  // The game cards count every other filter, so each one previews what choosing it will show.
+  const offered = visible.filter(
     ({ round: r, state: what }) =>
       (!markedOnly || selectedKeys.includes(r.key)) &&
-      (!game || game === gameKey(r)) &&
       (state === 'All' || state === what) &&
       (inv === 'All' || r.inventory === inv),
   )
-  const activeGame = s.matches.find((m) => gameKey(m) === game)
+  const sorting = order === 'distance' && !s.center ? 'date' : order
+  const filtered = arrange(game ? offered.filter((e) => gameKey(e.round) === game) : offered, sorting, s.center)
+  // Zero means the first page. The first page depends on the games left after filtering.
+  const visibleRounds = limit || nextPage(filtered, sorting, 0, pageSize())
   const marked = useMemo(() => s.rows.filter((e) => selectedKeys.includes(e.round.key)), [s, selectedKeys])
   function toggle(key: string) {
     const removing = selectedKeys.includes(key)
@@ -648,7 +636,7 @@ export function ReviewPage({
         <ReviewQuestions
           topic={topic}
           choose={setTopic}
-          finding={findings[topic]}
+          findings={findings}
           open={({ game, state, band, group }) => {
             if (group) return inspectGroup(group)
             if (mode === 'Utility' && topic === 'variation') return inspectPeriod('latest', state, true)
@@ -668,10 +656,6 @@ export function ReviewPage({
                 {filtered.length} {filtered.length === 1 ? 'round' : 'rounds'}
               </small>
             </h2>
-            <p className="evHint">
-              {sideNames[f.side]} on {title(f.map)}.{' '}
-              {marked.length ? marked.length + ' marked in brief' : 'Mark rounds to add them to the brief.'}
-            </p>
           </div>
           <div className="filters">
             {period !== 'all' && (
@@ -695,12 +679,6 @@ export function ReviewPage({
                 <X size={15} />
               </button>
             )}
-            {game && (
-              <button className="matches" onClick={() => setGame('')}>
-                {date(activeGame?.date ?? 'Undated')}
-                {activeGame?.suffix} <X size={15} />
-              </button>
-            )}
             <Select
               name="Evidence type"
               value={state}
@@ -714,7 +692,7 @@ export function ReviewPage({
               ]}
               onChange={(v) => {
                 setState(v)
-                setLimit(10)
+                setLimit(0)
               }}
               icon={<SlidersHorizontal />}
             />
@@ -724,91 +702,57 @@ export function ReviewPage({
               options={[['All', 'Any inventory'], ...inventoryStates]}
               onChange={(v) => {
                 setInv(v)
-                setLimit(10)
+                setLimit(0)
               }}
             />
+            <Select
+              name="Sort rounds"
+              value={sorting}
+              options={orders.filter(([key]) => key !== 'distance' || s.center)}
+              onChange={(v) => {
+                setOrder(v as Order)
+                setLimit(0)
+              }}
+              icon={<ArrowDownUp />}
+            />
+            <button
+              className="toggle"
+              aria-pressed={markedOnly}
+              disabled={!marked.length}
+              onClick={() => {
+                setMarkedOnly(!markedOnly)
+                setLimit(0)
+              }}
+            >
+              <Bookmark size={15} /> Marked only {marked.length > 0 && <b>{marked.length}</b>}
+            </button>
+            {narrowed && (
+              <button className="toggle" aria-label="Clear evidence filters" onClick={() => inspect()}>
+                <RotateCcw size={14} /> Clear
+              </button>
+            )}
           </div>
         </div>
-        <div className="evidenceActions">
-          <button
-            aria-pressed={markedOnly}
-            disabled={!marked.length}
-            onClick={() => {
-              setMarkedOnly(!markedOnly)
-              setLimit(10)
-            }}
-          >
-            <Bookmark size={15} /> Marked only
-          </button>
-          {narrowed && (
-            <button aria-label="Clear evidence filters" onClick={() => inspect()}>
-              <RotateCcw size={14} /> Clear
-            </button>
-          )}
-          <button onClick={() => jump('.toolbar select')}>
-            <ArrowUp size={15} /> Back to filters
-          </button>
-        </div>
+        <GameStrip s={s} shown={offered} game={game} choose={(key) => { setGame(key); setLimit(0) }} />
         {excluded.length > 0 && (
           <div className="exclusions">
             Excluded from coverage, {excluded.map(([k, v]) => k.replaceAll(' · ', ', ') + ' (' + v + ')').join(', ')}
           </div>
         )}
-        <div role="table" aria-labelledby="roundEvidence" className="evTable">
-        <div className="eRow eHead" role="row">
-          {['Mark', 'Match date', 'Round', 'Side', 'Inventory', 'Cast origin', 'Evidence'].map((name) => (
-            <span role="columnheader" key={name}>{name}</span>
-          ))}
-        </div>
-        {filtered.slice(0, limit).map(({ round: r, suffix, cast, state: what, reason }) => (
-          <div
-            className={'eRow row ' + (selectedKeys.includes(r.key) ? 'marked' : '')}
-            key={r.key}
-            role="row"
-            onClick={(e) => {
-              // React also bubbles clicks from the preview portalled to the document body.
-              const target = e.target
-              if (!(target instanceof Element) || !e.currentTarget.contains(target) || target.closest('button,input')) return
-              e.currentTarget.querySelector('input')?.click()
-            }}
-          >
-            <div role="cell" className="pick"><input
-              type="checkbox"
-              aria-label={`Mark round ${r.number} ${r.date}${suffix}, Side ${sideNames[r.side]}, Inventory ${labels[r.inventory]}, Cast origin ${what}`}
-              checked={selectedKeys.includes(r.key)}
-              onChange={() => {
-                toggle(r.key)
-                if (markedOnly) jump('#roundEvidence')
-              }}
-            /></div>
-            <b role="cell">
-              {date(r.date, true)}
-              {suffix}
-            </b>
-            <span role="cell" className="roundCode">R{String(r.number).padStart(2, '0')}</span>
-            <span role="cell">{sideNames[r.side]}</span>
-            <span role="cell">{labels[r.inventory]}</span>
-            <span role="cell">
-              <i
-                className={
-                  'dot ' + (what === 'Inside area' ? 'warm' : what === 'Elsewhere' ? 'cool' : 'neutral')
-                }
-              />
-              {!local && cast?.point ? (
-                <><span className="srOnly">{what}, </span>{callout(r.map, cast.point) ?? what}</>
-              ) : what}
-            </span>
-            <small role="cell">
-              <RoundFacts round={r} />
-              <span className="castFacts">
-                {reason && !(cast?.point && s.center) && <span>{reason.replaceAll(' · ', ', ')}</span>}
-                {cast?.point && <span>+{cast.second.toFixed(1)}s</span>}
-                {cast?.point && s.center && <span>{distance(cast.point, s.center).toFixed(1)} m from centre</span>}
-              </span>
-            </small>
-          </div>
-        ))}
-        </div>
+        <RoundDeck
+          key={JSON.stringify([game, state, inv, period, group?.label, timeBand, sorting, markedOnly, f.map, f.side, f.agent])}
+          rows={filtered}
+          s={s}
+          local={local}
+          order={sorting}
+          limit={visibleRounds}
+          reveal={(from) => setLimit(nextPage(filtered, sorting, from, pageSize()))}
+          selectedKeys={selectedKeys}
+          toggle={(key) => {
+            toggle(key)
+            if (markedOnly) jump('#roundEvidence')
+          }}
+        />
         {!filtered.length && (
           <p className="blank" role="status">
             {s.rows.length
@@ -816,24 +760,24 @@ export function ReviewPage({
               : 'No rounds for this side. Choose another side or map.'}
           </p>
         )}
-        {filtered.length > limit && (
-          <div className="evMore">
-            <span>
-              Showing {limit} of {filtered.length}
-            </span>
+        <div className="evMore">
+          {filtered.length > visibleRounds && (
             <button
               className="more"
               onClick={() => {
-                setLimit(limit + 10)
+                setLimit(nextPage(filtered, sorting, visibleRounds, pageSize()))
                 requestAnimationFrame(() => {
-                  workspace.current?.querySelectorAll<HTMLInputElement>('.row input')[limit]?.focus()
+                  workspace.current?.querySelectorAll<HTMLElement>('.roundFace')[visibleRounds]?.focus()
                 })
               }}
             >
               Show more rounds <ChevronDown size={15} />
             </button>
-          </div>
-        )}
+          )}
+          <button className="toggle" onClick={() => jump('.toolbar select')}>
+            <ArrowUp size={15} /> Back to filters
+          </button>
+        </div>
       </section>
     </>
   )
@@ -1167,7 +1111,8 @@ export function ReviewPage({
               </p>
               <h3>Follow the evidence</h3>
               <p>
-                Cast times start at the round boundary. Each question uses local calculations. Its button
+                Choose a game card to see its rounds, then open a round for its details. Turn a question card to
+                read its answer. Cast times start at the round boundary. Each question uses local calculations. Its button
                 opens the supporting rounds. The brief includes the selected question and your notes.
               </p>
               <h3>Prepare a review</h3>

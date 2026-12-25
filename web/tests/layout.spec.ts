@@ -1,14 +1,20 @@
 import { expect, test, type Page } from '@playwright/test'
+import { ask } from './ask'
 
 async function layout(page: Page, width: number) {
   const errors = await page.evaluate((w) => {
     const out: string[] = []
     if (document.documentElement.scrollWidth > w) out.push('page')
     for (const el of document.querySelectorAll<HTMLElement>(
-      'header,.card,.gridrow,.flowButtons,.finding,dialog,button,.evTitle,.topics,.trend,.periodRail,.periodOptions,.periodReport,.titleRow,.scope,.eRow,.filters,.plot,.practiceRounds,.loadoutRate',
+      'header,.card,.gridrow,.flowButtons,.finding,dialog,button,.evTitle,.topicDecks,.trend,.periodRail,.periodOptions,.periodReport,.titleRow,.scope,.roundCard,.roundDeck,.roundPane,.filters,.plot,.practiceRounds,.loadoutRate',
     )) {
       const b = el.getBoundingClientRect()
       if (!b.width || !b.height) continue
+      // Game cards and phone flashcards scroll sideways on purpose. Their contents must still fit.
+      if (el.closest('.gameStrip, .topics')) {
+        if (el.scrollWidth > el.clientWidth + 2) out.push('scrolled ' + el.className)
+        continue
+      }
       if (b.left < -1 || b.right > w + 1 || el.scrollWidth > el.clientWidth + 2)
         out.push((el.className || el.tagName) + ' ' + el.clientWidth + '/' + el.scrollWidth)
     }
@@ -33,17 +39,17 @@ for (const width of [320, 375, 440, 600, 760, 761, 820, 900, 981, 1024, 1280, 14
         await layout(page, width)
         await page.getByRole('button', { name: 'Open practice pair' }).click()
         await layout(page, width)
-        await page.getByRole('button', { name: 'How did loadouts compare?' }).click()
+        await ask(page, 'How did loadouts compare?')
         await page.getByRole('button', { name: 'Check known inventory' }).click()
         await expect(page.getByTestId('evidence-count')).toHaveText('42 rounds')
         await layout(page, width)
         await page.getByRole('button', { name: /^Latest game, 10 casts$/ }).click()
-        await page.getByRole('button', { name: 'Outside the earlier range?' }).click()
+        await ask(page, 'Outside the earlier range?')
         await layout(page, width)
         await page.getByRole('button', { name: 'Inspect 7 exceptions' }).click()
         await expect(page.getByTestId('evidence-count')).toHaveText('7 rounds')
         await layout(page, width)
-        await page.getByRole('button', { name: 'What changed?' }).click()
+        await ask(page, 'What changed?')
         await page.getByRole('button', { name: 'Review exceptions' }).click()
         await page.getByLabel('Inventory', { exact: true }).selectOption('unknown')
         await layout(page, width)
@@ -80,12 +86,15 @@ test('guide, origin legend, evidence filters, pagination and compare callouts wo
   const n = page.getByTestId('evidence-count')
   await page.getByRole('button', { name: /Within 5 m 24/ }).click()
   await expect(n).toHaveText('24 rounds')
-  await page.getByRole('button', { name: 'Show more rounds' }).click()
-  await expect(page.locator('.eRow.row')).toHaveCount(20)
+  await expect(page.locator('.roundCard')).toHaveCount(24)
   await page.getByRole('button', { name: /Beyond 5 m 16/ }).click()
   await expect(n).toHaveText('16 rounds')
   await page.getByRole('button', { name: 'Review rounds' }).click()
   await expect(n).toHaveText('44 rounds')
+  await expect(page.locator('.roundCard')).toHaveCount(22)
+  await page.getByRole('button', { name: 'Show more rounds' }).click()
+  await expect(page.locator('.roundCard')).toHaveCount(44)
+  await expect(page.locator('.roundFace').nth(22)).toBeFocused()
   await page.getByRole('button', { name: 'Compare', exact: true }).click()
   await page.getByRole('button', { name: '2 unknown', exact: true }).click()
   await expect(n).toHaveText('2 rounds')
@@ -100,6 +109,6 @@ test('guide, origin legend, evidence filters, pagination and compare callouts wo
   await expect(n).toHaveText('8 rounds')
   await group.getByRole('button', { name: /Inspect Nov 2/ }).click()
   await expect(n).toHaveText('3 rounds')
-  await page.locator('.filters button').click()
+  await page.getByRole('button', { name: /^All rounds/ }).click()
   await expect(n).toHaveText('14 rounds')
 })

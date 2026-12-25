@@ -9,7 +9,7 @@ export const glide = (): ScrollBehavior => (stillMotion() ? 'auto' : 'smooth')
 const groups = [
   '.scope', '.toolbar > .select', '.reset', '.lineups', '.jumpLinks',
   '.mapCard', '.insight', '.teamTotals', '.winChart', '.history', '.op', '.group', '.flowButtons', '.practiceTopic',
-  '.topics', '.finding', '.evidenceActions',
+  '.topics', '.gameStrip', '.roundPane',
 ].join(',')
 type Position = { left: number; top: number; width: number; height: number }
 function position(el: HTMLElement): Position {

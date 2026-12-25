@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { finishReflow } from './reflow'
+import { ask } from './ask'
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
@@ -44,14 +45,14 @@ test('Operator results and per-game history lead back to the correct evidence', 
   await expect(panel).toContainText('Meridian on Defense')
   await panel.getByRole('button', { name: /^Show rounds with Operator 50% won 7 of 14/i }).click()
   await expect(page.getByLabel('Inventory', { exact: true })).toHaveValue('with')
-  await expect(page.locator('.eRow.row').first()).toContainText(/Won|Lost/)
-  await expect(page.locator('.eRow.row').first()).toContainText('loadout')
+  await expect(page.locator('.roundCard').first()).toContainText(/Won|Lost/)
+  await expect(page.locator('.roundPane')).toContainText(/Team loadout[\d,]+/)
   await panel.getByRole('button', { name: /Review possession on Nov 2/ }).click()
   await expect(page.getByLabel('Inventory', { exact: true })).toHaveValue('All')
   await expect(page.getByTestId('evidence-count')).toHaveText('11 rounds')
   await page.getByLabel('Side', { exact: true }).selectOption('attacker')
   await expect(panel).toContainText('Meridian on Attack')
-  await expect(page.locator('.eRow.row').first()).toContainText(/Plant|No plant/)
+  await expect(page.locator('.roundPane')).toContainText(/Plant|No plant/)
   await expect(page.getByTestId('evidence-count')).toHaveText('44 rounds')
 })
 
@@ -63,11 +64,11 @@ test('coach questions change with the evidence and never send a request', async 
   await q.getByRole('button', { name: 'Review exceptions' }).click()
   await expect(page.getByTestId('evidence-count')).toHaveText('7 rounds')
   await expect(page.getByLabel('Evidence type')).toHaveValue('Elsewhere')
-  await q.getByRole('button', { name: 'When were casts recorded?' }).click()
+  await ask(page, 'When were casts recorded?')
   await expect(q).toContainText('24 of 40')
   await q.getByRole('button', { name: 'Review timing' }).click()
   await expect(page.getByTestId('evidence-count')).toHaveText('24 rounds')
-  await q.getByRole('button', { name: 'How did the groups compare?' }).click()
+  await ask(page, 'How did the groups compare?')
   await q.getByRole('button', { name: 'Review possession' }).click()
   const inventory = page.getByLabel('Inventory', { exact: true })
   await expect(inventory).toHaveValue('All')
@@ -76,7 +77,7 @@ test('coach questions change with the evidence and never send a request', async 
   await expect(page.getByTestId('evidence-count')).toHaveText('13 rounds')
   await inventory.selectOption('without')
   await expect(page.getByTestId('evidence-count')).toHaveText('25 rounds')
-  await q.getByRole('button', { name: 'What is missing?' }).click()
+  await ask(page, 'What is missing?')
   await q.getByRole('button', { name: 'Review gaps' }).click()
   await expect(page.getByTestId('evidence-count')).toHaveText('4 rounds')
   await page.getByRole('button', { name: '4 matches' }).click()
@@ -92,7 +93,7 @@ test('coach questions change with the evidence and never send a request', async 
 test('the brief carries team totals, chosen question, evidence, cautions and the coach note to paper', async ({
   page,
 }) => {
-  await page.getByRole('button', { name: 'When were casts recorded?' }).click()
+  await ask(page, 'When were casts recorded?')
   await page.getByRole('button', { name: 'Pair examples' }).click()
   const modal = page.getByRole('dialog')
   const paper = page.getByTestId('print')
@@ -135,7 +136,7 @@ test('game history opens just that side and keeps the full analysis sample', asy
   await expect(page.getByLabel('Side', { exact: true })).toHaveValue('defender')
   await expect(page.getByTestId('evidence-count')).toHaveText('11 rounds')
   await expect(page.getByRole('heading', { name: /Round evidence/ })).toBeFocused()
-  await expect(page.locator('.row').first()).toContainText('Nov 2')
+  await expect(page.locator('.roundCard').first()).toContainText('Nov 2')
   await expect(page.getByRole('button', { name: '4 matches' })).toBeVisible()
   await page.getByRole('button', { name: 'Clear evidence filters' }).click()
   await expect(page.getByTestId('evidence-count')).toHaveText('44 rounds')

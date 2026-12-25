@@ -533,8 +533,7 @@
 }
 
 /* In-page navigation follows the same reading order on narrow and wide screens. */
-.jumpLinks,
-.evidenceActions {
+.jumpLinks {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -544,11 +543,7 @@
   margin-left: auto;
   grid-column: 1 / -1;
 }
-.evidenceActions {
-  padding: 0 clamp(12px, 2vw, 22px) 12px;
-}
 .jumpLinks button,
-.evidenceActions button,
 .historyLinks button {
   min-height: 36px;
   padding: 0 10px;
@@ -564,17 +559,9 @@
   font-weight: 600;
 }
 .jumpLinks button:hover,
-.historyLinks button:hover,
-.evidenceActions button:hover:enabled,
-.evidenceActions [aria-pressed='true'] {
+.historyLinks button:hover {
   background: var(--sg-selected);
   color: var(--sg-interactive-hover);
-}
-.evidenceActions [aria-pressed='true'] svg {
-  fill: currentColor;
-}
-.evidenceActions button:last-child {
-  margin-left: auto;
 }
 .historyGame .historyLinks {
   flex-wrap: wrap;
@@ -593,9 +580,6 @@
   gap: var(--sg-space-3);
   flex-wrap: wrap;
 }
-.evHint {
-  overflow-wrap: anywhere;
-}
 .filters {
   max-width: 100%;
 }
@@ -613,8 +597,7 @@
 }
 @media (max-width: 560px) {
   .jumpLinks button,
-  .historyLinks button,
-  .evidenceActions button {
+  .historyLinks button {
     min-height: 40px;
     font-size: var(--sg-type-meta);
     padding: 0 6px;
@@ -754,8 +737,7 @@ dialog .markedRound {
   .contours svg {
     animation: sg-drift var(--sg-duration-trace) var(--sg-ease-glide);
   }
-  .reviewCover h1,
-  .findingCopy {
+  .reviewCover h1 {
     animation: sg-settle var(--sg-duration-glide) var(--sg-ease-glide);
   }
   .brief b:not(.empty) {

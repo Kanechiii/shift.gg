@@ -149,7 +149,4 @@
   @media (max-width: 760px) {
     nav button:is(:focus-visible, :hover) svg { transform: translateY(-2px); }
   }
-  .row.marked .roundCode {
-    animation: sg-count var(--sg-duration-glide) var(--sg-ease-glide);
-  }
 }

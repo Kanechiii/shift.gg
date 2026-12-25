@@ -26,6 +26,12 @@ export const topics = {
   quality: 'What is missing?',
 }
 export type Topic = keyof typeof topics
+// Three short decks in reading order. Every question belongs to exactly one.
+export const topicDecks: [string, Topic[]][] = [
+  ['Change', ['area', 'variation', 'counter', 'sensitivity']],
+  ['Strength', ['confidence', 'quality', 'consistency', 'matches']],
+  ['Practice', ['priority', 'timing', 'inventory', 'loadout']],
+]
 export type Link = {
   label: string
   game?: Match

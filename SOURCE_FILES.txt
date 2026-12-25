@@ -70,6 +70,7 @@ web/src/Overview.tsx
 web/src/Panels.tsx
 web/src/Plot.tsx
 web/src/Review.tsx
+web/src/Rounds.tsx
 web/src/Samples.tsx
 web/src/ThemeToggle.tsx
 web/src/WinChart.tsx
@@ -77,6 +78,7 @@ web/src/agents.webp
 web/src/analyze.test.ts
 web/src/analyze.ts
 web/src/atlas.webp
+web/src/cards.css
 web/src/coaching.css
 web/src/coaching.test.ts
 web/src/contrast.test.ts
@@ -105,6 +107,7 @@ web/src/questions.ts
 web/src/reference.test.ts
 web/src/reflow.ts
 web/src/review.css
+web/src/rounds.test.ts
 web/src/schema.test.ts
 web/src/scouting.css
 web/src/scouting.test.ts
@@ -117,6 +120,7 @@ web/src/tokens.css
 web/src/zero.woff
 web/src/zones.ts
 web/tests/access.spec.ts
+web/tests/ask.ts
 web/tests/coaching.spec.ts
 web/tests/design.spec.ts
 web/tests/details.spec.ts
@@ -134,6 +138,7 @@ web/tests/reference.ts
 web/tests/reflow.ts
 web/tests/rendering.spec.ts
 web/tests/review.spec.ts
+web/tests/rounds.spec.ts
 web/tests/scouting.spec.ts
 web/tests/shell.spec.ts
 web/tests/tactical.spec.ts

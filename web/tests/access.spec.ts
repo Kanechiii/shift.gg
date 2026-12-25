@@ -121,7 +121,7 @@ test('same-day sessions stay distinct in charts, evidence and print', async ({ p
   for (let i = 0; i < 2; i++) {
     await inspect.nth(i).click()
     await expect(page.getByTestId('evidence-count')).toHaveText('1 round')
-    await expect(page.locator('.eRow.row')).toContainText('G' + (i + 1))
+    await expect(page.locator('.roundCard')).toContainText('G' + (i + 1))
     await page.getByLabel('Mark round').first().check()
   }
   const marked = page.getByTestId('print').getByTestId('marked-round')

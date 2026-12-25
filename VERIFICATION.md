@@ -30,13 +30,21 @@ The suite checks that timed animations settle, selection stays consistent, dialo
 
 ### Design audit checks
 
-`web/tests/design.spec.ts` holds twelve checks from an audit of the redesigned dashboard. They failed on `a0bf418` before the fixes. They cover the disclaimer in every view, reduced motion including scripted effects, all twelve questions in view at five widths, table headings that never collide, focus after a zoom limit, phone target heights, folded phone sections, the finding above the map, the meaning of coral, the reload warning and the marked count in forced colors.
+`web/tests/design.spec.ts` holds twelve checks from an audit of the redesigned dashboard. They failed on `a0bf418` before the fixes. They cover the disclaimer in every view, reduced motion including scripted effects, all twelve questions within three decks at five widths, named round lists, focus after a zoom limit, phone target heights, folded phone sections, the finding above the map, the meaning of coral, the reload warning and the marked count in forced colors.
 
 ```powershell
 npm.cmd --prefix web run e2e -- tests/design.spec.ts
 ```
 
 These checks ran in Chromium only. Try a real phone, a screen reader, Firefox and Safari before release.
+
+### Round and question card checks
+
+`web/tests/rounds.spec.ts` checks that game cards follow the other filters, sorting keeps marks, the round preview matches the main map and flashcards turn with a keyboard. It also covers the phone sheet and sideways swipes in emulated Chromium. `web/src/rounds.test.ts` checks ordering, whole-game pages and the question decks.
+
+```powershell
+npm.cmd --prefix web run e2e -- tests/rounds.spec.ts
+```
 
 ## Previous baseline
 
