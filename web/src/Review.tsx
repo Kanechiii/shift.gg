@@ -20,7 +20,6 @@ import {
   GitCompareArrows,
   HelpCircle,
   History,
-  Info,
   Layers3,
   Map as MapIcon,
   MessagesSquare,
@@ -215,7 +214,7 @@ export function ReviewPage({
   const warningText = uniq(review.warnings).join(', ').replaceAll(' · ', ', ')
   const [pinned, setPinned] = useState(false)
   const [mode, setMode] = useState<Mode>('Utility')
-  const [dialog, setDialog] = useState<'' | 'help' | 'notice' | 'brief' | 'matches'>('')
+  const [dialog, setDialog] = useState<'' | 'help' | 'brief' | 'matches'>('')
   const [selectedKeys, mark] = useState<string[]>([])
   const [note, setNote] = useState('')
   const drafts = useRef(new Map<string, { keys: string[]; note: string }>())
@@ -904,10 +903,6 @@ export function ReviewPage({
                 </button>
               </div>
             )}
-            <button className="ghost policy" aria-label="Riot notice" aria-haspopup="dialog"
-              onClick={() => setDialog('notice')}>
-              <Info size={16} />Riot notice
-            </button>
           </div>
           <div data-hint="Switch theme">
             <ThemeToggle hint={false} />
@@ -1032,7 +1027,7 @@ export function ReviewPage({
       </main>
       {dialog && (
         <Modal
-          title={{ notice: 'Riot notice', brief: 'Review brief', help: 'Review guide', matches: 'Select matches' }[dialog]}
+          title={{ brief: 'Review brief', help: 'Review guide', matches: 'Select matches' }[dialog]}
           onClose={() => setDialog('')}
           footer={
             dialog === 'brief' ? (
@@ -1069,7 +1064,7 @@ export function ReviewPage({
             )
           }
         >
-          {dialog === 'notice' ? <Disclaimer /> : dialog === 'matches' ? (
+          {dialog === 'matches' ? (
             <>
               <p>
                 {team}, {source}

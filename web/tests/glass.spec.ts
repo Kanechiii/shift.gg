@@ -124,10 +124,10 @@ test('team marks, kit readouts and header actions follow selection', async ({ pa
   }
   await page.locator('header').getByRole('button', { name: 'Return to saved selection' }).click()
   await expect(page.getByLabel('Mark round').first()).toBeChecked()
-  await page.getByRole('button', { name: 'Riot notice' }).click()
-  await expect(page.getByRole('dialog')).toContainText("isn't endorsed by Riot Games")
+  await page.getByRole('button', { name: 'Review guide' }).click()
+  await expect(page.getByRole('dialog')).toBeVisible()
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('button', { name: 'Riot notice' })).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Review guide' })).toBeFocused()
 })
 
 test('a named zone opens its own rounds independently of the comparison radius', async ({ page }) => {

@@ -350,16 +350,12 @@
   .mapBar .zoom button { width: 44px; height: 44px; }
 }
 @media (max-width: 640px) {
-  .top :is(.help, .restore, .jumpTrigger, .themeToggle, .policy, .brief) { height: 44px; min-height: 44px; }
-  .top :is(.help, .restore, .jumpTrigger, .themeToggle) { width: 40px; min-width: 40px; }
+  .top :is(.help, .restore, .jumpTrigger, .themeToggle, .brief) { height: 44px; min-height: 44px; }
+  .top :is(.help, .restore, .jumpTrigger, .themeToggle) { width: 44px; min-width: 44px; }
 }
 @media (max-width: 900px) {
   .tacticalStage .jumpLinks { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
-@media (max-width: 474px) {
-  .top:has(.restore) :is(.help, .restore, .jumpTrigger, .themeToggle) { width: 31px; min-width: 31px; }
-}
 @media (max-width: 374px) {
   .mapBar .zoom button { width: 36px; }
-  .top :is(.help, .restore, .jumpTrigger, .themeToggle) { width: 31px; min-width: 31px; }
 }

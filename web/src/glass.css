@@ -496,17 +496,14 @@ main.frame .card.mapCard { background: var(--sg-surface-1); }
   border: 1px solid var(--sg-border-strong);
   color: var(--sg-text-secondary);
 }
-.reviewTools .policy { font-size: 13px; font-weight: 600; white-space: nowrap; gap: 5px; }
 .reviewTools .restore { color: var(--sg-interactive); background: var(--sg-selected); }
-.dialogBody footer { padding: 0; margin: 0; font-size: 15px; color: var(--sg-text); }
 .top .reviewTools [data-hint]:has(.restore)::after { right: -30px; }
 @media (max-width: 640px) {
   .top, .reviewTools { column-gap: 3px; }
   .top :is(.help, .restore, .jumpTrigger, .themeToggle) {
     width: 31px; min-width: 31px; height: 34px; min-height: 34px; padding: 0;
   }
-  .reviewTools .policy { min-height: 34px; padding-inline: 5px; font-size: 12px; }
-  .policy svg, .top .brief > svg { display: none; }
+  .top .brief > svg { display: none; }
   .top .brief { padding-inline: 5px; }
   .top:has(.restore) .briefName { display: none; }
   .top:has(.restore) .briefShort { display: inline; }
