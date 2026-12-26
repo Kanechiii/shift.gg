@@ -48,6 +48,7 @@ Open the **repository root** in each development IDE so it can discover the shar
 | PyCharm | shift.gg DataGrip | Validates the pinned fictional example and prints one read-only SQLite query |
 | WebStorm | shift.gg Web Tests | Runs Vitest once and excludes the private reference file |
 | WebStorm | shift.gg Web Build | Type-checks the app and builds the offline page |
+| WebStorm | shift.gg Review Checks | Builds the page and runs six focused Chromium checks on the fictional example |
 
 ### Reproduce the coaching check in PyCharm
 
@@ -87,7 +88,9 @@ A missing engine, unavailable image, failed run or invalid report is an incomple
 
 Select Node.js 24 and npm for this project. Run `npm.cmd --prefix web ci` once in PowerShell, or use `npm` on macOS and Linux. Use **shift.gg Web Tests** after an edit, then **shift.gg Web Build**. Open `web/dist/index.html` and confirm the fictional label. The standalone test run skips the Python integration check without an interpreter. **shift.gg Verify** supplies it.
 
-If WebStorm does not discover the [npm configurations](https://www.jetbrains.com/help/webstorm/run-debug-configuration-npm.html), run `npm --prefix web run test -- --run --exclude src/reference.test.ts` and `npm --prefix web run build` from the project root. Keep personal configuration changes local. The source guard checks the exact contents of the two WebStorm presets and the Review Lab, DataGrip and Qodana presets.
+For **shift.gg Review Checks**, install Chromium once with `npm --prefix web exec -- playwright install chromium`. Run the preset or `npm --prefix web run review`. Playwright runs the six cases tagged `@review` covering the marked pair, missing positions, tied timing bands, selection color and label size at two widths. These cases also run in the full suite.
+
+If WebStorm does not discover the [npm configurations](https://www.jetbrains.com/help/webstorm/run-debug-configuration-npm.html), run `npm --prefix web run test -- --run --exclude src/reference.test.ts` and `npm --prefix web run build` from the project root. Keep personal configuration changes local. The source guard checks the exact contents of the three WebStorm presets and the Review Lab, DataGrip and Qodana presets.
 
 ### PyCharm and DataGrip
 
@@ -108,7 +111,8 @@ Four of the 44 rounds have no matching cast. Keep those rounds in the inventory 
 1. Open a clean application clone in PyCharm, with no licensed checkout, local logs or private environment variables available to the agent. Sign in with the JetBrains account that holds AI Ultimate.
 2. Under **Settings → Tools → AI Assistant → Project Settings**, select **Enable .aiignore**. Keep the supplied file. Turn off cloud code completion, next edit suggestions and third-party agents. These can ignore [file exclusions](https://www.jetbrains.com/help/ai-assistant/disable-ai-assistant.html). Keep [detailed code sharing](https://www.jetbrains.com/help/ai-assistant/how-we-handle-your-code-and-data.html) off.
 3. Use [Junie](https://junie.jetbrains.com/docs/junie-ide-plugin.html) in **Ask** mode on application source and fictional tests only. Leave Brave Mode off. Decline requests for commands, network access or external files. Reproduce any finding with a fictional test. Record only work you actually ran.
-4. Before using licensed inputs, close agent sessions. From the JetBrains AI widget choose **Disable AI Assistant → Disable for This Project**. Keep other agents and AI plugins off during the private review.
+4. For a second review, use the [project instructions](AGENTS.md#review-the-fictional-example-in-junie-or-jetbrains-air) with [Junie](https://junie.jetbrains.com/docs/guidelines-and-memory.html#agents-md) or an agent in [JetBrains Air](https://www.jetbrains.com/help/air/project-instructions.html) that reads the root `AGENTS.md`. Confirm which instructions the agent loaded. Keep it read-only and restrict it to the named fictional cases. Run **shift.gg Review Checks** yourself in [WebStorm](#webstorm) to check the results. The command works independently of either agent.
+5. Before using licensed inputs, close agent sessions. From the JetBrains AI widget choose **Disable AI Assistant → Disable for This Project**. Keep other agents and AI plugins off during the private review.
 
 ## Get the authorized inputs
 
@@ -163,7 +167,7 @@ shift.gg installs like any other app. It opens on the fictional example, needs n
 | macOS 13 or later, Apple silicon | `shift.gg-1.0.0-mac-arm64.dmg` | Open it and drag shift.gg to Applications |
 | macOS 13 or later, Intel | `shift.gg-1.0.0-mac-x64.dmg` | Same |
 | Ubuntu or Debian, x64 | `shift.gg-1.0.0-linux-amd64.deb` | `sudo apt install ./shift.gg-1.0.0-linux-amd64.deb` |
-| Other Linux, x64 | `shift.gg-1.0.0-linux-x86_64.AppImage` | Make it executable and run it. Some systems need FUSE 2. |
+| Other Linux, x64 | `shift.gg-linux-x64.zip` | Extract `shift.gg-1.0.0-linux-x86_64.AppImage`, make it executable and run it. Some systems need FUSE 2. |
 
 ### The first time you open it
 

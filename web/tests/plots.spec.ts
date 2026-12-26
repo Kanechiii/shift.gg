@@ -175,7 +175,7 @@ async function showRounds(page: import('@playwright/test').Page, rounds: unknown
   })
   await page.goto('/')
 }
-test('missing latest positions show unavailable and label earlier baseline in the brief', async ({
+test('missing latest positions show unavailable and label earlier baseline in the brief', { tag: '@review' }, async ({
   page,
 }) => {
   await sameDay(page, { missing: true })

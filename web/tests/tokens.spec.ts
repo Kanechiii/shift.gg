@@ -39,7 +39,7 @@ test('semantic design tokens are defined at the root', async ({ page }) => {
   expect(actual).toEqual(tokens)
 })
 
-test('interface selection uses interaction tokens instead of the analytical coral', async ({ page }) => {
+test('interface selection uses interaction tokens instead of the analytical coral', { tag: '@review' }, async ({ page }) => {
   const tab = page.getByRole('button', { name: 'Utility', exact: true })
   await expect(tab).toHaveAttribute('aria-pressed', 'true')
   expect(await tab.evaluate((el) => getComputedStyle(el, '::after').backgroundColor)).toBe(rgb('--sg-interactive'))
