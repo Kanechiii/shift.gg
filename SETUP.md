@@ -65,7 +65,7 @@ The lab never replaces a notebook. If you see the existing-file message, review 
 
 Open a pull request, including a draft, and select **Checks → Qodana Community for Python** under [Source guard](.github/workflows/guard.yml). GitHub provides Docker on its Ubuntu runner. You can skip the local Docker setup below. The job runs again when you push to the PR branch.
 
-The runner checks the Git history, pulls a pinned JetBrains image and runs [the launcher](tools/qodana.py). It copies the approved Python modules in `scout/` and `tools/` and the [inspection profile](tools/shift.gg.xml) into a disposable project. The scanner has no network access. The job prints a finding count and at most 20 source locations with rule IDs. It discards the report and uses no Qodana Cloud token. A missing report, failed analysis or reported finding fails the check. A skipped job on a push alone does not count as a scan.
+The runner checks the Git history, pulls a pinned JetBrains image and runs [the launcher](tools/qodana.py). It copies the approved Python modules in `scout/` and `tools/` and the [inspection profile](tools/shift.gg.xml) into a disposable project. The image’s default CLI contacts Qodana Cloud for API versions at startup. To keep the scanner offline, the launcher invokes the bundled PyCharm executable with its Qodana plugin and the `qodana --air-gapped` command. The job prints a finding count and at most 20 source locations with rule IDs. It discards the report and uses no Qodana Cloud token. A missing report, failed analysis or reported finding fails the check. A skipped job on a push alone does not count as a scan.
 
 ### Optional local Qodana scan
 
@@ -223,7 +223,7 @@ The generated notebook passed format validation and ran at all four radii with a
 
 PyCharm Community 2022.3.3 inspected an isolated source copy. Its unbound-variable warning led to a failing input-error test. After the file-exists handler moved to the notebook writer, the regression passed and reinspection cleared that warning. Spelling, an existing XML alias and a redundant regular-expression escape remain. The IDE also warned about its package index and optional Zstandard skeleton.
 
-The [Qodana tests](tests/test_qodana.py) simulate Docker to check isolation, report validation, restricted output and cleanup. For a live result, open the Qodana job on the specific PR revision. The WebStorm commands and the SQLite driver checks below can run without the IDEs. They verify the workflow independently of any interactive session.
+The [Qodana tests](tests/test_qodana.py) simulate Docker to check isolation, report validation, restricted output and cleanup. For a live result, open the Qodana job on the specific PR revision. The WebStorm commands and the SQLite driver checks can run without the IDEs. They verify the workflow independently of any interactive session.
 
 ### Other development checks
 

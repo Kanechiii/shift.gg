@@ -14,7 +14,18 @@ def test_isolated_scan_uses_only_checked_python_and_the_profile(monkeypatch, cap
         assert command[1:3] == ['--host', qodana.ENDPOINT]
         assert '--pull=never' in command and '--network=none' in command
         assert qodana.IMAGE in command and '--rm' in command
-        assert not any(flag in command for flag in ('-e', '--env', '--env-file', '--apply-fixes'))
+        assert command[command.index('--entrypoint'):] == [
+            '--entrypoint', '/opt/idea/bin/pycharm', qodana.IMAGE, 'qodana',
+            '--config-dir', '/data/cache', '--air-gapped',
+            '--profile-path', '/data/project/tools/shift.gg.xml', '/data/project', '/data/results',
+        ]
+        assert [arg for arg in command if arg.startswith('--env')] == [
+            '--env=HOME=/tmp',
+            '--env=_JAVA_OPTIONS=-Duser.home=/tmp -Didea.system.path=/tmp/system '
+            '-Didea.config.path=/tmp/settings -Didea.log.path=/tmp/logs -Didea.suppress.statistics.report=true '
+            '-Dplugin.path=/opt/idea/custom-plugins/qodana',
+        ]
+        assert '-e' not in command and '--apply-fixes' not in command
         assert not any(key.startswith(('DOCKER_', 'QODANA_')) for key in options['env'])
         mounts = [value for value in command if value.startswith('type=bind,')]
         assert len(mounts) == 2

@@ -64,9 +64,17 @@ def scan(docker, work):
                'run', '--rm', '--pull=never', '--network=none']
     if sys.platform == 'linux':
         command.extend(['--user', f'{os.getuid()}:{os.getgid()}'])
+    # The 2026.3 CLI asks Cloud for API versions even in air-gapped mode.
+    # Run the image's bundled Qodana engine with a writable, disposable home.
     command.extend(['--mount', f'type=bind,src={project},dst=/data/project',
                     '--mount', f'type=bind,src={results},dst=/data/results',
-                    IMAGE, '--profile-path', f'/data/project/{PROFILE}'])
+                    '--env=HOME=/tmp',
+                    '--env=_JAVA_OPTIONS=-Duser.home=/tmp -Didea.system.path=/tmp/system '
+                    '-Didea.config.path=/tmp/settings -Didea.log.path=/tmp/logs -Didea.suppress.statistics.report=true '
+                    '-Dplugin.path=/opt/idea/custom-plugins/qodana',
+                    '--entrypoint', '/opt/idea/bin/pycharm', IMAGE, 'qodana',
+                    '--config-dir', '/data/cache', '--air-gapped',
+                    '--profile-path', f'/data/project/{PROFILE}', '/data/project', '/data/results'])
     env = {key: value for key, value in os.environ.items()
            if key.upper() in {'PATH', 'HOME', 'SYSTEMROOT', 'USERPROFILE', 'TEMP', 'TMP', 'LOCALAPPDATA'}}
     subprocess.run(command, env=env, cwd=work, check=True, stdin=subprocess.DEVNULL,
