@@ -36,6 +36,27 @@ jobs:
       - name: Test fictional inputs, build and run Chromium
         run: python tools/verify.py
 
+  qodana:
+    name: Qodana Community for Python
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          show-progress: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Check source history before inspection
+        run: python -I tools/git_guard.py history --all
+      - name: Fetch Qodana Community for Python
+        run: docker pull jetbrains/qodana-python-community:2026.3@sha256:e6c1ac219b96d7a845d8ea0633eed620946cb6bb759d635f33d1c5dcc9be128f
+      - name: Inspect approved Python sources without network access
+        run: python -m tools.qodana
+
   windows-backend:
     runs-on: windows-2025
     timeout-minutes: 15

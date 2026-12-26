@@ -121,3 +121,23 @@ def test_report_shows_only_local_source_locations_and_rule_ids(monkeypatch, caps
     output = capsys.readouterr().out
     assert '2 findings' in output and 'scout/importer.py:10  PyUnusedLocal' in output
     assert 'sensitive example' not in output
+
+
+def test_pull_requests_run_the_pinned_scanner_on_the_hosted_runner():
+    import re
+    from tools import qodana
+    workflow = (qodana.ROOT / '.github/workflows/guard.yml').read_text(encoding='utf-8')
+    job = workflow.partition('\n  qodana:\n')[2].split('\n  windows-backend:', 1)[0]
+    assert "if: github.event_name == 'pull_request'" in job
+    assert 'runs-on: ubuntu-24.04' in job and 'persist-credentials: false' in job
+    assert re.fullmatch(r'jetbrains/qodana-python-community:[\d.]+@sha256:[a-f0-9]{64}', qodana.IMAGE)
+    assert job.index('python -I tools/git_guard.py history --all') < job.index(
+        'docker pull ' + qodana.IMAGE) < job.index('python -m tools.qodana')
+    assert 'continue-on-error' not in job
+
+
+def test_reviewed_scan_list_covers_application_and_tool_modules():
+    from tools import qodana
+    manifest = (qodana.ROOT / 'SOURCE_FILES.txt').read_text(encoding='utf-8').splitlines()
+    assert set(qodana.SOURCES) == {path for path in manifest
+                                   if path.startswith(('scout/', 'tools/')) and path.endswith('.py')}

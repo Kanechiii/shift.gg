@@ -61,6 +61,12 @@ Use a source-only checkout and select the project interpreter. Keep the licensed
 
 The lab never replaces a notebook. If you see the existing-file message, review your copy or move it aside and regenerate. Keep notebooks, checkpoints, IDE settings and output local. Never paste match data into a notebook. If PyCharm does not detect a shared configuration, check the project root and interpreter. You can also use a personal Python configuration with the module above and the project root as the working directory.
 
+### Qodana on pull requests
+
+Open a pull request, including a draft, and select **Checks → Qodana Community for Python** under [Source guard](.github/workflows/guard.yml). GitHub provides Docker on its Ubuntu runner. You can skip the local Docker setup below. The job runs again when you push to the PR branch.
+
+The runner checks the Git history, pulls a pinned JetBrains image and runs [the launcher](tools/qodana.py). It copies the approved Python modules in `scout/` and `tools/` and the [inspection profile](tools/shift.gg.xml) into a disposable project. The scanner has no network access. The job prints a finding count and at most 20 source locations with rule IDs. It discards the report and uses no Qodana Cloud token. A missing report, failed analysis or reported finding fails the check. A skipped job on a push alone does not count as a scan.
+
 ### Optional local Qodana scan
 
 Use **Code → Inspect Code** in PyCharm for an immediate inspection on a clean source copy. For the separate [Qodana Community for Python](https://www.jetbrains.com/help/qodana/python.html) scan, use a local Docker engine running Linux containers. Confirm the [Docker Desktop terms](https://docs.docker.com/desktop/setup/install/windows-install/) apply to your setup. No Qodana Cloud connection or token is required.
@@ -68,12 +74,12 @@ Use **Code → Inspect Code** in PyCharm for an immediate inspection on a clean 
 With the local engine running, fetch the official image once. This step downloads a tool and does not mount the repository.
 
 ```powershell
-docker --host npipe:////./pipe/docker_engine pull jetbrains/qodana-python-community:2026.3
+docker --host npipe:////./pipe/docker_engine pull jetbrains/qodana-python-community:2026.3@sha256:e6c1ac219b96d7a845d8ea0633eed620946cb6bb759d635f33d1c5dcc9be128f
 ```
 
 Run **shift.gg Qodana** or `python -m tools.qodana`. The launcher uses the Windows default Docker pipe or the local Unix socket. It checks and copies only the listed Python files and the inspection profile into temporary storage. It runs with container networking disabled, reads the local SARIF report and discards the temporary copy. The original tree, notebook, Git metadata, environment credentials and data sources stay outside the mounts. Use a nonsynced temporary directory outside your checkouts.
 
-A missing engine, unavailable image, failed run or invalid report is an incomplete check. Findings also exit with an error. Inspect the listed locations in PyCharm. This source scan does not install dependencies, so verify import warnings in the project interpreter. Keep Docker optional for normal development and CI.
+A missing engine, unavailable image, failed run or invalid report is an incomplete check. Findings also exit with an error. Inspect the listed locations in PyCharm. This source scan does not install dependencies, so verify import warnings in the project interpreter.
 
 ### WebStorm
 
@@ -217,11 +223,11 @@ The generated notebook passed format validation and ran at all four radii with a
 
 PyCharm Community 2022.3.3 inspected an isolated source copy. Its unbound-variable warning led to a failing input-error test. After the file-exists handler moved to the notebook writer, the regression passed and reinspection cleared that warning. Spelling, an existing XML alias and a redundant regular-expression escape remain. The IDE also warned about its package index and optional Zstandard skeleton.
 
-The Qodana tests simulate a local Docker invocation. They check the mounted file set, no container network, report validation, restricted console output and cleanup. No Docker engine was available for a live scan. Leave the scan unverified until the team runs it locally. Windows line endings were tested on Linux. The interactive PyCharm and DataGrip sessions still need verification on the team's machines.
+The [Qodana tests](tests/test_qodana.py) simulate Docker to check isolation, report validation, restricted output and cleanup. For a live result, open the Qodana job on the specific PR revision. The WebStorm commands and the SQLite driver checks below can run without the IDEs. They verify the workflow independently of any interactive session.
 
 ### Other development checks
 
-The commands read from the WebStorm presets built the page and passed 92 standalone tests. One Python integration test skipped without its interpreter and passed with it. The private reference file was excluded in both runs. A fresh checkout using Windows line endings reproduced the same Git tree and worksheet. These checks ran on Linux.
+The commands read from the WebStorm presets built the page and passed 104 tests with the Python interpreter configured. The private reference file was excluded. A fresh checkout using Windows line endings reproduced the same Git tree and worksheet. These checks ran on Linux.
 
 The Linux run used Python 3.12, Node.js 24 and Chromium 158. An earlier PyCharm inspection also cleared the verifier control-flow warning after a separate fix for abbreviated private-check arguments. Dependency installation and compressed-stream tests succeeded separately.
 

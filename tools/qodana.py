@@ -10,15 +10,15 @@ from tempfile import TemporaryDirectory, gettempdir
 
 from tools.git_guard import Blocked, check_file, read_local
 
-IMAGE = 'jetbrains/qodana-python-community:2026.3'
+IMAGE = 'jetbrains/qodana-python-community:2026.3@sha256:e6c1ac219b96d7a845d8ea0633eed620946cb6bb759d635f33d1c5dcc9be128f'
 ENDPOINT = 'npipe:////./pipe/docker_engine' if os.name == 'nt' else 'unix:///var/run/docker.sock'
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = 'tools/shift.gg.xml'
 SOURCES = (
-    'scout/__init__.py', 'scout/catalog.py', 'scout/importer.py', 'scout/period.py',
-    'scout/preflight.py', 'scout/serve.py', 'tools/datagrip.py', 'tools/git_guard.py',
-    'tools/profile_backend.py', 'tools/qodana.py',
-    'tools/review_lab.py', 'tools/verify.py',
+    'scout/__init__.py', 'scout/app.py', 'scout/catalog.py', 'scout/demo.py',
+    'scout/importer.py', 'scout/period.py', 'scout/preflight.py', 'scout/serve.py',
+    'tools/datagrip.py', 'tools/desktop.py', 'tools/desktop_smoke.py', 'tools/git_guard.py',
+    'tools/profile_backend.py', 'tools/qodana.py', 'tools/review_lab.py', 'tools/verify.py',
 )
 
 
