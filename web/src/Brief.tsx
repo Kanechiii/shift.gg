@@ -5,6 +5,7 @@ import type { Practice } from './contrast'
 import type { Periods } from './periods'
 import { topics, type Finding, type reviewFocus, type Topic } from './questions'
 import { roundFacts } from './scouting'
+import { callout } from './zones'
 
 type Focus = ReturnType<typeof reviewFocus>
 
@@ -20,14 +21,15 @@ function conclusion(s: Summary, f: Filters, focus: Focus, periods: Periods | nul
       claim: cautions[focus.level] ?? focus.headline,
       support: s.manual || !s.center || !s.heldOut ? takeaway(s) : focus.reason,
     }
-  const { latest, range } = periods
+  const { earlier, latest, range } = periods
   const low = Math.round(range.low)
   const high = Math.round(range.high)
   const use = { below: 'less often', above: 'more often', within: 'about as often as before' }[range.position]
   return {
     claim: `Usual ${title(f.ability)} area used ${use}`,
     support:
-      `${latest.hits} of ${latest.points.length} casts in the latest game (${Math.round(latest.rate)}%). ` +
+      `${earlier.hits} of ${earlier.points.length} earlier casts (${Math.round(earlier.rate)}%) and ` +
+      `${latest.hits} of ${latest.points.length} in the latest game (${Math.round(latest.rate)}%) began inside the circle. ` +
       (low === high ? `Every earlier game had ${low}%.` : `Earlier games ranged from ${low}% to ${high}%.`),
   }
 }
@@ -100,6 +102,7 @@ export function BriefSummary({
   warnings: string
 }) {
   const { claim, support } = conclusion(s, f, focus, periods)
+  const zone = !local && s.center && !s.manual ? callout(f.map, s.center) : undefined
   // The headline and the bars already answer the opening question, so only its next step is left to say.
   const check = topic === 'area' && focus.level === 'review' && periods?.range && checks[periods.range.position]
   return (
@@ -129,8 +132,11 @@ export function BriefSummary({
       {!check && <p>{finding.answer}</p>}
       <p>{check || finding.advice}</p>
       <p className="briefLimits">
-        {s.center && !s.manual && 'The usual area is the 5 m circle with the most earlier casts. '}
+        {s.center && !s.manual && (zone
+          ? `The 5 m circle centred at ${zone} covers the most earlier casts. `
+          : 'The usual area is the 5 m circle with the most earlier casts. ')}
         {s.eligible > 0 && `${s.points.length} of ${s.eligible} rounds have a located cast. `}
+        Cast times are seconds from round start. Locations refer to the caster.
         Positions are estimates. Counts cannot establish cause.
         {warnings && ' ' + warnings}
       </p>
@@ -143,10 +149,12 @@ const operator = { with: 'Yes', without: 'No', unknown: 'Unknown' }
 
 // The coach's own marks replace the suggested pair, so the page holds one list of rounds.
 export function BriefRounds({
+  local,
   marked,
   plan,
   remove,
 }: {
+  local: boolean
   marked: Evidence[]
   plan: Practice | null
   remove?: (key: string, button: HTMLButtonElement, index: number) => void
@@ -165,7 +173,7 @@ export function BriefRounds({
           <tr>
             <th scope="col">Round</th>
             <th scope="col">Cast at</th>
-            <th scope="col">Area</th>
+            <th scope="col">Origin</th>
             <th scope="col">Operator</th>
             <th scope="col">Result</th>
             {remove && own && <th><span className="srOnly">Remove</span></th>}
@@ -179,7 +187,10 @@ export function BriefRounds({
                 {e.suffix}, Round {e.round.number}
               </th>
               <td>{e.cast?.point ? e.cast.second.toFixed(1) + ' s' : '—'}</td>
-              <td>{places[e.state] ?? e.state}</td>
+              <td>
+                {places[e.state] ?? e.state}
+                {!local && e.cast?.point && <span className="briefZone">{callout(e.round.map, e.cast.point)}</span>}
+              </td>
               <td>{operator[e.round.inventory]}</td>
               <td>{e.round.won == null ? 'Unknown' : roundFacts(e.round).result}</td>
               {remove && own && (

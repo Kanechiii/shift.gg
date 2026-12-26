@@ -196,7 +196,11 @@ test('the brief states one finding, then the rounds to watch and the note, on a 
   for (const view of [page.getByRole('dialog'), paper]) {
     for (const text of [
       'Usual Tripwire area used less often',
-      '3 of 10 casts in the latest game (30%). Earlier games ranged from 60% to 80%.',
+      '21 of 30 earlier casts (70%)',
+      '3 of 10 in the latest game (30%)',
+      'Earlier games ranged from 60% to 80%.',
+      '5 m circle centred at Site A',
+      'Cast times are seconds from round start',
       '20–40%',
       'Rounds to watch (2)',
     ]) {
@@ -206,8 +210,8 @@ test('the brief states one finding, then the rounds to watch and the note, on a 
     await expect(view).not.toContainText(/loadout|Possession|Median|Coverage/)
     const marks = view.getByTestId('marked-round')
     await expect(marks).toHaveCount(2)
-    await expect(marks.first()).toContainText('Round 12')
-    await expect(marks.last()).toContainText('Round 15')
+    await expect(marks.first()).toContainText(/Round 12.*9\.4 s.*Inside.*Site A/)
+    await expect(marks.last()).toContainText(/Round 15.*9\.6 s.*Outside.*Site C/)
   }
   await page.keyboard.press('Escape')
   await page.emulateMedia({ media: 'print' })

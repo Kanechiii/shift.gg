@@ -430,7 +430,7 @@ export function Utility({
                 type="button"
                 className="action"
                 onClick={pair}
-                title="Add one earlier repeat and one recent exception to your brief"
+                title="Compare an earlier cast with a latest-game cast on the other side of the circle"
               >
                 Pair examples
               </button>

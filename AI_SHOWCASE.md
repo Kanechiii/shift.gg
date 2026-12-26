@@ -10,7 +10,7 @@ The first question led to **Pair examples**. The second led us to take the lates
 
 Our manual path took seven actions. Inspect November 6, filter to **Inside area** and mark the first round. Do the same for November 16 with **Elsewhere**, then open **Review brief**.
 
-We used Codex to help design the shortcut and write the [browser comparison](web/tests/historical-review.spec.ts). The selection rule is deterministic. Take the first inside cast from the earlier game with the most hits, then the first outside cast from the latest game. If either example is missing, hide the shortcut. Coaches can replace either mark.
+We used Codex to help design the shortcut and write the [browser comparison](web/tests/historical-review.spec.ts). For the drop in this example, the shortcut takes the first inside cast from the earlier game with the most hits, then the first outside cast from the latest game. When a rise above the earlier range passes the evidence checks, the shortcut reverses the comparison. It pairs the first outside cast from the earlier game with the most outside casts with the first inside cast from the latest game. This also works when every latest cast is inside. If either example is missing, the shortcut stays hidden. Coaches can replace either mark.
 
 | Fictional Meridian defense | Actions | Earlier example | Latest example |
 | --- | ---: | --- | --- |

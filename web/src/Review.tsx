@@ -251,7 +251,7 @@ export function ReviewPage({
   )
   const bands = useMemo(() => timing(s), [s])
   const plan = useMemo(() => practice(s, periods), [s, periods])
-  const pair = useMemo(() => (s.manual ? null : contrast(s)), [s])
+  const pair = useMemo(() => (s.manual ? null : contrast(s, periods)), [s, periods])
   const addPair = () => {
     if (!pair) return
     mark((prev) => uniq([...prev, ...pair.map((e) => e.round.key)]))
@@ -970,7 +970,8 @@ export function ReviewPage({
               </p>
               <h3>Compare fairly</h3>
               <p>
-                Pair examples adds a repeat and a recent exception when both are available. The Operator table
+                Pair examples normally shows an earlier cast inside the area and a latest cast outside it.
+                When the latest share is clearly above the earlier range, it shows the reverse. The Operator table
                 counts possession when buying ends. Unknowns are separate. The snapshot can follow the cast.
                 Fewer than ten qualifying observations in either group is a small sample. The loadout split
                 uses the median of all observed team totals on the selected map and side. Ties go in the upper
@@ -995,7 +996,7 @@ export function ReviewPage({
           ) : (
             <>
               {briefSummary}
-              <BriefRounds marked={marked} plan={plan} remove={removeMark} />
+              <BriefRounds local={local} marked={marked} plan={plan} remove={removeMark} />
               <label className="note">
                 Coach note
                 <textarea
@@ -1016,7 +1017,7 @@ export function ReviewPage({
       <article data-testid="print">
         <h1>shift.gg review brief</h1>
         {briefSummary}
-        <BriefRounds marked={marked} plan={plan} />
+        <BriefRounds local={local} marked={marked} plan={plan} />
         {note && (
           <section className="briefNote">
             <h3>Coach note</h3>

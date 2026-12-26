@@ -431,3 +431,26 @@ test('longer selections page through game bars on phones without inventing dates
   await expect(page.locator('.gamePoint').first()).toContainText('G1')
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
 })
+
+test('a supported rise pairs the earlier outside cast with a latest repeat without fictional site names', async ({ page }) => {
+  const base = demo.rounds[0]
+  const rounds = [7, 6, 10].flatMap((hits, session) =>
+    Array.from({ length: 10 }, (_, i) => ({
+      ...base,
+      key: `rise-${session}-${i}`,
+      number: i + 1,
+      session: session + 1,
+      startedAt: (session + 1) * 100,
+      casts: [{ ...base.casts[0], point: i < hits ? [24, 22] : [72, 24] }],
+    })),
+  )
+  await showRounds(page, rounds)
+  await page.getByRole('button', { name: 'Pair examples' }).click()
+  for (const view of [page.getByRole('dialog'), page.getByTestId('print')]) {
+    await expect(view).toContainText('used more often')
+    await expect(view).toContainText('13 of 20 earlier casts (65%)')
+    await expect(view).toContainText('10 of 10 in the latest game (100%)')
+    await expect(view.getByTestId('marked-round')).toHaveText([/G2, Round 7.*Outside/, /G3, Round 1.*Inside/])
+    await expect(view).not.toContainText(/Site [ABC]/)
+  }
+})
