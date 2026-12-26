@@ -53,10 +53,10 @@ We narrowed the file-exists handler to notebook creation. The old notebook stays
 | Product | What we used it for | What came of it |
 | --- | --- | --- |
 | **PyCharm** | Python development on Windows. We ran the demo, local review, Review Lab, SQL check and full verification from its run configurations, committed from it and followed pull requests in it. | The [shared run configurations](.run) and the input-error fix described above |
-| **WebStorm** | Frontend development in React and TypeScript | The dashboard in [`web/`](web/src), with shared configurations for its tests and build |
+| **WebStorm** | Frontend work in React and TypeScript from December 16 to 18: the interface redesign, its browser tests and pull request review | The [color](https://github.com/Kanechiii/shift.gg/blob/7fc67f4a04f8c19ec8b74b4b473e2cdc5502359e/web/tests/tokens.spec.ts) and [text size](https://github.com/Kanechiii/shift.gg/blob/7fc67f4a04f8c19ec8b74b4b473e2cdc5502359e/web/tests/type.spec.ts) tests that shipped with the redesign |
 | **Junie** | Read-only code review and planning | The fixes for the 100% headline and the timing tie, plus the design plan below |
-| **JetBrains Air** | Setting goals, planning and code review alongside Junie | Goals and plans that guided the work |
-| **DataGrip** | Working with the SQLite query over the fictional rounds | A [second count](tools/datagrip.py) that agrees with Python: 21 of 30 earlier casts and 3 of 10 latest casts |
+| **JetBrains Air** | Goals, planning and code review alongside Junie. Inside WebStorm, we used it to run a Claude agent on the frontend redesign. | The interface changes in pull request 8 |
+| **DataGrip** | On December 20 we ran the generated query in a console connected to a blank in-memory SQLite database. | The [same SQL](tools/datagrip.py) returns 21 of 30 earlier casts and 3 of 10 latest casts, matching Python |
 
 On December 16, Junie turned a read-only audit of the interface into a five-step plan. Each step had to start with a failing fictional test, and nothing could be built until we approved it. The audit had found one coral color standing for selected controls, casts inside the area and lost rounds.
 
