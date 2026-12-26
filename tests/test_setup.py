@@ -247,7 +247,7 @@ def test_shift_identity_across_tools_and_offline_build():
 
     manifest = (ROOT / 'SOURCE_FILES.txt').read_text(encoding='utf-8').splitlines()
     presets = {name for name in manifest if name.startswith('.run/')}
-    assert len(presets) == 8
+    assert len(presets) == 9
     for name in presets:
         config = ElementTree.parse(ROOT / name).find('configuration')
         assert config is not None
@@ -258,3 +258,34 @@ def test_shift_identity_across_tools_and_offline_build():
     package, lock = (json.loads((ROOT / 'web' / name).read_text(encoding='utf-8'))
                      for name in ('package.json', 'package-lock.json'))
     assert package['name'] == lock['name'] == lock['packages']['']['name'] == 'shift.gg'
+
+
+def test_shared_review_checks_stay_linked_to_fictional_browser_cases():
+    import json
+    package = json.loads((ROOT / 'web/package.json').read_text(encoding='utf-8'))
+    assert package['scripts']['review'] == 'npm run build && playwright test --grep @review'
+    for name in ('plots', 'coaching', 'tokens', 'type', 'historical-review'):
+        spec = (ROOT / f'web/tests/{name}.spec.ts').read_text(encoding='utf-8')
+        assert "tag: '@review'" in spec, name
+    assert '@review' not in (ROOT / 'web/tests/local.spec.ts').read_text(encoding='utf-8')
+    assert 'npm --prefix web run review' in (ROOT / 'AGENTS.md').read_text(encoding='utf-8')
+
+
+def test_readme_has_visible_workflows_and_self_contained_diagrams():
+    from tools.git_guard import check_file, check_path
+    body = (ROOT / 'README.md').read_text(encoding='utf-8')
+    assert '<details' not in body and '<summary' not in body
+    assert "shift.gg isn't endorsed by Riot Games" in body
+    assert '  SHIFT.GG\n</h1>' in body
+    assert all(line.isupper() for line in body.splitlines() if line.startswith('## '))
+    for name in ('match-workflow', 'jetbrains-workflow', 'desktop-badge', 'stack-badge'):
+        path = f'assets/{name}.svg'
+        assert f'src="{path}"' in body
+        check_path(path)
+        data = (ROOT / path).read_bytes()
+        check_file(path, data)
+        svg = ElementTree.fromstring(data)
+        assert svg.findtext('{*}title') and svg.findtext('{*}desc')
+        style = svg.findtext('{*}style')
+        assert 'prefers-reduced-motion' in style and 'stroke-dashoffset' in style
+        assert all(node.tag.split('}')[-1] not in {'script', 'image', 'foreignObject'} for node in svg.iter())

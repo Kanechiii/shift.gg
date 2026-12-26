@@ -9,6 +9,7 @@
 .run/shift.gg Demo.run.xml
 .run/shift.gg Local.run.xml
 .run/shift.gg Qodana.run.xml
+.run/shift.gg Review Checks.run.xml
 .run/shift.gg Review Lab.run.xml
 .run/shift.gg Verify.run.xml
 .run/shift.gg Web Build.run.xml
@@ -23,7 +24,11 @@ THIRD_PARTY_NOTICES.txt
 assets/brief.webp
 assets/compare.webp
 assets/demo.gif
+assets/desktop-badge.svg
+assets/jetbrains-workflow.svg
+assets/match-workflow.svg
 assets/operator.webp
+assets/stack-badge.svg
 assets/team.webp
 desktop/icon.png
 desktop/main.cjs

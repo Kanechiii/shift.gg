@@ -1,23 +1,19 @@
 <h1 align="center">
   <img src="desktop/icon.png" alt="" width="64" align="absmiddle">
-  shift.gg
+  SHIFT.GG
 </h1>
 
 <p align="center"><strong>See what changed in your team's game, and the rounds that prove it.</strong></p>
 
 <p align="center">
-  <a href="https://cloud9.devpost.com/"><img alt="Cloud9 × JetBrains hackathon, Category 1" src="https://img.shields.io/badge/Cloud9_%C3%97_JetBrains-Category_1-0b5cd5"></a>
-  <a href="https://github.com/Kanechiii/shift.gg/actions/workflows/guard.yml"><img alt="Source guard status" src="https://github.com/Kanechiii/shift.gg/actions/workflows/guard.yml/badge.svg?branch=main"></a>
-  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-1a7f4e"></a>
-  <br>
-  <img alt="Windows 10 or later" src="https://img.shields.io/badge/Windows-10_or_later-0b5cd5">
-  <img alt="macOS 13 or later" src="https://img.shields.io/badge/macOS-13_or_later-162238">
-  <img alt="Linux x64" src="https://img.shields.io/badge/Linux-x64-1a7f4e">
-  <br>
-  <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-3776ab">
-  <img alt="React 19" src="https://img.shields.io/badge/React-19-087ea4">
-  <img alt="TypeScript 5.9" src="https://img.shields.io/badge/TypeScript-5.9-3178c6">
-  <img alt="Works offline" src="https://img.shields.io/badge/Works-offline-6b4fbb">
+  <a href="https://cloud9.devpost.com/"><img alt="Cloud9 × JetBrains hackathon, Category 1" src="https://img.shields.io/badge/Cloud9_%C3%97_JetBrains-Category_1-0879c9?style=for-the-badge"></a>
+  <a href="https://github.com/Kanechiii/shift.gg/actions/workflows/guard.yml"><img alt="Source guard status on main" src="https://img.shields.io/github/actions/workflow/status/Kanechiii/shift.gg/guard.yml?branch=main&amp;label=Source%20guard&amp;style=for-the-badge"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge"></a>
+</p>
+
+<p align="center">
+  <img src="assets/desktop-badge.svg" width="300" alt="Works offline on Windows 10 or later, macOS 13 or later, and Linux x64">
+  <img src="assets/stack-badge.svg" width="300" alt="Built with Python 3.12, React 19 and TypeScript 5.9">
 </p>
 
 <p align="center">
@@ -49,6 +45,10 @@ shift.gg reviews **completed** matches at team level. A coach picks a map, a sid
   </tr>
 </table>
 
+<p align="center">
+  <img src="assets/match-workflow.svg" alt="On Meridian defense, 21 of 30 earlier Tripwire casts and 3 of 10 latest casts were inside the same 5 m circle. Pair examples opens Nov 6 round 12 and Nov 16 round 15 in the brief." width="900">
+</p>
+
 ## LATEST RELEASES
 
 Get the file for your computer from the [latest release](https://github.com/Kanechiii/shift.gg/releases/latest).
@@ -59,18 +59,23 @@ Get the file for your computer from the [latest release](https://github.com/Kane
 | **Mac** with Apple silicon, macOS 13 or later | `shift.gg-1.0.0-mac-arm64.dmg` | Open it and drag shift.gg to Applications |
 | **Mac** with Intel, macOS 13 or later | `shift.gg-1.0.0-mac-x64.dmg` | Same as above |
 | **Ubuntu or Debian**, x64 | `shift.gg-1.0.0-linux-amd64.deb` | `sudo apt install ./shift.gg-1.0.0-linux-amd64.deb` |
-| **Other Linux**, x64 | `shift.gg-1.0.0-linux-x86_64.AppImage` | Make it executable, then run it |
+| **Other Linux**, x64 | `shift.gg-linux-x64.zip` | Extract the AppImage, make it executable, then run it |
 
 ## JETBRAINS TOOLS
 
-| Product | How we used it | What came out of it |
+<p align="center">
+  <img src="assets/jetbrains-workflow.svg" alt="Check the fictional counts in PyCharm and DataGrip, build and test the dashboard in WebStorm, then open a pull request for Qodana to inspect Python." width="900">
+</p>
+
+| Product | Project role | What came out of it |
 | --- | --- | --- |
 | **PyCharm** | Ran the demo from a shared run configuration. Its command-line tools formatted and inspected the Python code. | An inspection warning exposed a crash in our review lab. We reproduced it with a test and fixed it. |
-| **WebStorm** | [Shared npm run configurations](SETUP.md#webstorm) for the React dashboard | Run the fictional tests, type-check TypeScript and build the offline page |
-| **DataGrip** | [Read-only SQLite worksheet](SETUP.md#pycharm-and-datagrip) for a blank in-memory console | The query independently counts 21 of 30 earlier casts inside the area and 3 of 10 latest casts |
-| **Qodana Community for Python** | [Pull request check](SETUP.md#qodana-on-pull-requests) on GitHub Actions | Inspects Python app and tool code on an isolated runner and reports findings in the PR checks |
+| **WebStorm** | Three shared npm configurations for the React dashboard | **Review Checks** builds the page and runs six browser checks, including the two rounds selected by **Pair examples**. |
+| **DataGrip** | Read-only SQL for an in-memory SQLite console | The query independently counts 21 of 30 earlier casts inside the area and 3 of 10 latest casts. |
+| **Qodana Community for Python** | GitHub Actions runs the scan on pull requests, including drafts. | Findings appear in the PR checks. GitHub provides Docker, so you can skip the desktop installation. |
 | **Junie** | Code review in read-only mode | It found a 100% headline with no usable positions and a timing link that opened only half of a tie. Both now have tests. |
-| **JetBrains Air** | Planning and coding with an agent, alongside Junie | Goals and plans for the work, and code review |
+| **JetBrains Air** | Planning and code review | The shared review instructions point to the same fictional cases as **Review Checks**. |
+| **JetBrains AI Assistant** | Project exclusions in `.aiignore` | These apply to supported features when enabled. Keep licensed files outside the project. |
 
 ## METHODOLOGY
 
@@ -88,8 +93,7 @@ Get the file for your computer from the [latest release](https://github.com/Kane
 
 **What it cannot tell you.** Positions are estimates of where the player stood, not where the ability landed. Counts do not establish cause or intent. That judgment stays with the coach.
 
-<details>
-<summary><strong>Definitions of every measure</strong></summary>
+### DEFINITIONS OF EVERY MEASURE
 
 | Measure | Meaning |
 | --- | --- |
@@ -105,10 +109,7 @@ Get the file for your computer from the [latest release](https://github.com/Kane
 | Latest game exceptions | The shortcut needs two or more earlier games, ten reliable casts in each game, no cast without a position and a result that one cast could not change. |
 | Practice topic | Pairs rounds with the closest cast times, up to two seconds apart. |
 
-</details>
-
-<details>
-<summary><strong>How match files are checked</strong></summary>
+### HOW MATCH FILES ARE CHECKED
 
 | Situation | What the importer does |
 | --- | --- |
@@ -117,13 +118,11 @@ Get the file for your computer from the [latest release](https://github.com/Kane
 | A position is missing | Leaves it empty and never estimates it |
 | The indexes conflict or a compressed file is incomplete | Stops the import and keeps your current review |
 
-Every review must match the [review schema](schema/review.json) before it opens.
-
-</details>
+Every review must match the schema in `schema/review.json` before it opens.
 
 ## RUN FROM SOURCE
 
-You need [Python 3.12](https://www.python.org/downloads/) and [Node.js 24](https://nodejs.org/).
+You need Python 3.12 and Node.js 24.
 
 ```sh
 npm --prefix web ci
@@ -134,8 +133,9 @@ python -m scout.serve --demo
 | I want to | Go to |
 | --- | --- |
 | Set up Windows and PyCharm step by step | [SETUP.md](SETUP.md) |
-| Run every fictional check | `python tools/verify.py`, after the [setup steps](SETUP.md#check-the-project) |
-| Open licensed match data as a registered team member | [Authorized inputs](SETUP.md#get-the-authorized-inputs) |
+| Run the six browser checks | `npm --prefix web run review` after setup |
+| Run every fictional check | `python tools/verify.py` after setup |
+| Open licensed match data as a registered team member | See **Get the authorized inputs** in the setup guide |
 
 ## LICENSE
 

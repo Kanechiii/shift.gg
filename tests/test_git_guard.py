@@ -483,6 +483,8 @@ def test_retired_profile_only_accepts_reviewed_history(monkeypatch):
     "web/src/duel.json", "web/src/players.webp", "web/src/portraits.webp", "web/src/zero.woff",
     "web/src/agents.webp", "web/src/atlas.webp", "web/src/decks.webp",
     "assets/brief.webp", "assets/compare.webp", "assets/demo.gif", "assets/operator.webp", "assets/team.webp",
+    "assets/jetbrains-workflow.svg", "assets/match-workflow.svg",
+    "assets/desktop-badge.svg", "assets/stack-badge.svg",
 ])
 def test_dashboard_asset_requires_the_exact_source_and_path(path):
     image = (ROOT / path).read_bytes()

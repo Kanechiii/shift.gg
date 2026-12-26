@@ -121,7 +121,7 @@ test('pair gives the chronological contrast and keeps existing marks', async ({ 
   await expect(page.getByLabel('Coach note')).toHaveValue('Preserve me')
 })
 
-test('the one-action shortcut reproduces the seven-action manual brief', async ({ page }) => {
+test('the one-action shortcut reproduces the seven-action manual brief', { tag: '@review' }, async ({ page }) => {
   const brief = () => page.getByRole('dialog').getByTestId('marked-round').allTextContents()
   await page.goto('/')
   for (const [day, state] of [

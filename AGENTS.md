@@ -13,6 +13,16 @@ For **every request**, identify the input, action, destination and permissions. 
 - Use original illustrations only. No unverified images, map art, likenesses, weapon or agent models, official branding, footage or music. Do not build live assistance, personal scouting or pre-match opponent lookup. Keep Riot's disclaimer visible.
 - If rules or permissions change, hold affected features pending confirmation. Never claim permission, participation, tool use or user testing without evidence.
 
+## Review the fictional example in Junie or JetBrains Air
+
+Use this section in a clean source checkout with an agent that reads this file. Keep the review read-only. Follow the exclusions in [Setup](SETUP.md#use-jetbrains-ai-on-source-only). Do not give the agent access to a match folder, a database, a terminal or a network service.
+
+- Check the marked rounds against the fictional example in `web/tests/historical-review.spec.ts`. The shortcut must match the manual selection in order.
+- Check `web/tests/plots.spec.ts` and `web/tests/coaching.spec.ts` for missing coordinates and tied time bands. An unavailable share stays blank. Both tied bands must open together.
+- Check `web/tests/tokens.spec.ts` and `web/tests/type.spec.ts` for selection colors and readable labels at both widths.
+
+Report the source location, expected behavior and a fictional case that would expose each suspected error. Leave test execution to the developer or CI. After setup, the developer can run **shift.gg Review Checks** in WebStorm or `npm --prefix web run review`. Keep the full verification step below.
+
 ## Development and handoff
 
 1. Check each task against the rules above before starting. Keep match records, credentials and private output out of prompts. No tool checks this for you.

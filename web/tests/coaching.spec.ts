@@ -271,7 +271,7 @@ test('every fictional coaching question fits with the marked pair and disclaimer
   }
 })
 
-test('tied timing leaders open both bands and clear the previous evidence filters', async ({ page }) => {
+test('tied timing leaders open both bands and clear the previous evidence filters', { tag: '@review' }, async ({ page }) => {
   await page.goto('/')
   await page.getByLabel('Map', { exact: true }).selectOption('Forge')
   await page.getByLabel('Side', { exact: true }).selectOption('attacker')

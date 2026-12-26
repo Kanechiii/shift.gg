@@ -60,7 +60,7 @@ def test_missing_guard_pin_cannot_enable_a_different_input(monkeypatch):
         datagrip.main()
 
 
-@pytest.mark.parametrize('preset', ['DataGrip', 'Review Lab', 'Qodana', 'Web Build', 'Web Tests'])
+@pytest.mark.parametrize('preset', ['DataGrip', 'Review Lab', 'Qodana', 'Web Build', 'Web Tests', 'Review Checks'])
 def test_ide_shortcuts_are_portable_and_fixed(preset):
     from tools.git_guard import check_file, Blocked
 
@@ -92,7 +92,7 @@ def test_ide_shortcuts_are_portable_and_fixed(preset):
         assert option_value(config, 'package-json') == '$PROJECT_DIR$/web/package.json'
         assert option_value(config, 'command') == 'run'
         assert option_value(config, 'node-interpreter') == 'project'
-        action = 'test' if preset == 'Web Tests' else 'build'
+        action = {'Web Tests': 'test', 'Web Build': 'build', 'Review Checks': 'review'}[preset]
         assert [x.get('value') for x in config.findall('scripts/script')] == [action]
         args = '-- --run --exclude src/reference.test.ts' if action == 'test' else ''
         assert option_value(config, 'arguments') == args

@@ -48,7 +48,7 @@ test('spacing, radius and type scale tokens are defined at the root', async ({ p
 })
 
 for (const width of [1366, 375]) {
-  test('visible interface text stays at 12 px or larger at ' + width + ' px', async ({ page }) => {
+  test('visible interface text stays at 12 px or larger at ' + width + ' px', { tag: '@review' }, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
     await page.goto('/')
     await page.getByLabel('Mark round').first().check()
