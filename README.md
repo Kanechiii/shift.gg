@@ -61,13 +61,14 @@ Get the file for your computer from the [latest release](https://github.com/Kane
 | **Ubuntu or Debian**, x64 | `shift.gg-1.0.0-linux-amd64.deb` | `sudo apt install ./shift.gg-1.0.0-linux-amd64.deb` |
 | **Other Linux**, x64 | `shift.gg-1.0.0-linux-x86_64.AppImage` | Make it executable, then run it |
 
-## JETBRAINS TOOL
+## JETBRAINS TOOLS
 
 | Product | How we used it | What came out of it |
 | --- | --- | --- |
 | **PyCharm** | Ran the demo from a shared run configuration. Its command-line tools formatted and inspected the Python code. | An inspection warning exposed a crash in our review lab. We reproduced it with a test and fixed it. |
-| **WebStorm** | Frontend development in React and TypeScript | The dashboard in `web/`, with shared run configurations for its tests and build |
-| **DataGrip** | Database work with an in-memory SQLite query over the fictional rounds | The SQL recounts the example separately from the app: 21 of 30 earlier casts inside the area and 3 of 10 latest casts |
+| **WebStorm** | [Shared npm run configurations](SETUP.md#webstorm) for the React dashboard | Run the fictional tests, type-check TypeScript and build the offline page |
+| **DataGrip** | [Read-only SQLite worksheet](SETUP.md#pycharm-and-datagrip) for a blank in-memory console | The query independently counts 21 of 30 earlier casts inside the area and 3 of 10 latest casts |
+| **Qodana Community for Python** | [Pull request check](SETUP.md#qodana-on-pull-requests) on GitHub Actions | Inspects Python app and tool code on an isolated runner and reports findings in the PR checks |
 | **Junie** | Code review in read-only mode | It found a 100% headline with no usable positions and a timing link that opened only half of a tie. Both now have tests. |
 | **JetBrains Air** | Planning and coding with an agent, alongside Junie | Goals and plans for the work, and code review |
 

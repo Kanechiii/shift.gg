@@ -14,7 +14,18 @@ def test_isolated_scan_uses_only_checked_python_and_the_profile(monkeypatch, cap
         assert command[1:3] == ['--host', qodana.ENDPOINT]
         assert '--pull=never' in command and '--network=none' in command
         assert qodana.IMAGE in command and '--rm' in command
-        assert not any(flag in command for flag in ('-e', '--env', '--env-file', '--apply-fixes'))
+        assert command[command.index('--entrypoint'):] == [
+            '--entrypoint', '/opt/idea/bin/pycharm', qodana.IMAGE, 'qodana',
+            '--config-dir', '/data/cache', '--air-gapped',
+            '--profile-path', '/data/project/tools/shift.gg.xml', '/data/project', '/data/results',
+        ]
+        assert [arg for arg in command if arg.startswith('--env')] == [
+            '--env=HOME=/tmp',
+            '--env=_JAVA_OPTIONS=-Duser.home=/tmp -Didea.system.path=/tmp/system '
+            '-Didea.config.path=/tmp/settings -Didea.log.path=/tmp/logs -Didea.suppress.statistics.report=true '
+            '-Dplugin.path=/opt/idea/custom-plugins/qodana',
+        ]
+        assert '-e' not in command and '--apply-fixes' not in command
         assert not any(key.startswith(('DOCKER_', 'QODANA_')) for key in options['env'])
         mounts = [value for value in command if value.startswith('type=bind,')]
         assert len(mounts) == 2
@@ -121,3 +132,72 @@ def test_report_shows_only_local_source_locations_and_rule_ids(monkeypatch, caps
     output = capsys.readouterr().out
     assert '2 findings' in output and 'scout/importer.py:10  PyUnusedLocal' in output
     assert 'sensitive example' not in output
+
+
+def test_pull_requests_run_the_pinned_scanner_on_the_hosted_runner():
+    import re
+    from tools import qodana
+    workflow = (qodana.ROOT / '.github/workflows/guard.yml').read_text(encoding='utf-8')
+    job = workflow.partition('\n  qodana:\n')[2].split('\n  windows-backend:', 1)[0]
+    assert "if: github.event_name == 'pull_request'" in job
+    assert 'runs-on: ubuntu-24.04' in job and 'persist-credentials: false' in job
+    assert re.fullmatch(r'jetbrains/qodana-python-community:[\d.]+@sha256:[a-f0-9]{64}', qodana.IMAGE)
+    assert job.index('python -I tools/git_guard.py history --all') < job.index(
+        'docker pull ' + qodana.IMAGE) < job.index('python -m tools.qodana')
+    assert 'continue-on-error' not in job
+
+
+def test_reviewed_scan_list_covers_application_and_tool_modules():
+    from tools import qodana
+    manifest = (qodana.ROOT / 'SOURCE_FILES.txt').read_text(encoding='utf-8').splitlines()
+    assert set(qodana.SOURCES) == {path for path in manifest
+                                   if path.startswith(('scout/', 'tools/')) and path.endswith('.py')}
+
+
+def test_python_engine_report_requires_matching_identity_and_completed_analysis():
+    from tools import qodana
+    from tools.git_guard import Blocked
+    driver = {'name': 'QDPY', 'fullName': 'Qodana for Python', 'version': '263.9295'}
+    invocation = {'executionSuccessful': True, 'exitCode': 0}
+    run = {'tool': {'driver': driver}, 'invocations': [invocation],
+           'properties': {'configProfile': 'path', 'qodanaNewResultSummary': {'total': 0}}, 'results': []}
+    assert qodana.findings({'runs': [run]}) == []
+    for change in ({'tool': {'driver': {'name': 'QDPY'}}}, {'properties': {}},
+                   {'invocations': [dict(invocation, exitCode=1)]}):
+        with pytest.raises(Blocked):
+            qodana.findings({'runs': [dict(run, **change)]})
+
+
+def test_pr_scan_prepares_dependencies_outside_the_checkout(tmp_path, monkeypatch):
+    from tools import qodana
+    calls = []
+    monkeypatch.setattr(qodana.subprocess, 'run', lambda command, **kw: calls.append(command))
+    qodana.prepare_dependencies(tmp_path)
+    packages = tmp_path / '.venv/lib/python3.12/site-packages'
+    assert (packages / 'tests/test_importer.py').read_bytes() == (qodana.ROOT / 'tests/test_importer.py').read_bytes()
+    assert len(calls) == 1
+    assert '--only-binary=:all:' in calls[0]
+    assert calls[0][calls[0].index('--target') + 1] == str(packages)
+    assert 'zstandard==0.25.0' in calls[0] and 'jsonschema==4.26.0' in calls[0]
+
+
+def test_hosted_scanner_keeps_network_off_after_dependency_setup(monkeypatch, tmp_path):
+    from tools import qodana
+    prepared = []
+    monkeypatch.setenv('GITHUB_ACTIONS', 'true')
+    monkeypatch.setenv('SHIFT_QODANA_DEPS', '1')
+    monkeypatch.setattr(qodana, 'prepare_dependencies', prepared.append)
+
+    def simulate(command, **kwargs):
+        assert prepared == [tmp_path / 'source']
+        assert '--network=none' in command and '--pull=never' in command
+        assert command[command.index('--entrypoint') + 1] == '/bin/sh'
+        assert '--no-download' in command[command.index('-ec') + 1]
+        assert 'qodana' in command and '--air-gapped' in command
+        report = {'runs': [{'tool': {'driver': {'name': 'QDPY', 'fullName': 'Qodana for Python'}},
+                            'properties': {'configProfile': 'path'}, 'results': [],
+                            'invocations': [{'executionSuccessful': True, 'exitCode': 0}]}]}
+        (tmp_path / 'results/qodana.sarif.json').write_text(json.dumps(report))
+
+    monkeypatch.setattr(qodana.subprocess, 'run', simulate)
+    assert qodana.scan('docker', tmp_path) == []

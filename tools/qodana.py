@@ -10,20 +10,21 @@ from tempfile import TemporaryDirectory, gettempdir
 
 from tools.git_guard import Blocked, check_file, read_local
 
-IMAGE = 'jetbrains/qodana-python-community:2026.3'
+IMAGE = 'jetbrains/qodana-python-community:2026.3@sha256:e6c1ac219b96d7a845d8ea0633eed620946cb6bb759d635f33d1c5dcc9be128f'
 ENDPOINT = 'npipe:////./pipe/docker_engine' if os.name == 'nt' else 'unix:///var/run/docker.sock'
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = 'tools/shift.gg.xml'
 SOURCES = (
-    'scout/__init__.py', 'scout/catalog.py', 'scout/importer.py', 'scout/period.py',
-    'scout/preflight.py', 'scout/serve.py', 'tools/datagrip.py', 'tools/git_guard.py',
-    'tools/profile_backend.py', 'tools/qodana.py',
-    'tools/review_lab.py', 'tools/verify.py',
+    'scout/__init__.py', 'scout/app.py', 'scout/catalog.py', 'scout/demo.py',
+    'scout/importer.py', 'scout/period.py', 'scout/preflight.py', 'scout/serve.py',
+    'tools/datagrip.py', 'tools/desktop.py', 'tools/desktop_smoke.py', 'tools/git_guard.py',
+    'tools/profile_backend.py', 'tools/qodana.py', 'tools/review_lab.py', 'tools/verify.py',
 )
 
 
 def successful(invocation):
-    if not isinstance(invocation, dict) or invocation.get('executionSuccessful') is not True:
+    if (not isinstance(invocation, dict) or invocation.get('executionSuccessful') is not True
+            or invocation.get('exitCode', 0) != 0):
         return False
     # A successful process can still report a project configuration error.
     for key in ('toolExecutionNotifications', 'toolConfigurationNotifications'):
@@ -40,15 +41,36 @@ def findings(report):
         raise Blocked('Missing analysis.')
     issues = []
     for run in runs:
-        driver = run.get('tool', {}).get('driver', {}).get('name', '')
+        driver = run.get('tool', {}).get('driver', {})
+        name = driver.get('name', '')
         invocations = run.get('invocations')
-        if (not re.match(r'(?:JetBrains )?Qodana\b', driver, re.IGNORECASE)
-                or not isinstance(run.get('results'), list)
+        if name == 'QDPY':
+            if (driver.get('fullName') != 'Qodana for Python'
+                    or run.get('properties', {}).get('configProfile') != 'path'):
+                raise Blocked('Unexpected Python analyzer or profile.')
+        elif not re.match(r'(?:JetBrains )?Qodana\b', name, re.IGNORECASE):
+            raise Blocked('Unexpected analyzer.')
+        if (not isinstance(run.get('results'), list)
                 or not isinstance(invocations, list) or not invocations
                 or not all(map(successful, invocations))):
             raise Blocked('Incomplete analysis.')
         issues.extend(run['results'])
     return issues
+
+
+def prepare_dependencies(project):
+    """Stage only public wheels and the benchmark's fictional helper on the hosted runner."""
+    packages = project / '.venv/lib/python3.12/site-packages'
+    requirements = read_local('requirements.txt').decode('utf-8').splitlines()
+    if not requirements or not all(re.fullmatch(r'[a-zA-Z][\w.-]*==[0-9.]+', r) for r in requirements):
+        raise Blocked('Expected pinned runtime packages.')
+    subprocess.run([sys.executable, '-I', '-m', 'pip', 'install', '--only-binary=:all:',
+                    '--no-compile', '--target', str(packages), *requirements], check=True, cwd=project)
+    helper = 'tests/test_importer.py'
+    data = read_local(helper)
+    check_file(helper, data)
+    (packages / 'tests').mkdir(parents=True, exist_ok=True)
+    (packages / helper).write_bytes(data)
 
 
 def scan(docker, work):
@@ -60,13 +82,27 @@ def scan(docker, work):
         target = project / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
+    hosted = (os.environ.get('GITHUB_ACTIONS') == 'true' and os.environ.get('SHIFT_QODANA_DEPS') == '1')
+    if hosted:
+        prepare_dependencies(project)
     command = [docker, '--host', ENDPOINT, '--config', str(work / 'config'),
                'run', '--rm', '--pull=never', '--network=none']
     if sys.platform == 'linux':
         command.extend(['--user', f'{os.getuid()}:{os.getgid()}'])
+    # The 2026.3 CLI asks Cloud for API versions even in air-gapped mode.
+    # Run the image's bundled Qodana engine with a writable, disposable home.
     command.extend(['--mount', f'type=bind,src={project},dst=/data/project',
                     '--mount', f'type=bind,src={results},dst=/data/results',
-                    IMAGE, '--profile-path', f'/data/project/{PROFILE}'])
+                    '--env=HOME=/tmp',
+                    '--env=_JAVA_OPTIONS=-Duser.home=/tmp -Didea.system.path=/tmp/system '
+                    '-Didea.config.path=/tmp/settings -Didea.log.path=/tmp/logs -Didea.suppress.statistics.report=true '
+                    '-Dplugin.path=/opt/idea/custom-plugins/qodana',
+                    '--entrypoint', '/bin/sh' if hosted else '/opt/idea/bin/pycharm', IMAGE])
+    if hosted:
+        command.extend(['-ec', 'python -m virtualenv --no-download /data/project/.venv && '
+                        'exec /opt/idea/bin/pycharm "$@"', 'scan'])
+    command.extend(['qodana', '--config-dir', '/data/cache', '--air-gapped',
+                    '--profile-path', f'/data/project/{PROFILE}', '/data/project', '/data/results'])
     env = {key: value for key, value in os.environ.items()
            if key.upper() in {'PATH', 'HOME', 'SYSTEMROOT', 'USERPROFILE', 'TEMP', 'TMP', 'LOCALAPPDATA'}}
     subprocess.run(command, env=env, cwd=work, check=True, stdin=subprocess.DEVNULL,
