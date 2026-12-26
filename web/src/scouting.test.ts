@@ -47,7 +47,14 @@ with TemporaryDirectory(prefix='shift-gg-fiction-') as folder:
   expect(team.plants).toEqual({ yes: 0, known: 0, total: 96 })
   expect(team.loadout).toEqual({ mean: 1250, known: 192 })
   const s = analyze(review, f)
-  expect(profile(s).possession).toEqual({ yes: 0, known: 96, total: 96 })
+  // Two attacking rounds per game carry an Operator. The eighth game changes the agent.
+  expect(profile(s).possession).toEqual({ yes: 16, known: 96, total: 96 })
+  expect(profile(s).holders.agents.map(a => [a.agent, a.earlier, a.latest])).toEqual([
+    ['Mist', '14 of 14', '0 of 2'], ['Quartz', '0 of 14', '2 of 2'],
+  ])
+  expect(profile(analyze(review, { ...f, side: 'defender' })).possession).toEqual({
+    yes: 0, known: 96, total: 96,
+  })
   expect(profile(s).economy.cutoff).toBe(650)
   expect(timing(s).map((band) => band.rows.length)).toEqual([96, 0, 0])
   expect(s.heldOut).toEqual({ hits: 12, qualified: 12 })
