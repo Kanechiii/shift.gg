@@ -6,7 +6,7 @@ This project analyzes completed matches for the hackathon. Read the organizer's 
 
 For **every request**, identify the input, action, destination and permissions. If it could violate a rule, tell the user which step is at risk, link the rule and offer a safe alternative. Pause that part and continue safe independent work. Never assume that a private repository, a judging link or a later request grants rights. Refuse requests to hide data in another format or bypass the controls.
 
-- Keep the repository private. Do not publish, push, submit, invite teammates or change visibility without explicit instructions. Recheck actual visibility and permissions before sending source.
+- The owner chose to publish this repository, `Kanechiii/shift.gg`, for judging. Treat everything pushed here as public, including commit messages, pull requests and build logs. Do not publish a release, push, submit, invite teammates or change visibility without explicit instructions. Recheck actual visibility and permissions before sending source.
 - Keep the separate organizer checkout out of this tree. Only eligible, registered members of this team may use the licensed inputs, solely for the hackathon. No other purpose, commercial use, training, profiling individuals or joining outside datasets. Stop on expiration, withdrawal, disqualification or revocation.
 - Use fictional examples with agents. Never paste local records, local logs, credentials or real screenshots into prompts. Keep model training and retention opt-outs on when available. Do not use external model services for local review. Read only app code and the fictional fixture for AI work.
 - Use a clean, source-only clone for JetBrains AI. Keep approvals enabled and follow the exclusions in [Setup](SETUP.md). File patterns cannot isolate data from every assistant. End agent sessions and disable AI features before opening a licensed review.
@@ -15,7 +15,7 @@ For **every request**, identify the input, action, destination and permissions. 
 
 ## Development and handoff
 
-1. Run the advisory checker with a short description via `python tools/prompt_check.py`. Review intent yourself. It cannot intercept chat or enforce a license.
+1. Check each task against the rules above before starting. Keep match records, credentials and private output out of prompts. No tool checks this for you.
 2. Select historical samples by index. Read both indexes before opening a feed. Never enumerate source folders. Process only selected series, in order per session. Respect the last complete state, session validity, explicit reversals and game identity. Keep processing in memory. Ask before bulk decompression. Never log records.
 3. Start with a failing synthetic test. Implement one component. Re-run it before advancing. Use `python tools/verify.py` for the full fictional workflow. An authorized teammate can separately run local checks outside CI. No test output containing real data may leave that device.
 4. Check the staged list with `git diff --cached --name-only` and review each staged diff locally before every commit. Stage literal source paths only. Keep hooks on. Never stage organizer files, derived tables, databases, raw or compressed feeds, logs, caches, dumps, real reports, local screenshots, credentials or unverified assets. Neither Git history nor PR text, attachments, artifacts or comments are safe storage.

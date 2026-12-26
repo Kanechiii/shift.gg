@@ -1,4 +1,4 @@
-"""Local-only source checks, except the pre-push GitHub privacy check.
+"""Local-only source checks, except the pre-push GitHub destination check.
 
 Run from the repository root. Review staged names and diffs yourself too.
 Detection of pasted material is heuristic and hooks can be bypassed.
@@ -15,6 +15,8 @@ import subprocess
 import sys
 from xml.etree import ElementTree
 
+# The one repository its owner chose to publish. Every other destination must be private.
+PUBLIC = "kanechiii/shift.gg"
 HOOKS = (".githooks/pre-commit", ".githooks/pre-push")
 PINS = {
     # Permit only these complete run profiles, never general npm or environment fields.
@@ -24,6 +26,11 @@ PINS = {
     ".run/shift.gg Web Build.run.xml": "132a8f63e538493329cd5a720eff1419d6ec25037f5df841847675dd8a00b3b6",
     ".run/shift.gg Web Tests.run.xml": "0a3fe1531e80835d92e5957f2014e408440449fe88282e9604e06e5854e06195",
     ".aiignore": "71b4e2f573b1cb4512e6195b30fba594a94fdd7844f6327271dbb3a08cc0e673",
+    "assets/brief.webp": "9fa33daa80f978d40118baaeac2d40bc61f533d864f452ee513b9ee8ef46e019",
+    "assets/compare.webp": "66dd5b45567af412ea41fbf878b275730b3225e80e3bb43c28f639800c480043",
+    "assets/demo.gif": "a8953c5fda6ef85df965b3af7e1f2479bebdf81d44bd4d19a709b89ad5eed492",
+    "assets/operator.webp": "49e58f824ba8bd02b40cc449217b15f971b91b4b34946a660e1e320616bab659",
+    "assets/team.webp": "b392dbf694c2736fb85e45ed9441c9b8c72ff5c97a1437e1bc5d834f5d70b880",
     "desktop/icon.png": "628bbc2706e5167db8f2692a3bef4e2c257bc8c1c74028e6928aafba6868d89f",
     "web/src/demo.json": "c2804cbf43903f1a6fce25ffa19163219bc7935b84e8feab1d734642bf5d767b",
     "web/src/agents.webp": "7d41b937693d20a6c4613b24626340d64c94494d3fdb98d66c9331a8e179613c",
@@ -204,7 +211,8 @@ def check_file(path: str, data: bytes, *, history_only=False) -> None:
 
 
 def size_limit(path):
-    return 16 * 1024 * 1024 if path == "web/src/cover.webp" else 512 * 1024
+    # The README recording is pinned, so only that exact file can use the larger limit.
+    return {"web/src/cover.webp": 16 * 1024 * 1024, "assets/demo.gif": 4 * 1024 * 1024}.get(path, 512 * 1024)
 
 
 def entries(raw: bytes, *, index: bool = False):
@@ -362,7 +370,7 @@ def history(tips):
     print(f"Checked {len(commits)} commits including deleted files.")
 
 
-def private_github(url):
+def check_destination(url):
     match = re.fullmatch(
         r"(?:https://github\.com/|ssh://git@github\.com/|git@github\.com:)"
         r"([A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}?)(?:\.git)?/?", url,
@@ -383,10 +391,10 @@ def private_github(url):
         result = json.loads(gh("api", "repos/" + repo))
     except (OSError, subprocess.SubprocessError, ValueError):
         raise Blocked("Cannot verify destination. Check gh auth status for github.com.") from None
-    if not (isinstance(result, dict) and result.get("private") is True
-            and result.get("visibility") == "private"
-            and str(result.get("full_name")).lower() == repo.lower()):
-        raise Blocked("The exact GitHub repository must be PRIVATE.")
+    name = str(result.get("full_name")).lower() if isinstance(result, dict) else ""
+    state = (result.get("private"), result.get("visibility")) if name == repo.lower() else None
+    if state != (True, "private") and not (name == PUBLIC and state == (False, "public")):
+        raise Blocked("The exact GitHub repository must be private or the published project.")
 
 
 def pre_push(url):
@@ -399,7 +407,7 @@ def pre_push(url):
             tips.add(oid)
     if tips:
         history(tips)
-    private_github(url)
+    check_destination(url)
 
 
 def main(argv=None):
