@@ -80,6 +80,7 @@ web/src/Deck.tsx
 web/src/Detail.tsx
 web/src/FieldGuide.tsx
 web/src/Fold.tsx
+web/src/Habits.tsx
 web/src/Insights.tsx
 web/src/JumpMenu.tsx
 web/src/Lineups.tsx
@@ -112,6 +113,9 @@ web/src/evidence.ts
 web/src/fictional.ts
 web/src/field.css
 web/src/glass.css
+web/src/habits.css
+web/src/habits.test.ts
+web/src/habits.ts
 web/src/loading.css
 web/src/local.ts
 web/src/main.tsx
@@ -144,6 +148,7 @@ web/tests/design.spec.ts
 web/tests/details.spec.ts
 web/tests/field.spec.ts
 web/tests/glass.spec.ts
+web/tests/habits.spec.ts
 web/tests/historical-review.spec.ts
 web/tests/integration.spec.ts
 web/tests/layout.spec.ts

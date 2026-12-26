@@ -27,6 +27,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Printer,
+  Repeat2,
   RotateCcw,
   Shield,
   SlidersHorizontal,
@@ -46,11 +47,13 @@ import { questions, reviewFocus, type Topic } from './questions'
 import { CastTiming, Possession, ReviewQuestions } from './Insights'
 import { BriefRounds, BriefSummary } from './Brief'
 import { TeamOverview } from './Overview'
+import { Habits, type HabitView } from './Habits'
+import { findHabits } from './habits'
 import { arrange, GameStrip, inventoryLabels, nextPage, orders, RoundDeck, type Order } from './Rounds'
 import { JumpMenu } from './JumpMenu'
 
-const viewIcons = { Team: ChartNoAxesCombined, Utility: Layers3, Operator: Crosshair, Compare: GitCompareArrows }
-const modes = ['Team', 'Utility', 'Operator', 'Compare'] as const
+const viewIcons = { Team: ChartNoAxesCombined, Habits: Repeat2, Utility: Layers3, Operator: Crosshair, Compare: GitCompareArrows }
+const modes = ['Team', 'Habits', 'Utility', 'Operator', 'Compare'] as const
 type Mode = (typeof modes)[number]
 // Moving focus previews the available choices. Only activation changes the evidence.
 function navigateViews(event: KeyboardEvent<HTMLButtonElement>, index: number) {
@@ -66,13 +69,15 @@ function navigateViews(event: KeyboardEvent<HTMLButtonElement>, index: number) {
   event.currentTarget.closest('nav')?.querySelectorAll('button')[next]?.focus()
 }
 
-// Four decorative line studies, independent of team data. Combine each family of curves
+// Five decorative line studies, independent of team data. Combine each family of curves
 // into one path so changing views never schedules work for individual strands.
 function strands(curve: (lane: number) => string) {
   return Array.from({ length: 23 }, (_, i) => curve(i - 11)).join(' ')
 }
 const traces = {
   Team: strands((i) => `M-8 ${72 + i * 5} Q165 ${-12 + i * 4} 315 ${49 - i} T668 ${58 - i * 6}`),
+  Habits: strands((i) => `M-8 ${66 + i * 4} Q78 ${-30 + i * 5} 163 ${66 + i * 2} T334 ${66 - i * 2} T505 ${66 + i * 2}
+    T676 ${66 - i * 4}`),
   Utility: strands((i) => `M-8 ${90 + i * 3} C180 ${105 - i * 6} 213 ${-49 + i * 4} 355 ${52 + i * 3}
     S536 ${116 - i * 6} 668 ${42 - i * 2}`),
   Operator: strands((i) => `M-8 ${103 - i * 3} L206 ${103 - i * 3} Q${255 + i * 5} ${103 - i * 3} 330 65
@@ -94,6 +99,7 @@ function Trace({ mode }: { mode: Mode }) {
 
 const headings = {
   Team: 'Team overview',
+  Habits: 'Team habits',
   Utility: 'Utility review',
   Operator: 'Operator profile',
   Compare: 'Compare utility',
@@ -207,6 +213,7 @@ export function ReviewPage({
   const [state, setState] = useState('All'),
     [inv, setInv] = useState('All'),
     [game, setGame] = useState('')
+  const [habitView, setHabitView] = useState<HabitView>(() => ({ side: f.side, map: '', key: '', all: false }))
   const [topic, setTopic] = useState<Topic>('area')
   const [period, setPeriod] = useState<Period>('all')
   const [timeBand, setTimeBand] = useState<number | null>(null)
@@ -257,6 +264,8 @@ export function ReviewPage({
     mark((prev) => uniq([...prev, ...pair.map((e) => e.round.key)]))
     setDialog('brief')
   }
+  // Habits compare games, so they read the full sample behind a single focused game.
+  const habitBase = f.focused?.back ?? f
   const matches = useMemo(
     () => review.rounds.filter((r) => r.patch === f.patch && r.teamId === f.team),
     [review, f.patch, f.team],
@@ -385,7 +394,7 @@ export function ReviewPage({
       </button>
     </div>
   )
-  const detail = mode !== 'Team' && (
+  const detail = mode !== 'Team' && mode !== 'Habits' && (
     <>
       <div className={mode === 'Utility' ? 'reviewStage tacticalStage' : 'reviewStage'}>
         <div
@@ -450,7 +459,7 @@ export function ReviewPage({
           </div>
         )}
         {mode === 'Utility' && f.agent && (
-          <p className="leadFinding" role="status" aria-label="Main finding">{focus.headline}</p>
+          <p className="leadFinding" role="status" aria-label="Main finding">{focus.lead}</p>
         )}
         {mode === 'Utility' ? (
           <Utility
@@ -720,7 +729,7 @@ export function ReviewPage({
           </div>
           <JumpMenu
             items={[
-              ...(mode === 'Team' ? [] : [
+              ...(mode === 'Team' || mode === 'Habits' ? [] : [
                 { label: 'Round evidence', icon: FileText, go: () => jump('#roundEvidence') },
                 {
                   label: mode === 'Operator' ? 'Possession results' : 'Review questions',
@@ -830,6 +839,27 @@ export function ReviewPage({
                 setGame(gameId)
                 jump('#roundEvidence')
               } else jump('.toolbar select')
+            }}
+          />
+        )}
+        {mode === 'Habits' && (
+          <Habits
+            review={input}
+            base={habitBase}
+            looks={looks}
+            view={habitView}
+            setView={setHabitView}
+            chooseTeam={(id) => {
+              // Land on a real ability so Utility never opens on an empty selection.
+              const next = { ...habitBase, team: id }
+              change(findHabits(input, next, habitView.side)[0]?.f ?? next)
+              setHabitView({ ...habitView, key: '', all: false })
+            }}
+            open={(target, toRounds) => {
+              change(target)
+              setMode('Utility')
+              if (toRounds) inspect(undefined, 'Inside area')
+              else window.scrollTo({ top: 0, behavior: glide() })
             }}
           />
         )}
@@ -956,6 +986,14 @@ export function ReviewPage({
                 median measures seconds from round start. Timing spread is the median absolute difference from
                 each period’s median cast time. It needs at least two casts. Both periods use the same centre.
                 Earlier casts helped place it, so a larger latest distance alone cannot establish a shift.
+              </p>
+              <h3>Read team habits</h3>
+              <p>
+                Habits runs the Utility comparison for every ability on every map. A supported change in the
+                latest game comes first. The rest follow the lower end of a 95% interval for the share, so a
+                small perfect sample cannot lead. The usual spot is the 5 m circle with the most earlier
+                casts, which makes its share look a little steadier than a fresh game would. The advice
+                restates the counts. It cannot tell you why the team chose a spot.
               </p>
               <h3>Review exceptions</h3>
               <p>

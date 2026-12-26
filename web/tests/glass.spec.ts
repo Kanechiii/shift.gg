@@ -28,7 +28,7 @@ test('sidebar expands without shifting the map and keeps keyboard navigation', a
   await page.mouse.click(700, 20)
   await expect.poll(width).toBeLessThan(80)
   await page.setViewportSize({ width: 390, height: 800 })
-  await expect(nav.getByRole('button')).toHaveCount(4)
+  await expect(nav.getByRole('button')).toHaveCount(5)
   await expect(page.locator('.pinRail')).toBeHidden()
 })
 

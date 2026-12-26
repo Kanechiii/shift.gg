@@ -104,7 +104,7 @@ test('switching views and periods only animates transforms and opacity', async (
   await page.goto('/')
   const properties = await page.evaluate(async () => {
     const painted = new Set<string>()
-    for (const selector of ['nav button:first-child', 'nav button:nth-child(2)', '.periodOptions button:last-child']) {
+    for (const selector of ['nav button:first-child', 'nav button:nth-child(2)', 'nav button:nth-child(3)', '.periodOptions button:last-child']) {
       await new Promise(requestAnimationFrame)
       document.querySelector<HTMLButtonElement>(selector)!.click()
       await new Promise(requestAnimationFrame)
@@ -168,7 +168,7 @@ for (const [width, height] of [[390, 844], [1440, 940]]) {
       await settle()
       const intervals: number[] = []
       const sequence = [
-        ['nav', 0], ['nav', 2], ['nav', 3], ['nav', 1],
+        ['nav', 0], ['nav', 1], ['nav', 3], ['nav', 4], ['nav', 2],
         ['.periodOptions', 1], ['.periodOptions', 2], ['.periodOptions', 0],
       ] as const
       for (let pass = 0; pass < 2; pass++) {

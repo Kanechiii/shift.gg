@@ -27,8 +27,8 @@ for (const width of [320, 375, 440, 600, 760, 761, 820, 900, 981, 1024, 1280, 14
   test('all views fit and controls are reachable at ' + width + ' px', async ({ page }) => {
     await page.setViewportSize({ width, height: 800 })
     await page.goto('/')
-    if (width >= 761) await expect(page.locator('.viewRail nav button > svg:visible')).toHaveCount(4)
-    for (const tab of ['Team', 'Utility', 'Operator', 'Compare']) {
+    if (width >= 761) await expect(page.locator('.viewRail nav button > svg:visible')).toHaveCount(5)
+    for (const tab of ['Team', 'Habits', 'Utility', 'Operator', 'Compare']) {
       const button = page.getByRole('button', { name: tab, exact: true })
       await button.click()
       await expect(button).toHaveAttribute('aria-pressed', 'true')
