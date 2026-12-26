@@ -278,7 +278,7 @@ def test_readme_has_visible_workflows_and_self_contained_diagrams():
     assert "shift.gg isn't endorsed by Riot Games" in body
     assert '  SHIFT.GG\n</h1>' in body
     assert all(line.isupper() for line in body.splitlines() if line.startswith('## '))
-    for name in ('match-workflow', 'jetbrains-workflow'):
+    for name in ('match-workflow', 'jetbrains-workflow', 'desktop-badge', 'stack-badge'):
         path = f'assets/{name}.svg'
         assert f'src="{path}"' in body
         check_path(path)

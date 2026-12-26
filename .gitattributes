@@ -3,9 +3,11 @@
 /assets/brief.webp binary
 /assets/compare.webp binary
 /assets/demo.gif binary
+/assets/desktop-badge.svg text eol=lf
 /assets/jetbrains-workflow.svg text eol=lf
 /assets/match-workflow.svg text eol=lf
 /assets/operator.webp binary
+/assets/stack-badge.svg text eol=lf
 /assets/team.webp binary
 /desktop/icon.png binary
 /web/src/demo.json text eol=lf

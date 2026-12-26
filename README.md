@@ -6,18 +6,14 @@
 <p align="center"><strong>See what changed in your team's game, and the rounds that prove it.</strong></p>
 
 <p align="center">
-  <a href="https://cloud9.devpost.com/"><img alt="Cloud9 × JetBrains hackathon, Category 1" src="https://img.shields.io/badge/Cloud9_%C3%97_JetBrains-Category_1-0b5cd5"></a>
-  <a href="https://github.com/Kanechiii/shift.gg/actions/workflows/guard.yml"><img alt="Source guard status" src="https://github.com/Kanechiii/shift.gg/actions/workflows/guard.yml/badge.svg?branch=main"></a>
-  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-1a7f4e"></a>
-  <br>
-  <img alt="Windows 10 or later" src="https://img.shields.io/badge/Windows-10_or_later-0b5cd5">
-  <img alt="macOS 13 or later" src="https://img.shields.io/badge/macOS-13_or_later-162238">
-  <img alt="Linux x64" src="https://img.shields.io/badge/Linux-x64-1a7f4e">
-  <br>
-  <img alt="Python 3.12" src="https://img.shields.io/badge/Python-3.12-3776ab">
-  <img alt="React 19" src="https://img.shields.io/badge/React-19-087ea4">
-  <img alt="TypeScript 5.9" src="https://img.shields.io/badge/TypeScript-5.9-3178c6">
-  <img alt="Works offline" src="https://img.shields.io/badge/Works-offline-6b4fbb">
+  <a href="https://cloud9.devpost.com/"><img alt="Cloud9 × JetBrains hackathon, Category 1" src="https://img.shields.io/badge/Cloud9_%C3%97_JetBrains-Category_1-0879c9?style=for-the-badge"></a>
+  <a href="https://github.com/Kanechiii/shift.gg/actions/workflows/guard.yml"><img alt="Source guard status on main" src="https://img.shields.io/github/actions/workflow/status/Kanechiii/shift.gg/guard.yml?branch=main&amp;label=Source%20guard&amp;style=for-the-badge"></a>
+  <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/License-MIT-yellow?style=for-the-badge"></a>
+</p>
+
+<p align="center">
+  <img src="assets/desktop-badge.svg" width="300" alt="Works offline on Windows 10 or later, macOS 13 or later, and Linux x64">
+  <img src="assets/stack-badge.svg" width="300" alt="Built with Python 3.12, React 19 and TypeScript 5.9">
 </p>
 
 <p align="center">
