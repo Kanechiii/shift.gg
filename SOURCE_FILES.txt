@@ -24,13 +24,10 @@ THIRD_PARTY_NOTICES.txt
 assets/brief.webp
 assets/compare.webp
 assets/demo.gif
-assets/download.svg
+assets/jetbrains-workflow.svg
+assets/match-workflow.svg
 assets/operator.webp
-assets/placement.svg
-assets/shift.svg
 assets/team.webp
-assets/walkthrough.svg
-assets/workflow.svg
 desktop/icon.png
 desktop/main.cjs
 desktop/package-lock.json

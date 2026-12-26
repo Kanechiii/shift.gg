@@ -30,13 +30,10 @@ PINS = {
     "assets/brief.webp": "9fa33daa80f978d40118baaeac2d40bc61f533d864f452ee513b9ee8ef46e019",
     "assets/compare.webp": "66dd5b45567af412ea41fbf878b275730b3225e80e3bb43c28f639800c480043",
     "assets/demo.gif": "a8953c5fda6ef85df965b3af7e1f2479bebdf81d44bd4d19a709b89ad5eed492",
-    "assets/download.svg": "9bb13ab09777aa397c3b20d2e6d8bf2734465e9380032b3f8cb9b4afd2574ae9",
+    "assets/jetbrains-workflow.svg": "0aa42060975286ecfb2ed82aa4ccfa6e1c09ba5a6aea180e3ae93d49333a7123",
+    "assets/match-workflow.svg": "6831e4c75c5e4500799b768a1c69ff718da5dd7e0c193de52dd3077dbcc31cbd",
     "assets/operator.webp": "49e58f824ba8bd02b40cc449217b15f971b91b4b34946a660e1e320616bab659",
-    "assets/placement.svg": "12eadf8d940dc318cbcb35cab8ab65021739178bc80942e04285460fd7b3af27",
-    "assets/shift.svg": "82ff0dad60ff79c05121849b83ffe5bbe41ca329c9d5f36be4d1d514c45ac458",
     "assets/team.webp": "b392dbf694c2736fb85e45ed9441c9b8c72ff5c97a1437e1bc5d834f5d70b880",
-    "assets/walkthrough.svg": "4bbf6c4aabb4646e46b669192a312ffc0d1d62d9ff03f944f9225ef10b797eeb",
-    "assets/workflow.svg": "8cfaf117293dfdb1e5b975649e611381577571a753df3abebbe2d2406a53f40b",
     "desktop/icon.png": "628bbc2706e5167db8f2692a3bef4e2c257bc8c1c74028e6928aafba6868d89f",
     "web/src/demo.json": "c2804cbf43903f1a6fce25ffa19163219bc7935b84e8feab1d734642bf5d767b",
     "web/src/agents.webp": "7d41b937693d20a6c4613b24626340d64c94494d3fdb98d66c9331a8e179613c",
@@ -53,6 +50,13 @@ PINS = {
 PREVIOUS_DEMO = {
     "web/src/agents.webp": "9159212f903bb2989d08f6bb0d7193bc81c0d032a41b53e779d2df77575db6da",
     "web/src/duel.json": "5b4c84ebc8c51ec8afd7455e0cdbc7e4218a92d0efa2399761a7c1076361762b",
+}
+RETIRED_ARTWORK = {
+    "assets/download.svg": "9bb13ab09777aa397c3b20d2e6d8bf2734465e9380032b3f8cb9b4afd2574ae9",
+    "assets/placement.svg": "12eadf8d940dc318cbcb35cab8ab65021739178bc80942e04285460fd7b3af27",
+    "assets/shift.svg": "82ff0dad60ff79c05121849b83ffe5bbe41ca329c9d5f36be4d1d514c45ac458",
+    "assets/walkthrough.svg": "4bbf6c4aabb4646e46b669192a312ffc0d1d62d9ff03f944f9225ef10b797eeb",
+    "assets/workflow.svg": "8cfaf117293dfdb1e5b975649e611381577571a753df3abebbe2d2406a53f40b",
 }
 # During history checks only, retain exact path and content SHA-256 pairs for
 # the pre-migration IDE profiles. Neither the old paths nor edited copies may
@@ -154,14 +158,14 @@ def git(*args: str, data: bytes = b"") -> bytes:
 def retired_pin(path: str) -> str | None:
     if path.endswith(".xml"):
         return RETIRED_PROFILES.get(hashlib.sha256(path.encode()).hexdigest())
-    return None
+    return RETIRED_ARTWORK.get(path)
 
 
 def check_path(path, *, history_only=False):
     if retired_pin(path):
         if history_only:
             return
-        raise Blocked("Use the current IDE profile names.")
+        raise Blocked("Use the current profile or artwork paths.")
     if path not in FILES and (not SOURCE.fullmatch(path) or UNSAFE_NAME.search(path)):
         raise Blocked("Path outside the source allowlist.")
 

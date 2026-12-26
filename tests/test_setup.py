@@ -276,7 +276,9 @@ def test_readme_has_visible_workflows_and_self_contained_diagrams():
     body = (ROOT / 'README.md').read_text(encoding='utf-8')
     assert '<details' not in body and '<summary' not in body
     assert "shift.gg isn't endorsed by Riot Games" in body
-    for name in ('shift', 'download', 'walkthrough', 'placement', 'workflow'):
+    assert '  SHIFT.GG\n</h1>' in body
+    assert all(line.isupper() for line in body.splitlines() if line.startswith('## '))
+    for name in ('match-workflow', 'jetbrains-workflow'):
         path = f'assets/{name}.svg'
         assert f'src="{path}"' in body
         check_path(path)
@@ -284,4 +286,6 @@ def test_readme_has_visible_workflows_and_self_contained_diagrams():
         check_file(path, data)
         svg = ElementTree.fromstring(data)
         assert svg.findtext('{*}title') and svg.findtext('{*}desc')
+        style = svg.findtext('{*}style')
+        assert 'prefers-reduced-motion' in style and 'stroke-dashoffset' in style
         assert all(node.tag.split('}')[-1] not in {'script', 'image', 'foreignObject'} for node in svg.iter())
