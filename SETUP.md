@@ -65,7 +65,9 @@ The lab never replaces a notebook. If you see the existing-file message, review 
 
 Open a pull request, including a draft, and select **Checks → Qodana Community for Python** under [Source guard](.github/workflows/guard.yml). GitHub provides Docker on its Ubuntu runner. You can skip the local Docker setup below. The job runs again when you push to the PR branch.
 
-The runner checks the Git history, pulls a pinned JetBrains image and runs [the launcher](tools/qodana.py). It copies the approved Python modules in `scout/` and `tools/` and the [inspection profile](tools/shift.gg.xml) into a disposable project. The image’s default CLI contacts Qodana Cloud for API versions at startup. To keep the scanner offline, the launcher invokes the bundled PyCharm executable with its Qodana plugin and the `qodana --air-gapped` command. The job prints a finding count and at most 20 source locations with rule IDs. It discards the report and uses no Qodana Cloud token. A missing report, failed analysis or reported finding fails the check. A skipped job on a push alone does not count as a scan.
+The runner checks the Git history, pulls a pinned JetBrains image and runs [the launcher](tools/qodana.py). It copies the approved Python modules in `scout/` and `tools/` and the [inspection profile](tools/shift.gg.xml) into a disposable project. Before the container starts, the runner stages the runtime packages from `requirements.txt` and the fictional helper in `tests/test_importer.py` for import resolution. It uses Python 3.12 wheels in a fresh environment. The project's own virtual environment stays outside the container.
+
+The image’s default CLI contacts Qodana Cloud for API versions at startup. To keep the scanner offline, the launcher invokes the bundled PyCharm executable with its Qodana plugin and the `qodana --air-gapped` command. The job prints a finding count and at most 20 source locations with rule IDs. It discards the report and uses no Qodana Cloud token. A missing report, failed analysis or reported finding fails the check. A skipped job on a push alone does not count as a scan.
 
 ### Optional local Qodana scan
 
@@ -79,7 +81,7 @@ docker --host npipe:////./pipe/docker_engine pull jetbrains/qodana-python-commun
 
 Run **shift.gg Qodana** or `python -m tools.qodana`. The launcher uses the Windows default Docker pipe or the local Unix socket. It checks and copies only the listed Python files and the inspection profile into temporary storage. It runs with container networking disabled, reads the local SARIF report and discards the temporary copy. The original tree, notebook, Git metadata, environment credentials and data sources stay outside the mounts. Use a nonsynced temporary directory outside your checkouts.
 
-A missing engine, unavailable image, failed run or invalid report is an incomplete check. Findings also exit with an error. Inspect the listed locations in PyCharm. This source scan does not install dependencies, so verify import warnings in the project interpreter.
+A missing engine, unavailable image, failed run or invalid report is an incomplete check. Findings also exit with an error. Inspect the listed locations in PyCharm. The optional local preset skips dependency installation, so it can report unresolved imports. Use the PR check for the scan with dependencies.
 
 ### WebStorm
 

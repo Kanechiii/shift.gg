@@ -97,3 +97,14 @@ def test_profile_expiry_during_a_run_does_not_leak_a_path(monkeypatch):
     with pytest.raises(SystemExit) as stop:
         profile_backend.main()
     assert str(stop.value) == 'The benchmark is closed for this access period.'
+
+
+def test_desktop_smoke_requires_node_before_preparing_matches(monkeypatch, tmp_path):
+    from tools import desktop_smoke
+    executable = tmp_path / 'fictional-app'
+    executable.touch()
+    monkeypatch.setattr(sys, 'argv', ['tools.desktop_smoke', str(executable)])
+    monkeypatch.setattr(desktop_smoke.shutil, 'which', lambda _: None)
+    monkeypatch.setattr(desktop_smoke, 'prepare_fictional', lambda _: pytest.fail('prepared matches'))
+    with pytest.raises(SystemExit, match='Node.js'):
+        desktop_smoke.main()

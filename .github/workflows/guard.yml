@@ -54,7 +54,9 @@ jobs:
         run: python -I tools/git_guard.py history --all
       - name: Fetch Qodana Community for Python
         run: docker pull jetbrains/qodana-python-community:2026.3@sha256:e6c1ac219b96d7a845d8ea0633eed620946cb6bb759d635f33d1c5dcc9be128f
-      - name: Inspect approved Python sources without network access
+      - name: Prepare dependencies and inspect Python sources in an offline container
+        env:
+          SHIFT_QODANA_DEPS: '1'
         run: python -m tools.qodana
 
   windows-backend:

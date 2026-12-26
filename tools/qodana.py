@@ -23,7 +23,8 @@ SOURCES = (
 
 
 def successful(invocation):
-    if not isinstance(invocation, dict) or invocation.get('executionSuccessful') is not True:
+    if (not isinstance(invocation, dict) or invocation.get('executionSuccessful') is not True
+            or invocation.get('exitCode', 0) != 0):
         return False
     # A successful process can still report a project configuration error.
     for key in ('toolExecutionNotifications', 'toolConfigurationNotifications'):
@@ -40,15 +41,36 @@ def findings(report):
         raise Blocked('Missing analysis.')
     issues = []
     for run in runs:
-        driver = run.get('tool', {}).get('driver', {}).get('name', '')
+        driver = run.get('tool', {}).get('driver', {})
+        name = driver.get('name', '')
         invocations = run.get('invocations')
-        if (not re.match(r'(?:JetBrains )?Qodana\b', driver, re.IGNORECASE)
-                or not isinstance(run.get('results'), list)
+        if name == 'QDPY':
+            if (driver.get('fullName') != 'Qodana for Python'
+                    or run.get('properties', {}).get('configProfile') != 'path'):
+                raise Blocked('Unexpected Python analyzer or profile.')
+        elif not re.match(r'(?:JetBrains )?Qodana\b', name, re.IGNORECASE):
+            raise Blocked('Unexpected analyzer.')
+        if (not isinstance(run.get('results'), list)
                 or not isinstance(invocations, list) or not invocations
                 or not all(map(successful, invocations))):
             raise Blocked('Incomplete analysis.')
         issues.extend(run['results'])
     return issues
+
+
+def prepare_dependencies(project):
+    """Stage only public wheels and the benchmark's fictional helper on the hosted runner."""
+    packages = project / '.venv/lib/python3.12/site-packages'
+    requirements = read_local('requirements.txt').decode('utf-8').splitlines()
+    if not requirements or not all(re.fullmatch(r'[a-zA-Z][\w.-]*==[0-9.]+', r) for r in requirements):
+        raise Blocked('Expected pinned runtime packages.')
+    subprocess.run([sys.executable, '-I', '-m', 'pip', 'install', '--only-binary=:all:',
+                    '--no-compile', '--target', str(packages), *requirements], check=True, cwd=project)
+    helper = 'tests/test_importer.py'
+    data = read_local(helper)
+    check_file(helper, data)
+    (packages / 'tests').mkdir(parents=True, exist_ok=True)
+    (packages / helper).write_bytes(data)
 
 
 def scan(docker, work):
@@ -60,6 +82,9 @@ def scan(docker, work):
         target = project / name
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(data)
+    hosted = (os.environ.get('GITHUB_ACTIONS') == 'true' and os.environ.get('SHIFT_QODANA_DEPS') == '1')
+    if hosted:
+        prepare_dependencies(project)
     command = [docker, '--host', ENDPOINT, '--config', str(work / 'config'),
                'run', '--rm', '--pull=never', '--network=none']
     if sys.platform == 'linux':
@@ -72,8 +97,11 @@ def scan(docker, work):
                     '--env=_JAVA_OPTIONS=-Duser.home=/tmp -Didea.system.path=/tmp/system '
                     '-Didea.config.path=/tmp/settings -Didea.log.path=/tmp/logs -Didea.suppress.statistics.report=true '
                     '-Dplugin.path=/opt/idea/custom-plugins/qodana',
-                    '--entrypoint', '/opt/idea/bin/pycharm', IMAGE, 'qodana',
-                    '--config-dir', '/data/cache', '--air-gapped',
+                    '--entrypoint', '/bin/sh' if hosted else '/opt/idea/bin/pycharm', IMAGE])
+    if hosted:
+        command.extend(['-ec', 'python -m virtualenv --no-download /data/project/.venv && '
+                        'exec /opt/idea/bin/pycharm "$@"', 'scan'])
+    command.extend(['qodana', '--config-dir', '/data/cache', '--air-gapped',
                     '--profile-path', f'/data/project/{PROFILE}', '/data/project', '/data/results'])
     env = {key: value for key, value in os.environ.items()
            if key.upper() in {'PATH', 'HOME', 'SYSTEMROOT', 'USERPROFILE', 'TEMP', 'TMP', 'LOCALAPPDATA'}}

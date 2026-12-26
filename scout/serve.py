@@ -202,7 +202,7 @@ def _loopback_origin(port: int) -> str:
 
 class _LocalServer(ThreadingHTTPServer):
     # Address reuse lets two Windows processes answer on one port, so a second
-    # launch could show another sample. Elsewhere it only permits quick restarts.
+    # launch could show another sample. Elsewhere, it only permits quick restarts.
     allow_reuse_address = os.name != 'nt'
     allow_reuse_port = False
 
