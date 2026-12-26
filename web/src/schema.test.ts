@@ -116,3 +116,12 @@ test('paired observations stay on the same game, opposite sides and distinct tea
   expect(isLocalReview({ ...paired, rounds: [home, { ...home, key: 'h2', number: 2 }],
     opponents: [away, { ...away, key: 'a2', number: 2, teamId: 'switched' }] })).toBe(false)
 })
+
+test('local Operator assignments require distinct agents on the roster and positive inventory', () => {
+  const accepts = (operatorAgents: unknown, inventory = 'with') =>
+    isLocalReview({ ...local, rounds: [{ ...row, inventory, operatorAgents }] })
+  expect(accepts(['Vesper', 'Orbit'])).toBe(true)
+  for (const invalid of [[], ['Vesper', 'Vesper'], ['Other'], 'Vesper', [null]]) expect(accepts(invalid)).toBe(false)
+  expect(accepts(['Vesper'], 'unknown')).toBe(false)
+  expect(accepts(['Vesper'], 'without')).toBe(false)
+})

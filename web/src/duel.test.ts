@@ -97,3 +97,15 @@ test('authored Operator events belong to both perspectives and never come from i
     expect(origin).not.toEqual(target)
   }
 })
+
+test('fictional buy-end assignments follow the team roster and cannot be inferred from eliminations', () => {
+  const shots = eventsFor(matchReview.rounds.map(round => ({ round })))
+  for (const round of matchReview.rounds) {
+    if (!round.operatorAgents) continue
+    expect(round.inventory).toBe('with')
+    expect(round.operatorAgents.every(a => round.agents.includes(a))).toBe(true)
+    expect(new Set(round.operatorAgents).size).toBe(round.operatorAgents.length)
+  }
+  expect(shots.some(e => e.round.agents.includes(e.shooter) && e.round.operatorAgents &&
+    !e.round.operatorAgents.includes(e.shooter))).toBe(true)
+})

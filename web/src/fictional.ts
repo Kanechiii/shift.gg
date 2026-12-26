@@ -11,13 +11,34 @@ const pairs = duel.rounds as unknown as Record<string, {
   away: Pick<Round, 'won' | 'planted' | 'loadout' | 'casts' | 'inventory'>
 }>
 
+// Independent fictional buy-end observations. Missing keys have no agent attribution.
+// The later shooter can differ from the agent carrying the weapon when buying ended.
+const assignments = new Map<string, string[]>()
+function assign(team: string, agent: string, games: Record<string, number[]>) {
+  for (const [game, rounds] of Object.entries(games)) for (const number of rounds) {
+    const key = team + 'demo:' + game + ':' + number
+    assignments.set(key, [...(assignments.get(key) ?? []), agent])
+  }
+}
+assign('', 'Vesper', {
+  '0:0': [1, 4, 7], '1:0': [17, 20], '2:0': [5, 8], '3:0': [15],
+  '0:1': [3, 6], '1:1': [4, 9], '3:1': [14, 17], '3:2': [13, 16],
+})
+assign('', 'Orbit', {
+  '0:0': [12, 17, 22], '1:0': [5, 10, 14], '2:0': [2, 15, 20], '3:0': [3, 8, 12, 18, 21],
+  '0:1': [9, 16], '1:1': [13, 16, 19, 22], '3:1': [2, 7, 20], '3:2': [1, 6, 11, 19, 22],
+})
+assign('', 'Wisp', { '0:2': [2, 5, 8, 11, 15, 20], '2:2': [3, 6, 9, 13, 18], '3:2': [13] })
+assign('phoenix:', 'Cairn', { '0:0': [3, 6, 9, 12], '2:0': [3, 6, 9, 15, 18], '3:0': [12, 15] })
+assign('phoenix:', 'Sable', { '0:0': [15, 18, 21], '1:0': [3, 6, 9, 15, 18, 21], '3:0': [3, 6, 9, 18, 21] })
+
 // Join by stable round key, independently of sort order. Each perspective has its own
 // observations. Never infer an opponent cast, position or loadout from the first team.
 export const fictional: Review = {
   ...fixture,
   rounds: fixture.rounds.map((r) => {
     const { home } = pairs[r.key]
-    return { ...r, ...home, casts: [...r.casts, ...home.casts] }
+    return { ...r, ...home, operatorAgents: assignments.get(r.key), casts: [...r.casts, ...home.casts] }
   }),
 }
 const rival = teams[1]
@@ -26,6 +47,7 @@ const opponents: Round[] = fixture.rounds.map((r) => ({
   ...pairs[r.key].away,
   teamId: rival.id,
   team: rival.name,
+  operatorAgents: assignments.get(rival.id + ':' + r.key),
   key: rival.id + ':' + r.key,
   agents: rival.players.map((p) => p.agent),
   side: opposite(r.side),

@@ -269,3 +269,72 @@ dialog:has(.note) {
 article {
   overflow-wrap: anywhere;
 }
+
+.opProfile {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 450px), 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.opProfile section {
+  padding: var(--sg-panel-inset);
+  container-type: inline-size;
+}
+.opProfile p, div.holderLine, .shotGrid button span {
+  color: var(--sg-text-secondary);
+  font-size: var(--sg-type-evidence);
+  line-height: 1.45;
+}
+.opProfile p { margin-top: 8px; }
+.holderLine {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) 1fr;
+  gap: 8px;
+  width: 100%;
+  text-align: left;
+  align-items: center;
+  font-variant-numeric: tabular-nums;
+  padding: 10px 8px;
+  overflow-wrap: anywhere;
+}
+.holderLine[data-compare=true] { grid-template-columns: minmax(0, 1.2fr) repeat(3, 1fr); }
+div.holderLine { margin-top: 14px; padding-block: 4px; }
+.opProfile button {
+  background: var(--sg-surface-2);
+  border: 1px solid transparent;
+  border-radius: var(--sg-radius-control);
+  margin-top: 5px;
+  min-height: 42px;
+}
+.opProfile button:is(:hover, [aria-pressed=true], [data-preview=true]) {
+  background: var(--sg-selected);
+  border-color: var(--sg-interactive);
+}
+.opProfile .bar { display: block; margin-top: 4px; width: 90%; }
+.opProfile .bar i { background: var(--sg-data-possession); }
+.unknownHolder { padding: 6px 10px; font-size: var(--sg-type-evidence); }
+.shotGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  gap: 12px;
+  align-items: center;
+  margin-top: 10px;
+}
+.shotGrid svg { width: 100%; background: #13273b; border-radius: var(--sg-radius-control); }
+.shotGrid button {
+  display: grid;
+  width: 100%;
+  justify-content: start;
+  gap: 2px;
+  padding: 6px 10px;
+  text-align: left;
+}
+@container (max-width: 420px) {
+  .shotGrid { grid-template-columns: 1fr; }
+  .holderLine { font-size: var(--sg-type-meta); padding-inline: 3px; gap: 4px; }
+}
+
+.cells i[data-tone=with] { background: var(--sg-data-possession); }
+.cells i[data-tone=without] { background: var(--sg-data-unknown); }
+.cells i[data-tone=unknown] { background: none; box-shadow: inset 0 0 0 1px var(--sg-data-unknown); }
+.cardPlace, .briefRounds td, .roundPane dd, .roundSheet dd { overflow-wrap: anywhere; }

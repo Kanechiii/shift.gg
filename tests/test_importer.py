@@ -981,3 +981,43 @@ def test_incomplete_lineup_cannot_conceal_a_shared_actor(tmp_path):
     save(tmp_path, events)
     review = load(tmp_path, ['8'])
     assert all(not r['agents'] and not r['casts'] for r in review.rounds + review.opponents)
+
+
+def test_operator_agents_require_consistent_full_inventory_and_rosters(tmp_path):
+    from scout.serve import encode_review
+    events = feed('alpha')
+    teams = snapshot_games(events[1])[0]['teams']
+    players = teams[0]['players']
+    for i in (2, 0):
+        players[i]['inventory'] = player(i, True)['inventory']
+    for i, rival in enumerate(teams[1]['players']):
+        rival['inventory'] = player(i, i == 3)['inventory']
+    save(tmp_path, events)
+    review = load(tmp_path, ['8'])
+    payload = json.loads(encode_review(review))
+    assert payload['rounds'][0]['operatorAgents'] == ['Lumen', 'Vesper']
+    assert payload['opponents'][0]['operatorAgents'] == ['Orbit']
+
+    players[4].pop('inventory')
+    save(tmp_path, events)
+    incomplete = load(tmp_path, ['8']).rounds[0]
+    assert incomplete['inventory'] == 'with' and 'operatorAgents' not in incomplete
+    players[4]['inventory'] = player(4)['inventory']
+    players[0]['character']['name'] = 'Different'
+    save(tmp_path, events)
+    assert 'operatorAgents' not in load(tmp_path, ['8']).rounds[0]
+
+
+def test_reversing_freeze_discards_old_operator_assignment(tmp_path):
+    events = feed('alpha')
+    replacement = feed('alpha')[1]
+    for snapshot, slot in [(events[1], 0), (replacement, 1)]:
+        snapshot_games(snapshot)[0]['teams'][0]['players'][slot]['inventory'] = player(slot, True)['inventory']
+    events[2:2] = [event('round-!ended-freezetime', '1'), replacement]
+    save(tmp_path, events)
+    assert load(tmp_path, ['8']).rounds[0]['operatorAgents'] == ['Mist']
+    events[2] = replacement
+    events.pop(3)
+    save(tmp_path, events)
+    row = load(tmp_path, ['8']).rounds[0]
+    assert row['inventory'] == 'unknown' and 'operatorAgents' not in row

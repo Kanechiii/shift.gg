@@ -122,13 +122,18 @@ def game_clock(game, starts: list[float | None]) -> tuple[float | None, str]:
 
 
 def status(snapshot: dict) -> str:
-    """One team, one freeze-end observation. Incomplete negatives are inconclusive."""
+    return _inventory(snapshot)[0]
+
+
+def _inventory(snapshot: dict) -> tuple[str, frozenset[str]]:
+    """A positive survives incomplete teammates. Only a complete snapshot can name all holders."""
     players = snapshot.get('players')
     if not isinstance(players, list):
-        return 'unknown'
+        return 'unknown', frozenset()
     ids = Counter(p['id'] for p in players if isinstance(p, dict)
                   and isinstance(p.get('id'), str) and p['id'])
     complete = len(players) == len(ids) == 5
+    holders = set()
     for p in players:
         if not isinstance(p, dict) or not isinstance(p.get('id'), str) or ids[p['id']] != 1:
             continue
@@ -151,10 +156,12 @@ def status(snapshot: dict) -> str:
             if item['id'] == 'operator':
                 operator.add(held)
         if operator == {True}:
-            return 'with'
+            holders.add(p['id'])
         if len(operator) > 1:
             complete = False
-    return 'without' if complete else 'unknown'
+    if holders:
+        return 'with', frozenset(holders) if complete else frozenset()
+    return ('without' if complete else 'unknown'), frozenset()
 
 
 def points(events: list[dict], freeze: float = float('inf')) -> list[dict]:
@@ -396,9 +403,13 @@ class Session:
                 # A correction must reverse the old boundary before replacing it.
                 if window.setdefault('freeze', at) != at:
                     window['freeze'] = None
+                left, right = game['teams']
+                shared = _actors(left) & _actors(right)
                 for team in game['teams']:
                     observed = window.setdefault('inventory', {}).setdefault(team['id'], set())
-                    observed.add(status(team))
+                    stock, holders = _inventory(team)
+                    lineup = _roster(team) if holders and not shared else {}
+                    observed.add((stock, frozenset(lineup.items()), holders))
                     value = team.get('loadoutValue')
                     loadouts = window.setdefault('loadouts', {}).setdefault(team['id'], set())
                     loadouts.add(value if type(value) is int and 0 <= value <= MAX_SAFE_INTEGER else None)
@@ -453,7 +464,8 @@ class Session:
                     if not roster:
                         issue = ' · '.join(filter(None, (issue, ROSTER)))
                     observed = times.get('inventory', {}).get(tid, set())
-                    stock = next(iter(observed)) if valid and len(observed) == 1 else 'unknown'
+                    statuses = {item[0] for item in observed}
+                    stock = next(iter(statuses)) if valid and len(statuses) == 1 else 'unknown'
                     values = times.get('loadouts', {}).get(tid, set())
                     loadout = next(iter(values)) if valid and len(values) == 1 else None
                     won, planted = results[rid]
@@ -483,6 +495,11 @@ class Session:
                         patch=entry.patch, map=expected_map, number=r['sequenceNumber'], side=side,
                         won=won, planted=planted, loadout=loadout,
                         agents=agents.copy(), issue=issue, inventory=stock, casts=casts))
+                    # Keep identities inside the importer. Never infer assignments from later casts.
+                    if stock == 'with' and roster and len(observed) == 1:
+                        _, lineup, holders = next(iter(observed))
+                        if holders and dict(lineup) == roster:
+                            game_rows[-1]['operatorAgents'] = sorted(roster[pid] for pid in holders)
                 # Only a surviving, in-window team cast can confirm this game's source.
                 if not mapped:
                     for row in game_rows:

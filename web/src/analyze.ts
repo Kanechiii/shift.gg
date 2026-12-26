@@ -36,6 +36,7 @@ export interface Match extends Stats {
 }
 export type Group = Stats & { matches: Match[]; dominant?: Match }
 export type Summary = {
+  ordered: boolean
   manual: boolean
   heldOut: Pick<Stats, 'hits' | 'qualified'> | null
   center: XY | null
@@ -250,6 +251,7 @@ export function analyze(review: Review, f: Filters): Summary {
     }
   }
   return {
+    ordered,
     manual,
     heldOut:
       center && !manual && latest?.qualified ? { hits: latest.hits, qualified: latest.qualified } : null,

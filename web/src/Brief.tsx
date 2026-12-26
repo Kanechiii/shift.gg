@@ -4,7 +4,8 @@ import { gameKey, type Evidence, type Filters, type Summary } from './analyze'
 import type { Practice } from './contrast'
 import type { Periods } from './periods'
 import { topics, type Finding, type reviewFocus, type Topic } from './questions'
-import { roundFacts } from './scouting'
+import { HolderSummary, type teamShots } from './OperatorProfile'
+import { roundFacts, type profile } from './scouting'
 import { callout } from './zones'
 
 type Focus = ReturnType<typeof reviewFocus>
@@ -76,7 +77,29 @@ function GameRows({ s, periods }: { s: Summary; periods: Periods | null }) {
   )
 }
 
+function OperatorSummary({ stats }: { stats: ReturnType<typeof profile> }) {
+  const { possession: p, holders } = stats
+  return <>
+    <div className="briefClaim">
+      <strong>{p.known ? 'Operator in ' + p.yes + ' of ' + p.known + ' known rounds' : 'Possession unavailable'}</strong>
+      <p>{p.total - p.known} unknown inventories. Observed at buy end.</p>
+    </div>
+    <h3>Operator by agent</h3>
+    <HolderSummary stats={stats} />
+    {holders.agents.map(a => (
+      <p key={a.agent}>
+        <b>{a.agent}</b> · {a.rows.length} of {holders.covered}
+        {holders.compare && ' · Earlier ' + (a.earlier ?? '—') + ' · Latest ' + (a.latest ?? '—')}
+      </p>
+    ))}
+    <h3>What to check</h3>
+    <p>Which lane did the team cover in these rounds? Check the setup in the footage.</p>
+    <p className="briefLimits">A snapshot cannot establish a purchase, transfer or angle held.</p>
+  </>
+}
+
 export function BriefSummary({
+  operatorStats,
   s,
   f,
   team,
@@ -89,6 +112,7 @@ export function BriefSummary({
   finding,
   warnings,
 }: {
+  operatorStats?: ReturnType<typeof profile>
   s: Summary
   f: Filters
   team: string
@@ -110,7 +134,7 @@ export function BriefSummary({
       <div className="briefTop">
         <h2>
           {title(f.map)} {sideNames[f.side]}
-          {f.ability ? ', ' + title(f.agent) + ' ' + title(f.ability) : ''}
+          {operatorStats ? ', Operator' : f.ability ? ', ' + title(f.agent) + ' ' + title(f.ability) : ''}
         </h2>
         <p className="sourceLine">
           <b>{local ? 'Local data. Keep private' : 'Fictional data'}</b>
@@ -123,23 +147,29 @@ export function BriefSummary({
           ].filter(Boolean).map((x) => ' · ' + x)}
         </p>
       </div>
-      <div className="briefClaim">
-        <strong>{claim}</strong>
-        <p>{support}</p>
-      </div>
-      {s.matches.length > 0 && <GameRows s={s} periods={periods} />}
-      <h3>{check ? 'What to check' : topics[topic]}</h3>
-      {!check && <p>{finding.answer}</p>}
-      <p>{check || finding.advice}</p>
-      <p className="briefLimits">
-        {s.center && !s.manual && (zone
-          ? `The 5 m circle centred at ${zone} covers the most earlier casts. `
-          : 'The usual area is the 5 m circle with the most earlier casts. ')}
-        {s.eligible > 0 && `${s.points.length} of ${s.eligible} rounds have a located cast. `}
-        Cast times are seconds from round start. Locations refer to the caster.
-        Positions are estimates. Counts cannot establish cause.
-        {warnings && ' ' + warnings}
-      </p>
+      {operatorStats ? <>
+        <OperatorSummary stats={operatorStats} />
+        {!local && <p className="briefLimits">Elimination times are seconds from round start.</p>}
+        {warnings && <p className="briefLimits">{warnings}</p>}
+      </> : <>
+        <div className="briefClaim">
+          <strong>{claim}</strong>
+          <p>{support}</p>
+        </div>
+        {s.matches.length > 0 && <GameRows s={s} periods={periods} />}
+        <h3>{check ? 'What to check' : topics[topic]}</h3>
+        {!check && <p>{finding.answer}</p>}
+        <p>{check || finding.advice}</p>
+        <p className="briefLimits">
+          {s.center && !s.manual && (zone
+            ? `The 5 m circle centred at ${zone} covers the most earlier casts. `
+            : 'The usual area is the 5 m circle with the most earlier casts. ')}
+          {s.eligible > 0 && `${s.points.length} of ${s.eligible} rounds have a located cast. `}
+          Cast times are seconds from round start. Locations refer to the caster.
+          Positions are estimates. Counts cannot establish cause.
+          {warnings && ' ' + warnings}
+        </p>
+      </>}
     </>
   )
 }
@@ -151,11 +181,13 @@ const operator = { with: 'Yes', without: 'No', unknown: 'Unknown' }
 export function BriefRounds({
   local,
   marked,
+  shots,
   plan,
   remove,
 }: {
   local: boolean
   marked: Evidence[]
+  shots?: ReturnType<typeof teamShots>
   plan: Practice | null
   remove?: (key: string, button: HTMLButtonElement, index: number) => void
 }) {
@@ -172,41 +204,56 @@ export function BriefRounds({
         <thead>
           <tr>
             <th scope="col">Round</th>
-            <th scope="col">Cast at</th>
-            <th scope="col">Origin</th>
-            <th scope="col">Operator</th>
+            {shots ? <>
+              <th scope="col">{local ? 'Agent' : 'Buy end'}</th>
+              <th scope="col">{local ? 'Operator' : 'Elimination'}</th>
+              <th scope="col">Loadout</th>
+            </> : <>
+              <th scope="col">Cast at</th>
+              <th scope="col">Origin</th>
+              <th scope="col">Operator</th>
+            </>}
             <th scope="col">Result</th>
             {remove && own && <th><span className="srOnly">Remove</span></th>}
           </tr>
         </thead>
         <tbody>
-          {rows.map((e, index) => (
-            <tr key={e.round.key} data-testid={own ? 'marked-round' : 'suggested-round'}>
-              <th scope="row">
-                {date(e.round.date)}
-                {e.suffix}, Round {e.round.number}
-              </th>
-              <td>{e.cast?.point ? e.cast.second.toFixed(1) + ' s' : '—'}</td>
-              <td>
-                {places[e.state] ?? e.state}
-                {!local && e.cast?.point && <span className="briefZone">{callout(e.round.map, e.cast.point)}</span>}
-              </td>
-              <td>{operator[e.round.inventory]}</td>
-              <td>{e.round.won == null ? 'Unknown' : roundFacts(e.round).result}</td>
-              {remove && own && (
-                <td>
-                  <button
-                    className="removeMark"
-                    title="Remove from brief"
-                    aria-label={`Remove ${date(e.round.date)}${e.suffix} round ${e.round.number} from brief`}
-                    onClick={(event) => remove(e.round.key, event.currentTarget, index)}
-                  >
-                    <X size={16} aria-hidden="true" />
-                  </button>
-                </td>
-              )}
-            </tr>
-          ))}
+          {rows.map((e, index) => {
+            const shot = shots?.find(s => s.round.key === e.round.key)
+            return (
+              <tr key={e.round.key} data-testid={own ? 'marked-round' : 'suggested-round'}>
+                <th scope="row">
+                  {date(e.round.date)}
+                  {e.suffix}, Round {e.round.number}
+                </th>
+                {shots ? <>
+                  <td>{e.round.operatorAgents?.join(', ') ?? (local ? '—' : operator[e.round.inventory])}</td>
+                  <td>{local ? operator[e.round.inventory] : shot ? <>{shot.shooter} · {callout(e.round.map, shot.origin)}<span className="briefZone">+{shot.second.toFixed(1)} s</span></> : '—'}</td>
+                  <td>{e.round.loadout?.toLocaleString('en-US') ?? '—'}</td>
+                </> : <>
+                  <td>{e.cast?.point ? e.cast.second.toFixed(1) + ' s' : '—'}</td>
+                  <td>
+                    {places[e.state] ?? e.state}
+                    {!local && e.cast?.point && <span className="briefZone">{callout(e.round.map, e.cast.point)}</span>}
+                  </td>
+                  <td>{operator[e.round.inventory]}</td>
+                </>}
+                <td>{e.round.won == null ? 'Unknown' : roundFacts(e.round).result}</td>
+                {remove && own && (
+                  <td>
+                    <button
+                      className="removeMark"
+                      title="Remove from brief"
+                      aria-label={`Remove ${date(e.round.date)}${e.suffix} round ${e.round.number} from brief`}
+                      onClick={(event) => remove(e.round.key, event.currentTarget, index)}
+                    >
+                      <X size={16} aria-hidden="true" />
+                    </button>
+                  </td>
+                )}
+              </tr>
+            )
+          })}
         </tbody>
       </table>
       {hint}

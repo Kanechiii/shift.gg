@@ -25,6 +25,7 @@ export interface Round {
   planted?: boolean | null
   loadout?: number | null
   inventory: Inventory
+  operatorAgents?: string[]
   issue: string
   casts: Cast[]
 }

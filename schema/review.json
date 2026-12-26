@@ -66,6 +66,13 @@
           "won": { "type": ["boolean", "null"] },
           "planted": { "type": ["boolean", "null"] },
           "loadout": { "type": ["integer", "null"], "minimum": 0 },
+          "operatorAgents": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 },
+            "minItems": 1,
+            "maxItems": 5,
+            "uniqueItems": true
+          },
           "inventory": {
             "enum": [
               "with",

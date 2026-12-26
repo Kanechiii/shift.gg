@@ -436,6 +436,8 @@ def test_ci_allows_offline_demo_and_rejects_local_launcher(tmp_path, monkeypatch
 
 @pytest.mark.parametrize('change', [
     dict(extra='private-marker'), dict(inventory='invalid'), dict(loadout=False), dict(won=1),
+    dict(operatorAgents=['Vesper']), dict(inventory='with', operatorAgents=['private-marker']),
+    dict(inventory='with', operatorAgents=['Vesper', 'Vesper']),
     dict(casts=[example_cast(point=[0])]),
     dict(casts=[dict(example_cast(), raw='private-marker')]),
     dict(casts=[example_cast(second=-1)]), dict(date=''),

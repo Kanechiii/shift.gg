@@ -65,7 +65,12 @@ function cast(v: unknown): v is Cast {
 
 function round(v: unknown): v is Round {
   if (!record(v)) return false
-  const { agents, casts, loadout } = v
+  const { agents, casts, loadout, operatorAgents } = v
+  if (operatorAgents !== undefined && (
+    v.inventory !== 'with' || !strings(agents) || !strings(operatorAgents) ||
+    !operatorAgents.length || operatorAgents.length > 5 ||
+    new Set(operatorAgents).size !== operatorAgents.length || !operatorAgents.every(a => agents.includes(a))
+  )) return false
   return (
     [v.key, v.team, v.teamId, v.date, v.match, v.game, v.map, v.patch].every(text) &&
     typeof v.issue === 'string' &&

@@ -84,6 +84,7 @@ web/src/Insights.tsx
 web/src/JumpMenu.tsx
 web/src/Lineups.tsx
 web/src/Loading.tsx
+web/src/OperatorProfile.tsx
 web/src/Overview.tsx
 web/src/Panels.tsx
 web/src/Plot.tsx

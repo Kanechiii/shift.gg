@@ -39,6 +39,9 @@ def _fictional_series(sid: str, start: datetime):
         rid = str(number)
         live = game('north', False)
         live['teams'][0].update(name='Comets', loadoutValue=100 * number)
+        if number in (6, 10):
+            slot = 4 if sid == '8' else 1
+            live['teams'][0]['players'][slot]['inventory']['items'][0]['id'] = 'operator'
         segment = live['segments'][0]
         segment.update(id=rid, sequenceNumber=number)
         for index, team in enumerate(segment['teams']):

@@ -44,6 +44,7 @@ import { overview, timing, profile, type EvidenceGroup } from './scouting'
 import { Loadouts, PracticeTopic } from './Coaching'
 import { questions, reviewFocus, type Topic } from './questions'
 import { CastTiming, Possession, ReviewQuestions } from './Insights'
+import { OperatorProfile, teamShots } from './OperatorProfile'
 import { BriefRounds, BriefSummary } from './Brief'
 import { TeamOverview } from './Overview'
 import { arrange, GameStrip, inventoryLabels, nextPage, orders, RoundDeck, type Order } from './Rounds'
@@ -245,6 +246,8 @@ export function ReviewPage({
   const rounds = useMemo(() => pool(review, f), [review, f])
   const totals = useMemo(() => overview(rounds), [rounds])
   const stats = useMemo(() => profile(s), [s])
+  const shots = useMemo(() => teamShots(s.rows, local), [s, local])
+  const isOperator = mode === 'Operator'
   const findings = useMemo(
     () => questions(s, !!f.manual, periods, stats.economy),
     [s, f.manual, periods, stats.economy],
@@ -342,7 +345,7 @@ export function ReviewPage({
       (state === 'All' || state === what) &&
       (inv === 'All' || r.inventory === inv),
   )
-  const sorting = order === 'distance' && !s.center ? 'date' : order
+  const sorting = order === 'distance' && (isOperator || !s.center) ? 'date' : order
   const filtered = arrange(game ? offered.filter((e) => gameKey(e.round) === game) : offered, sorting, s.center)
   // Zero means the first page. The first page depends on the games left after filtering.
   const visibleRounds = limit || nextPage(filtered, sorting, 0, pageSize())
@@ -355,9 +358,9 @@ export function ReviewPage({
   // Print and the editor share this analysis. Switching a visible layer, marking a row or
   // typing a note should not rebuild it.
   const briefSummary = useMemo(() => (
-    <BriefSummary s={s} f={f} team={team} event={event} local={local} span={range} focus={focus}
+    <BriefSummary operatorStats={isOperator ? stats : undefined} s={s} f={f} team={team} event={event} local={local} span={range} focus={focus}
       periods={periods} topic={topic} finding={findings[topic]} warnings={warningText} />
-  ), [s, f, team, event, local, range, focus, periods, topic, findings, warningText])
+  ), [s, f, team, event, local, range, focus, periods, topic, findings, warningText, isOperator, stats])
   function removeMark(key: string, button: HTMLButtonElement, index: number) {
     const body = button.closest('dialog')
     toggle(key)
@@ -496,6 +499,7 @@ export function ReviewPage({
       {mode === 'Operator' && (
         <>
           <Possession f={f} stats={stats} inspect={inspect} />
+          <OperatorProfile stats={stats} shots={shots} rows={s.rows} active={group?.label} open={inspectGroup} />
           <Loadouts economy={stats.economy} active={group?.label} open={inspectGroup} />
         </>
       )}
@@ -546,7 +550,7 @@ export function ReviewPage({
                 <X size={15} />
               </button>
             )}
-            <Select
+            {!isOperator && <Select
               name="Evidence type"
               value={state}
               options={[
@@ -562,7 +566,7 @@ export function ReviewPage({
                 setLimit(0)
               }}
               icon={<SlidersHorizontal />}
-            />
+            />}
             <Select
               name="Inventory"
               value={inv}
@@ -575,7 +579,7 @@ export function ReviewPage({
             <Select
               name="Sort rounds"
               value={sorting}
-              options={orders.filter(([key]) => key !== 'distance' || s.center)}
+              options={orders.filter(([key]) => key !== 'distance' || (!isOperator && s.center))}
               onChange={(v) => {
                 setOrder(v as Order)
                 setLimit(0)
@@ -600,14 +604,15 @@ export function ReviewPage({
             )}
           </div>
         </div>
-        <GameStrip s={s} shown={offered} game={game} choose={(key) => { setGame(key); setLimit(0) }} />
-        {excluded.length > 0 && (
+        <GameStrip operator={isOperator} s={s} shown={offered} game={game} choose={(key) => { setGame(key); setLimit(0) }} />
+        {!isOperator && excluded.length > 0 && (
           <div className="exclusions">
             Excluded from coverage, {excluded.map(([k, v]) => k.replaceAll(' · ', ', ') + ' (' + v + ')').join(', ')}
           </div>
         )}
         <RoundDeck
           key={JSON.stringify([game, state, inv, period, group?.label, timeBand, sorting, markedOnly, f.map, f.side, f.agent])}
+          shots={isOperator ? shots : undefined}
           rows={filtered}
           s={s}
           local={local}
@@ -973,6 +978,8 @@ export function ReviewPage({
                 Pair examples normally shows an earlier cast inside the area and a latest cast outside it.
                 When the latest share is clearly above the earlier range, it shows the reverse. The Operator table
                 counts possession when buying ends. Unknowns are separate. The snapshot can follow the cast.
+                Agent shares count only Operator rounds with complete assignments. Two agents can
+                hold Operators in the same round. The fictional map shows recorded elimination positions.
                 Fewer than ten qualifying observations in either group is a small sample. The loadout split
                 uses the median of all observed team totals on the selected map and side. Ties go in the upper
                 group. Unknown loadouts stay separate.
@@ -996,7 +1003,7 @@ export function ReviewPage({
           ) : (
             <>
               {briefSummary}
-              <BriefRounds local={local} marked={marked} plan={plan} remove={removeMark} />
+              <BriefRounds local={local} marked={marked} plan={isOperator ? null : plan} shots={isOperator ? shots : undefined} remove={removeMark} />
               <label className="note">
                 Coach note
                 <textarea
@@ -1017,7 +1024,7 @@ export function ReviewPage({
       <article data-testid="print">
         <h1>shift.gg review brief</h1>
         {briefSummary}
-        <BriefRounds local={local} marked={marked} plan={plan} />
+        <BriefRounds local={local} marked={marked} plan={isOperator ? null : plan} shots={isOperator ? shots : undefined} />
         {note && (
           <section className="briefNote">
             <h3>Coach note</h3>

@@ -28,12 +28,16 @@ shift.gg helps VALORANT and Game Changers coaches find rounds to watch in **comp
 
 Choose **Pair examples**. Watch Nov 6 round 12 at 9.4 seconds (Site A) and Nov 16 round 15 at 9.6 seconds (Site C). Both times start at the round boundary. A Cloud9 coach could ask *Did we change which approach we covered, or just where we stood?* Check the footage before changing the setup.
 
+**Try the Operator profile.** Keep Meridian on Defense and open **Operator**. Aster GC had an Operator in 14 of 42 known rounds. The agent was identifiable in 13. Orbit held it in 2 of 9 earlier rounds with known agents and 3 of 4 in the latest game. Choose Orbit to check all five rounds. Four recent observations are too few to assume a lasting change.
+
+Open the Nov 6 round 14 elimination at +58.1 s near Site C. Compare it with Nov 16 round 15 at +61.3 s near Site A. Mark both and open **Review brief**. Did the team change which lane it covered? The fictional map records elimination positions. Check the footage for the actual angle.
+
 | A coach asks | shift.gg shows | View |
 | --- | --- | --- |
 | Did the team change where it uses an ability? | The usual area, the latest game's share and every cast on the map | **Utility** |
 | Which rounds should we watch? | The exact rounds that follow or break the pattern | **Round evidence** |
 | Can I trust that number? | Sample sizes, missing positions and rounds that point the other way | **Review questions** |
-| When does the team have the Operator? | Possession by map, side and team loadout | **Operator** |
+| Which agents held the Operator? | Buy-end possession by map, side, agent and team loadout | **Operator** |
 | Does utility look different with the Operator? | Both groups side by side at the same scale | **Compare** |
 | How are results trending? | Wins, plants and loadouts by game, date and side | **Team** |
 | What do I bring to the review? | One finding, one question and the rounds to watch on one page | **Review brief** |
@@ -108,6 +112,8 @@ Get the file for your computer from the [latest release](https://github.com/Kane
 | Origin | Estimated caster position. Local review uses a 10 m grid. |
 | Area recurrence | Share of located casts within 5 m of the densest earlier cast. A centre placed by hand is exploratory. |
 | Possession | Rounds with an Operator in the team inventory when buying ends, divided by known rounds. It does not show who bought it. |
+| Agent share | Rounds an agent held the Operator divided by Operator rounds with complete assignments. Multiple agents can count in one round. Earlier and latest counts require a known game order. |
+| Operator eliminations | The fictional demo shows the selected team’s recorded shooter and target positions with seconds from round start. Local reviews have inventory snapshots only. They cannot establish aim, positioning or transfers. |
 | Loadout groups | Rounds split at the team's median loadout. Ties go in the upper group. |
 | Small samples | A comparison group with fewer than ten rounds gets a warning. An empty group shows no percentage. |
 | Latest game exceptions | The shortcut needs two or more earlier games, ten reliable casts in each game, no cast without a position and a result that one cast could not change. |

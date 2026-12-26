@@ -213,3 +213,28 @@ test('a missing start time in a same-day pair leaves the comparison open', () =>
   const review = { ...fictional, rounds: rows }
   expect(analyze(review, defaults(review)).center).toBeNull()
 })
+
+test('Operator shifts use covered rounds, independent of utility, with missing roles kept separate', () => {
+  const f = { ...defaults(fictional), agent: '', ability: '' }
+  const { holders } = profile(analyze(fictional, f))
+  expect(holders.covered).toBe(13)
+  expect(holders.missing.rows.map(e => e.round.number)).toEqual([11])
+  expect(holders.agents.map(a => [a.agent, a.rows.length, a.earlier, a.latest])).toEqual([
+    ['Vesper', 8, '7 of 9', '1 of 4'], ['Orbit', 5, '2 of 9', '3 of 4'],
+  ])
+  const rounds = [
+    row(1, { inventory: 'with', operatorAgents: ['Vesper', 'Orbit'] }),
+    row(2, { inventory: 'with', operatorAgents: undefined }),
+    row(3, { inventory: 'unknown', operatorAgents: undefined }),
+  ]
+  const local: Review = { source: 'local', rounds, warnings: [] }
+  const multi = profile(analyze(local, defaults(local))).holders
+  expect(multi.covered).toBe(1)
+  expect(multi.multiple).toBe(1)
+  expect(multi.agents.map(a => [a.rows.length, a.latest])).toEqual([[1, null], [1, null]])
+  expect(multi.missing.rows).toHaveLength(1)
+  rounds[1].game = 'different'
+  rounds[1].operatorAgents = ['Orbit']
+  const undated = profile(analyze(local, defaults(local))).holders
+  expect(undated.agents[0].latest).toBeNull()
+})

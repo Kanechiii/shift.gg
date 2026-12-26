@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type TouchEvent } from 'react'
 import { ChevronLeft, ChevronRight, Crosshair, X } from 'lucide-react'
 import { distance, gameKey, type Evidence, type Summary } from './analyze'
+import { ShotDiagram } from './OperatorProfile'
+import type { Encounter } from './encounters'
 import { Deck } from './Deck'
 import { date, sideNames, title } from './Panels'
 import { roundFacts } from './scouting'
@@ -56,7 +58,8 @@ const place = (e: Evidence, local: boolean) =>
 const tone = (e: Evidence) => (e.state === 'Inside area' ? 'warm' : e.state === 'Elsewhere' ? 'cool' : 'neutral')
 
 // One card per game. Each cell is a round, so a card previews its game before anything opens.
-export function GameStrip({ s, shown, game, choose }: {
+export function GameStrip({ s, shown, game, choose, operator }: {
+  operator: boolean
   s: Summary
   shown: Evidence[]
   game: string
@@ -79,7 +82,7 @@ export function GameStrip({ s, shown, game, choose }: {
             <b><span className="srOnly">Rounds on </span>{date(m.date)}{m.suffix}</b>
             <strong><span className="srOnly">, </span>{count}<span className="srOnly"> shown</span></strong>
             <span className="cells" aria-hidden="true">
-              {rows.map((e) => <i key={e.round.key} data-tone={tone(e)} data-off={!open.has(e.round.key) || undefined} />)}
+              {rows.map((e) => <i key={e.round.key} data-tone={operator ? e.round.inventory : tone(e)} data-off={!open.has(e.round.key) || undefined} />)}
             </span>
           </button>
         )
@@ -136,6 +139,7 @@ function CastMap({ e, s, local }: { e: Evidence; s: Summary; local: boolean }) {
 }
 
 type PaneProps = {
+  shots?: Encounter[]
   e: Evidence
   s: Summary
   local: boolean
@@ -146,8 +150,9 @@ type PaneProps = {
   next?: () => void
   close?: () => void
 }
-function RoundPane({ e, s, local, marked, toggle, position, back, next, close }: PaneProps) {
+function RoundPane({ e, s, local, shots, marked, toggle, position, back, next, close }: PaneProps) {
   const r = e.round
+  const shot = shots?.find(x => x.round.key === r.key)
   const { result, plant } = roundFacts(r)
   const reason = e.reason && !(e.cast?.point && s.center) ? e.reason.replaceAll(' · ', ', ') : ''
   return (
@@ -160,17 +165,20 @@ function RoundPane({ e, s, local, marked, toggle, position, back, next, close }:
         <b data-result={r.won ?? undefined}>{result}</b>
         {close && <button className="close ghost" aria-label="Close round" onClick={close}><X /></button>}
       </div>
-      <CastMap e={e} s={s} local={local} />
+      {shot && <div className="castMap"><ShotDiagram selected={shot} shots={[shot]} /></div>}
+      {!shots && <CastMap e={e} s={s} local={local} />}
       <dl key={r.key}>
-        <div><dt>Cast origin</dt><dd><i className={'dot ' + tone(e)} />{place(e, local)}</dd></div>
-        {e.cast?.point && <div><dt>Cast time</dt><dd>+{e.cast.second.toFixed(1)} s</dd></div>}
-        {e.cast?.point && s.center && (
+        {shot && <div><dt>{shot.shooter} elimination</dt><dd>{callout(r.map, shot.origin)} · +{shot.second.toFixed(1)} s</dd></div>}
+        {!shots && <div><dt>Cast origin</dt><dd><i className={'dot ' + tone(e)} />{place(e, local)}</dd></div>}
+        {!shots && e.cast?.point && <div><dt>Cast time</dt><dd>+{e.cast.second.toFixed(1)} s</dd></div>}
+        {!shots && e.cast?.point && s.center && (
           <div><dt>From centre</dt><dd>{distance(e.cast.point, s.center).toFixed(1)} m</dd></div>
         )}
         <div><dt>Team loadout</dt><dd>{r.loadout == null ? 'Unknown' : r.loadout.toLocaleString('en-US')}</dd></div>
         <div><dt>Operator</dt><dd>{{ with: 'Yes', without: 'No', unknown: 'Unknown' }[r.inventory]}</dd></div>
+        {shots && r.operatorAgents && <div className="wide"><dt>Held at buy end</dt><dd>{r.operatorAgents.join(', ')}</dd></div>}
         {plant && <div><dt>Spike</dt><dd>{plant}</dd></div>}
-        {reason && <div className="wide"><dt>Note</dt><dd>{reason}</dd></div>}
+        {!shots && reason && <div className="wide"><dt>Note</dt><dd>{reason}</dd></div>}
       </dl>
       <div className="paneFoot">
         <button className="step" aria-label="Previous round" disabled={!back} onClick={back}><ChevronLeft /></button>
@@ -203,7 +211,8 @@ function RoundSheet({ close, swipe, children }: {
   )
 }
 
-export function RoundDeck({ rows, s, local, order, limit, reveal, selectedKeys, toggle }: {
+export function RoundDeck({ rows, s, local, shots, order, limit, reveal, selectedKeys, toggle }: {
+  shots?: Encounter[]
   rows: Evidence[]
   s: Summary
   local: boolean
@@ -227,7 +236,7 @@ export function RoundDeck({ rows, s, local, order, limit, reveal, selectedKeys, 
   const swipe = useSwipe((by) => show(index + by))
   if (!current) return null
   const pane = (
-    <RoundPane e={current} s={s} local={local} marked={selectedKeys.includes(current.round.key)}
+    <RoundPane shots={shots} e={current} s={s} local={local} marked={selectedKeys.includes(current.round.key)}
       toggle={() => toggle(current.round.key)} position={index + 1 + ' of ' + rows.length}
       back={index ? () => show(index - 1) : undefined}
       next={index < rows.length - 1 ? () => show(index + 1) : undefined}
@@ -270,14 +279,16 @@ export function RoundDeck({ rows, s, local, order, limit, reveal, selectedKeys, 
                         <b data-result={r.won ?? undefined}>{roundFacts(r).result}</b>
                         <span className={grouped ? 'srOnly' : 'cardDate'}>{date(r.date)}{e.suffix}</span>
                         <span className="cardPlace">
+                          {shots ? r.operatorAgents?.join(', ') ?? inventoryLabels[r.inventory] : <>
                           <i className={'dot ' + tone(e)} />
                           {place(e, local) !== e.state && <span className="srOnly">{e.state}, </span>}{place(e, local)}
+                          </>}
                           {r.inventory === 'with' && <><Crosshair aria-hidden="true" /><span className="srOnly">, With Operator</span></>}
                         </span>
                       </button>
                       <label className="pick" title="Add to brief">
                         <input type="checkbox" checked={marked} onChange={() => toggle(r.key)}
-                          aria-label={`Mark round ${r.number} ${r.date}${e.suffix}, Side ${sideNames[r.side]}, Inventory ${inventoryLabels[r.inventory]}, Cast origin ${e.state}`} />
+                          aria-label={`Mark round ${r.number} ${r.date}${e.suffix}, Side ${sideNames[r.side]}, Inventory ${inventoryLabels[r.inventory]}${shots ? '' : ', Cast origin ' + e.state}`} />
                       </label>
                     </li>
                   )

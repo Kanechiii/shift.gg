@@ -36,7 +36,7 @@ def _prepare_schema(schema):
     # Restrict the shortcut to the current inline vocabulary. References, tuple
     # items and other future keywords need the library's normal resolution.
     keywords = {'type', 'enum', 'minimum', 'minLength', 'minItems', 'maxItems', 'required',
-                'properties', 'additionalProperties', 'items', 'description'}
+                'properties', 'additionalProperties', 'items', 'description', 'uniqueItems'}
     pending = [schema]
     nodes = []
     while pending:
@@ -122,6 +122,9 @@ def _check_rows(rows: list[dict], paired: bool):
             raise ValueError('Invalid round diagnostic.')
         if row['side'] == 'defender' and row.get('planted') is not None:
             raise ValueError('Unexpected objective on defense.')
+        if 'operatorAgents' in row and (row['inventory'] != 'with'
+                                        or not set(row['operatorAgents']).issubset(row['agents'])):
+            raise ValueError('Invalid Operator assignment.')
         # The dashboard counts one observation per agent and ability in a round.
         abilities = {(cast['agent'], cast['ability']) for cast in row['casts']}
         if len(abilities) != len(row['casts']) or any(agent not in row['agents'] for agent, _ in abilities):

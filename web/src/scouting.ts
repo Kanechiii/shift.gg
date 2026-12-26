@@ -132,10 +132,39 @@ export function pairedPossession(lower: EvidenceGroup, upper: EvidenceGroup) {
   return result
 }
 
+function operatorHolders(s: Summary) {
+  const positive = s.rows.filter(e => e.round.inventory === 'with')
+  const known = positive.filter(e => e.round.operatorAgents?.length)
+  const missing = { label: 'Agent unknown', rows: positive.filter(e => !e.round.operatorAgents?.length) }
+  const last = s.ordered && s.matches.length > 1 ? gameKey(s.matches.at(-1)!) : null
+  const inLatest = (e: Evidence) => gameKey(e.round) === last
+  const latest = known.filter(inLatest).length
+  const earlier = known.length - latest
+  const byAgent = new Map<string, Evidence[]>()
+  for (const e of known) for (const agent of e.round.operatorAgents!) {
+    if (!byAgent.has(agent)) byAgent.set(agent, [])
+    byAgent.get(agent)!.push(e)
+  }
+  const agents = [...byAgent].map(([agent, rows]) => {
+    const n = rows.filter(inLatest).length
+    return {
+      agent, rows, label: 'Held by ' + agent,
+      earlier: last && earlier ? (rows.length - n) + ' of ' + earlier : null,
+      latest: latest ? n + ' of ' + latest : null,
+    }
+  }).sort((a, b) => b.rows.length - a.rows.length || a.agent.localeCompare(b.agent))
+  return {
+    agents, missing, covered: known.length, compare: !!last,
+    small: last ? Math.min(earlier, latest) < 10 : known.length < 10,
+    multiple: known.filter(e => e.round.operatorAgents!.length > 1).length,
+  }
+}
+
 export function profile(s: Summary) {
   const rounds = s.rows.map((e) => e.round)
   return {
     ...results(rounds),
+    holders: operatorHolders(s),
     economy: loadoutGroups(s),
     games: s.matches.map((game) => ({
       game,
