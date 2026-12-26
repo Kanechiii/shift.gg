@@ -21,6 +21,7 @@ import './glass.css'
 import './field.css'
 import './cards.css'
 import './brief.css'
+import './habits.css'
 
 // Share the same embedded images between CSS crops and SVG in the offline build.
 document.documentElement.style.setProperty('--sg-terrain', 'url("' + terrain + '")')

@@ -53,7 +53,7 @@ for (const width of [1366, 375]) {
     await page.goto('/')
     await page.getByLabel('Mark round').first().check()
     await expect(page.getByRole('button', { name: /Review brief/ }).locator('b')).toHaveText('1')
-    for (const tab of ['Team', 'Utility', 'Operator', 'Compare']) {
+    for (const tab of ['Team', 'Habits', 'Utility', 'Operator', 'Compare']) {
       const button = page.getByRole('button', { name: tab, exact: true })
       await button.click()
       await expect(button).toHaveAttribute('aria-pressed', 'true')

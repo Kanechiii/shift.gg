@@ -86,6 +86,20 @@ function latestEvidence({ latest, range }: Periods, verb: string) {
   }
 }
 
+// The count still helps when the games cannot support a comparison. Say both in one line.
+const reservations: Record<string, string> = {
+  manual: 'You placed this area by hand, so treat it as exploratory.',
+  thin: 'Some games have too few casts to call a change.',
+  gaps: 'Some casts have no position, so check those first.',
+  sensitive: 'The latest game shows no clear change.',
+}
+function usualSpot(s: Summary, level: string) {
+  if (!s.center || !s.points.length) return 'Not enough located casts to find a usual spot'
+  const spot = s.manual ? 'this area' : 'the usual spot'
+  return `${s.hits} of ${s.points.length} casts came from ${spot} (${Math.round((100 * s.hits) / s.points.length)}%). ` +
+    (reservations[level] ?? 'Load another earlier game to compare.')
+}
+
 export function reviewFocus(s: Summary, periods = splitGames(s)) {
   const assessment = assess(s, periods)
   const coverage =
@@ -105,12 +119,13 @@ export function reviewFocus(s: Summary, periods = splitGames(s)) {
       ...assessment,
       coverage,
       headline: assessment.level === 'review' ? 'Comparison unavailable' : limits[assessment.level],
+      lead: usualSpot(s, assessment.level),
       link: undefined,
     }
   }
   const { latest, range } = periods
-  const headline = `The latest game had ${latest.hits} of ${latest.points.length} inside (${Math.round(latest.rate)}%), ${range.position} the earlier range of ${rangeLabel(range)}`
-  return { ...assessment, coverage, headline, link: latestEvidence(periods, 'Open') }
+  const headline = `${latest.hits} of ${latest.points.length} casts came from the usual spot in the latest game (${Math.round(latest.rate)}%), ${range.position} the earlier range of ${rangeLabel(range)}`
+  return { ...assessment, coverage, headline, lead: headline, link: latestEvidence(periods, 'Open') }
 }
 
 function variation(periods: Periods | null, manual: boolean, warning: string): Finding {

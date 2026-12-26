@@ -30,6 +30,7 @@ Choose **Pair examples**. Watch Nov 6 round 12 at 9.4 seconds (Site A) and Nov 1
 
 | A coach asks | shift.gg shows | View |
 | --- | --- | --- |
+| What does the team repeat, and how would an opponent answer it? | Every ability ranked by how often it comes from the same spot, with timing, rounds won and a response | **Habits** |
 | Did the team change where it uses an ability? | The usual area, the latest game's share and every cast on the map | **Utility** |
 | Which rounds should we watch? | The exact rounds that follow or break the pattern | **Round evidence** |
 | Can I trust that number? | Sample sizes, missing positions and rounds that point the other way | **Review questions** |

@@ -152,10 +152,10 @@ test('phone controls have comfortable targets and longer sections start folded',
 test('the finding leads the Utility view and follows the selection', async ({ page }) => {
   await page.goto('/')
   const lead = page.locator('.leadFinding')
-  await expect(lead).toContainText('The latest game had 3 of 10 inside (30%), below the earlier range of 60–80%')
+  await expect(lead).toContainText('3 of 10 casts came from the usual spot in the latest game (30%), below the earlier range of 60–80%')
   expect((await lead.boundingBox())!.y).toBeLessThan((await page.locator('.mapCard').boundingBox())!.y)
   await page.locator('svg.arena g[aria-label]').first().press('Enter')
-  await expect(lead).toContainText('Exploratory selection')
+  await expect(lead).toContainText('treat it as exploratory')
   await expect(lead).not.toContainText('below the earlier range')
 })
 

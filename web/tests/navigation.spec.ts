@@ -65,7 +65,7 @@ test('each view has a distinct decorative trace and the moving parts leave text 
   await page.emulateMedia({ reducedMotion: 'no-preference' })
   await page.goto('/')
   const tracings = new Set<string>()
-  for (const view of ['Utility', 'Team', 'Operator', 'Compare']) {
+  for (const view of ['Utility', 'Team', 'Habits', 'Operator', 'Compare']) {
     const button = page.getByRole('button', { name: view, exact: true })
     await button.click()
     const art = page.locator('.contours')
@@ -78,7 +78,7 @@ test('each view has a distinct decorative trace and the moving parts leave text 
     await expect(button).toBeFocused()
     await expect(page.locator('.reviewCover h1')).toHaveCSS('opacity', '1')
   }
-  expect(tracings.size).toBe(4)
+  expect(tracings.size).toBe(5)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await trigger(page).click()
   await expect(panel(page)).toBeVisible()
