@@ -48,6 +48,22 @@ PyCharm's command-line inspection warned that the notebook writer might use the 
 
 We narrowed the file-exists handler to notebook creation. The old notebook stays untouched. An input failure stops the check before results appear. The regression passed and the warning cleared on reinspection.
 
+## JetBrains tools behind the work
+
+| Product | What we used it for | What came of it |
+| --- | --- | --- |
+| **PyCharm** | Python development on Windows. We ran the demo, local review, Review Lab, SQL check and full verification from its run configurations, committed from it and followed pull requests in it. | The [shared run configurations](.run) and the input-error fix described above |
+| **WebStorm** | Frontend development in React and TypeScript | The dashboard in [`web/`](web/src), with shared configurations for its tests and build |
+| **Junie** | Read-only code review and planning | The fixes for the 100% headline and the timing tie, plus the design plan below |
+| **JetBrains Air** | Setting goals, planning and code review alongside Junie | Goals and plans that guided the work |
+| **DataGrip** | Working with the SQLite query over the fictional rounds | A [second count](tools/datagrip.py) that agrees with Python: 21 of 30 earlier casts and 3 of 10 latest casts |
+
+On December 16, Junie turned a read-only audit of the interface into a five-step plan. Each step had to start with a failing fictional test, and nothing could be built until we approved it. The audit had found one coral color standing for selected controls, casts inside the area and lost rounds.
+
+[Pull request 8](https://github.com/Kanechiii/shift.gg/pull/8) took up parts of that plan. It gave controls and match data separate colors, kept the review guide reachable on narrow screens and set a 12-pixel minimum for interface text. We did not take all of it. The proposed logo and the separate evidence table were never built.
+
+The repository also includes a Qodana configuration. We have not completed a live Qodana scan, so we claim no results from it.
+
 ## Try it in the fictional project
 
 1. Follow [PyCharm setup](SETUP.md#reproduce-the-coaching-check-in-pycharm). Run **shift.gg Review Lab**. Compare the four rows above with the console or change the radius in the generated local notebook.
