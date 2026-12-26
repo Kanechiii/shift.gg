@@ -1,19 +1,22 @@
 import { assess, splitGames } from './periods'
-import { gameKey, type Evidence, type Summary } from './analyze'
+import { gameKey, type Evidence, type Match, type Summary } from './analyze'
 
-export function contrast(summary: Summary): [Evidence, Evidence] | null {
+export function contrast(summary: Summary, periods = splitGames(summary)): [Evidence, Evidence] | null {
   const { center, matches, rows } = summary
   if (!center || matches.length < 2) return null
 
-  // analyze orders games chronologically, so keep the first game on a tie.
-  const earlier = matches.slice(0, -1).reduce((best, game) => (game.hits > best.hits ? game : best))
-  if (!earlier.hits) return null
+  // Match the direction of a supported rise. Otherwise keep the repeat/exception shortcut.
+  const rise = periods?.range?.position === 'above' && assess(summary, periods).level === 'review'
+  const count = (game: Match) => rise ? game.qualified - game.hits : game.hits
+  // Chronological order breaks ties and keeps both round choices deterministic.
+  const earlier = matches.slice(0, -1).reduce((best, game) => (count(game) > count(best) ? game : best))
+  if (!count(earlier)) return null
 
   const earlierKey = gameKey(earlier)
   const latestKey = gameKey(matches[matches.length - 1])
-  const inside = rows.find((e) => e.state === 'Inside area' && gameKey(e.round) === earlierKey)
-  const outside = rows.find((e) => e.state === 'Elsewhere' && gameKey(e.round) === latestKey)
-  return inside && outside ? [inside, outside] : null
+  const before = rows.find((e) => e.state === (rise ? 'Elsewhere' : 'Inside area') && gameKey(e.round) === earlierKey)
+  const after = rows.find((e) => e.state === (rise ? 'Inside area' : 'Elsewhere') && gameKey(e.round) === latestKey)
+  return before && after ? [before, after] : null
 }
 
 export type Practice = {

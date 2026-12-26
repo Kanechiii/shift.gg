@@ -22,7 +22,11 @@
 
 ## WHAT CAN YOU DO
 
-shift.gg reviews **completed** matches at team level. A coach picks a map, a side and an ability, and the app compares the latest game with the earlier ones.
+shift.gg helps VALORANT and Game Changers coaches find rounds to watch in **completed** matches. Choose a map, side and ability to compare the latest game with earlier games.
+
+**Try a Category 1 self-scouting review.** In the fictional demo, Aster GC started 21 of 30 earlier defensive Tripwire casts (70%) within 5 m of the same point at Site A on Meridian. In the latest game, only 3 of 10 (30%) started there. The earlier games ranged from 60% to 80%.
+
+Choose **Pair examples**. Watch Nov 6 round 12 at 9.4 seconds (Site A) and Nov 16 round 15 at 9.6 seconds (Site C). Both times start at the round boundary. A Cloud9 coach could ask *Did we change which approach we covered, or just where we stood?* Check the footage before changing the setup.
 
 | A coach asks | shift.gg shows | View |
 | --- | --- | --- |
@@ -79,7 +83,7 @@ Get the file for your computer from the [latest release](https://github.com/Kane
 
 ## METHODOLOGY
 
-**The problem.** A coach can see that a team's utility looks different. Finding the rounds that prove it, and knowing whether ten rounds are enough to act on, takes much longer.
+**The problem.** Coaches can spend a whole review searching footage for examples of a changed setup. A pair of clips alone can also give the wrong impression.
 
 **The approach.** Every number leads back to its rounds, and the app says when the evidence is thin.
 

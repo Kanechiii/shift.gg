@@ -57,3 +57,14 @@ test('returns no pair when only the latest game has inside rounds', () => {
 test('requires a qualifying outside round from the latest game', () => {
   expect(contrast(summary(...game(1, inside, outside), ...game(2, inside, null)))).toBeNull()
 })
+
+test.each([9, 10])('a rise to %i of 10 pairs an earlier exception with a latest repeat', (hits) => {
+  const sample = (session: number, n: number) =>
+    game(session, ...Array.from({ length: 10 }, (_, i) => i < n ? inside : outside))
+  const data = { ...demo, rounds: [...sample(1, 7), ...sample(2, 6), ...sample(3, hits)] }
+  const s = analyze(data, defaults(data))
+  expect(contrast(s)?.map((e) => [e.round.key, e.state])).toEqual([
+    ['2-7', 'Elsewhere'],
+    ['3-1', 'Inside area'],
+  ])
+})

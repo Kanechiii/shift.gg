@@ -67,6 +67,10 @@ article .briefLimits {
   overflow-wrap: normal;
   font-variant-numeric: tabular-nums slashed-zero;
 }
+.briefZone {
+  display: block;
+  font-weight: 600;
+}
 .briefRounds thead {
   font-size: var(--sg-type-meta);
   color: var(--muted);
