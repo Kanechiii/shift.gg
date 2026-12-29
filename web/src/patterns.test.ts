@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { defaults, analyze } from './analyze'
 import { matchReview } from './fictional'
-import { advice, findHabits, mainWindow, wilson } from './habits'
+import { advice, findHabits, mainWindow, wilson } from './patterns'
 import type { Review } from './model'
 
 const base = defaults(matchReview)

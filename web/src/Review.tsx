@@ -50,7 +50,7 @@ import { CastTiming, Possession, ReviewQuestions } from './Insights'
 import { BriefRounds, BriefSummary } from './Brief'
 import { TeamOverview } from './Overview'
 import { Habits, type HabitView } from './Habits'
-import { findHabits } from './habits'
+import { findHabits } from './patterns'
 import { arrange, GameStrip, inventoryLabels, nextPage, orders, RoundDeck, type Order } from './Rounds'
 import { JumpMenu } from './JumpMenu'
 

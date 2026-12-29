@@ -289,3 +289,11 @@ def test_readme_has_visible_workflows_and_self_contained_diagrams():
         style = svg.findtext('{*}style')
         assert 'prefers-reduced-motion' in style and 'stroke-dashoffset' in style
         assert all(node.tag.split('}')[-1] not in {'script', 'image', 'foreignObject'} for node in svg.iter())
+
+
+def test_page_modules_stay_distinct_on_windows_and_mac():
+    # Those file systems ignore case, so './Habits' and './habits' can open the same file.
+    names = [Path(name) for name in (ROOT / 'SOURCE_FILES.txt').read_text(encoding='utf-8').splitlines()]
+    modules = [str(name.with_suffix('')) for name in names
+               if name.is_relative_to('web/src') and name.suffix in {'.ts', '.tsx'}]
+    assert len({module.casefold() for module in modules}) == len(modules)

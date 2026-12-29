@@ -117,8 +117,6 @@ web/src/fictional.ts
 web/src/field.css
 web/src/glass.css
 web/src/habits.css
-web/src/habits.test.ts
-web/src/habits.ts
 web/src/loading.css
 web/src/local.ts
 web/src/main.tsx
@@ -128,6 +126,8 @@ web/src/operator.css
 web/src/operator.reference.test.ts
 web/src/operator.test.ts
 web/src/operator.ts
+web/src/patterns.test.ts
+web/src/patterns.ts
 web/src/periods.css
 web/src/periods.test.ts
 web/src/periods.ts

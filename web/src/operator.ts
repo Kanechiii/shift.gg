@@ -1,5 +1,5 @@
 import { analyze, densest, near, uniq, type Evidence, type Filters, type Summary } from './analyze'
-import { mainBand } from './habits'
+import { mainBand } from './patterns'
 import type { Review, Shot, XY } from './model'
 import { callout } from './zones'
 
