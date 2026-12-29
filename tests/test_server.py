@@ -809,3 +809,18 @@ def test_both_teams_share_exactly_one_timeline_and_no_player_fields():
             encode_review(Review(rounds=[left], opponents=[right | patch]))
     with pytest.raises(ValueError):
         encode_review(Review(rounds=[left], opponents=[right, right]))
+
+
+@pytest.mark.parametrize('changes', [
+    dict(holders=['Absent']), dict(holders=['Vesper', 'Vesper']), dict(holders=[]),
+    dict(inventory='without', holders=['Vesper']),
+    dict(shots=[dict(agent='Absent', point=None, second=1)]),
+])
+def test_conflicting_operator_evidence_is_rejected(tmp_path, changes):
+    from tests.test_importer import kill, with_kills
+
+    review = with_kills(tmp_path, kill('0', 'y1'))
+    encode_review(review)
+    review.rounds[0].update(changes)
+    with pytest.raises(ValueError, match='Operator holders|elimination evidence'):
+        encode_review(review)

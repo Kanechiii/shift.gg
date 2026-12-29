@@ -220,11 +220,17 @@ def _joined(supplement, gid, cast) -> Origin | None:
     return None
 
 
-def _metres(position) -> list[float] | None:
-    if not isinstance(position, dict) or any(
-            type(position.get(k)) not in (int, float) or not abs(position[k]) <= MAX_SAFE_INTEGER for k in 'xy'):
+def _coordinate(value: object) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not abs(value) <= MAX_SAFE_INTEGER:
         return None
-    return [position['x'] / 100, position['y'] / 100]
+    return value / 100
+
+
+def _metres(position: object) -> list[float] | None:
+    if not isinstance(position, dict):
+        return None
+    x, y = _coordinate(position.get('x')), _coordinate(position.get('y'))
+    return None if x is None or y is None else [x, y]
 
 
 @dataclass(slots=True)
@@ -257,6 +263,21 @@ def _operator_kills(kills, roster, start, end) -> list[dict] | None:
     if kills and all(k.operator is None for k in kills):
         return None
     return [dict(agent=roster[k.shooter], point=k.point, second=k.at - start) for k in kills if k.operator]
+
+
+def _holder_agents(observed: set[frozenset[str] | None], roster: dict[str, str]) -> list[str] | None:
+    """Agents for a single, complete observation. Conflicting snapshots stay unknown."""
+    if len(observed) != 1:
+        return None
+    agents = []
+    for held in observed:
+        if held is None:
+            return None
+        for pid in held:
+            if pid not in roster:
+                return None
+            agents.append(roster[pid])
+    return sorted(agents)
 
 
 def _plants(team, absent: int | None = None) -> int | None:
@@ -520,9 +541,7 @@ class Session:
                     observed = times.get('inventory', {}).get(tid, set())
                     stock = next(iter(observed)) if valid and len(observed) == 1 else 'unknown'
                     held = times.get('holders', {}).get(tid, set())
-                    holding = next(iter(held)) if stock != 'unknown' and len(held) == 1 else None
-                    holders = (sorted(roster[pid] for pid in holding)
-                               if holding is not None and holding <= roster.keys() else None)
+                    holders = _holder_agents(held, roster) if stock != 'unknown' else None
                     values = times.get('loadouts', {}).get(tid, set())
                     loadout = next(iter(values)) if valid and len(values) == 1 else None
                     won, planted = results[rid]

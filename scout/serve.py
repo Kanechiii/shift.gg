@@ -113,6 +113,18 @@ def encode_review(review: Review) -> bytes:
     return json.dumps(payload, allow_nan=False, separators=(',', ':')).encode()
 
 
+def _check_operator(row: dict):
+    agents = row['agents']
+    holders = row.get('holders')
+    if isinstance(holders, list):
+        distinct = len({name for name in holders if name in agents})
+        if distinct != len(holders) or bool(holders) != (row['inventory'] == 'with'):
+            raise ValueError('Conflicting Operator holders.')
+    shots = row.get('shots')
+    if isinstance(shots, list) and any(shot['agent'] not in agents for shot in shots):
+        raise ValueError('Ambiguous elimination evidence.')
+
+
 def _check_rows(rows: list[dict], paired: bool):
     keys = set()
     numbers = set()
@@ -126,13 +138,7 @@ def _check_rows(rows: list[dict], paired: bool):
         abilities = {(cast['agent'], cast['ability']) for cast in row['casts']}
         if len(abilities) != len(row['casts']) or any(agent not in row['agents'] for agent, _ in abilities):
             raise ValueError('Ambiguous cast evidence.')
-        holders, shots = row.get('holders'), row.get('shots')
-        if holders is not None and (bool(holders) != (row['inventory'] == 'with')
-                                    or len(set(holders)) != len(holders)
-                                    or not set(holders) <= set(row['agents'])):
-            raise ValueError('Conflicting Operator holders.')
-        if any(shot['agent'] not in row['agents'] for shot in shots or ()):
-            raise ValueError('Ambiguous elimination evidence.')
+        _check_operator(row)
         session = row.get('session', 1)
         if max(session, row['number'], row.get('loadout') or 0) > MAX_SAFE_INTEGER:
             raise ValueError('Integer outside the supported range.')
