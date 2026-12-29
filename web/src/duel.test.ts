@@ -75,9 +75,9 @@ test('authored Operator events belong to both perspectives and never come from i
   const a = rounds('aster'),
     b = rounds('phoenix')
   const events = eventsFor(a)
-  expect(events).toHaveLength(40)
+  expect(events).toHaveLength(103)
   expect(eventsFor(b).map((e) => e.target)).toEqual(events.map((e) => e.target))
-  expect(eventsFor(a.filter(({ round }) => round.key === 'demo:0:0:4'))).toEqual([])
+  expect(eventsFor(a.filter(({ round }) => round.key === 'demo:0:2:5'))).toEqual([])
   expect(eventsFor([])).toEqual([])
   for (const event of events) {
     const { round, shooter, victim, second, origin, target } = event
@@ -95,5 +95,18 @@ test('authored Operator events belong to both perspectives and never come from i
       expect(y).toBeLessThanOrEqual(64)
     }
     expect(origin).not.toEqual(target)
+    expect(source?.holders).toContain(shooter)
+  }
+  // Nobody shoots or falls again after being eliminated.
+  for (const key of new Set(events.map((e) => e.round.key))) {
+    const out = new Set<string>()
+    for (const e of events.filter((x) => x.round.key === key).sort((x, y) => x.second - y.second)) {
+      expect(out.has(e.shooter) || out.has(e.victim)).toBe(false)
+      out.add(e.victim)
+    }
+  }
+  for (const r of matchReview.rounds) {
+    expect(r.holders?.length ?? 0).toBe(r.inventory === 'with' ? 1 : 0)
+    expect(r.shots!.every((shot) => r.holders!.includes(shot.agent) && shot.second > 0)).toBe(true)
   }
 })

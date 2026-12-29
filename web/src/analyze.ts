@@ -106,8 +106,8 @@ function possession(rounds: Round[]) {
 }
 export const distance = (a: XY, b: XY) => Math.hypot(a[0] - b[0], a[1] - b[1])
 // Decimal metres can subtract to just over 5 on the inclusive boundary.
-const near = (a: XY, b: XY) => distance(a, b) <= 5 + 1e-9
-function densest(points: XY[]) {
+export const near = (a: XY, b: XY) => distance(a, b) <= 5 + 1e-9
+export function densest(points: XY[]) {
   let best: XY | null = null,
     count = 0
   for (const p of points) {

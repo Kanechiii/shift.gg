@@ -20,6 +20,7 @@ class Diagnostic(StrEnum):
     CLOCK = 'Some games lack a reliable start time.'
     RESULTS = 'Some round results are missing or disagree with the final score.'
     BUY = 'Some buy-end observations are incomplete or conflicting.'
+    SHOTS = 'Some eliminations lack a reliable weapon or position.'
     ORIGIN = 'Some cast origins lack a reliable match or position.'
 
 
@@ -121,6 +122,41 @@ def game_clock(game, starts: list[float | None]) -> tuple[float | None, str]:
     return None, 'Undated'
 
 
+def _holds(player: dict) -> bool | None:
+    """Whether one inventory has the Operator. Unreadable or conflicting items are inconclusive."""
+    inventory = player.get('inventory')
+    items = inventory.get('items') if isinstance(inventory, dict) else None
+    if not isinstance(items, list) or not items:
+        return None
+    complete = True
+    operator = set()
+    for item in items:
+        if not isinstance(item, dict) or not isinstance(item.get('id'), str) or not item['id']:
+            complete = False
+            continue
+        quantity = item.get('quantity')
+        held = quantity > 0 if type(quantity) is int and quantity >= 0 else None
+        complete &= held is not None
+        if item['id'] == 'operator':
+            operator.add(held)
+    if operator == {True}:
+        return True
+    return False if complete and len(operator) < 2 else None
+
+
+def carriers(snapshot: dict) -> frozenset[str] | None:
+    """Every holder on one team. One readable holder does not say who else has one."""
+    players = snapshot.get('players')
+    if not isinstance(players, list) or len(players) != 5:
+        return None
+    held = {}
+    for p in players:
+        if not isinstance(p, dict) or not isinstance(p.get('id'), str) or not p['id'] or p['id'] in held:
+            return None
+        held[p['id']] = _holds(p)
+    return None if None in held.values() else frozenset(pid for pid, has in held.items() if has)
+
+
 def status(snapshot: dict) -> str:
     """One team, one freeze-end observation. Incomplete negatives are inconclusive."""
     players = snapshot.get('players')
@@ -132,28 +168,10 @@ def status(snapshot: dict) -> str:
     for p in players:
         if not isinstance(p, dict) or not isinstance(p.get('id'), str) or ids[p['id']] != 1:
             continue
-        inventory = p.get('inventory')
-        items = inventory.get('items') if isinstance(inventory, dict) else None
-        if not isinstance(items, list) or not items:
-            complete = False
-            continue
-        operator = set()
-        for item in items:
-            if not isinstance(item, dict) or not isinstance(item.get('id'), str) or not item['id']:
-                complete = False
-                continue
-            quantity = item.get('quantity')
-            if type(quantity) is int and quantity >= 0:
-                held = quantity > 0
-            else:
-                held = None
-                complete = False
-            if item['id'] == 'operator':
-                operator.add(held)
-        if operator == {True}:
+        held = _holds(p)
+        if held:
             return 'with'
-        if len(operator) > 1:
-            complete = False
+        complete &= held is not None
     return 'without' if complete else 'unknown'
 
 
@@ -190,10 +208,7 @@ def _origin(row):
         return None
     estimate = row.get('interpolated')
     p = estimate.get('position') if isinstance(estimate, dict) else None
-    point = None
-    if (row.get('quality') == 'ok' and isinstance(p, dict)
-            and all(type(p.get(k)) in (int, float) and abs(p[k]) <= MAX_SAFE_INTEGER for k in ('x', 'y'))):
-        point = [p['x'] / 100, p['y'] / 100]
+    point = _metres(p) if row.get('quality') == 'ok' else None
     return Origin(row['player_id'], row['ability'], at, point)
 
 
@@ -203,6 +218,45 @@ def _joined(supplement, gid, cast) -> Origin | None:
     if origin and (origin.player, origin.ability) == (actor, ability):
         return origin
     return None
+
+
+def _metres(position) -> list[float] | None:
+    if not isinstance(position, dict) or any(
+            type(position.get(k)) not in (int, float) or not abs(position[k]) <= MAX_SAFE_INTEGER for k in 'xy'):
+        return None
+    return [position['x'] / 100, position['y'] / 100]
+
+
+@dataclass(slots=True)
+class Kill:
+    shooter: str | None
+    victim: str | None
+    at: float
+    operator: bool | None
+    point: list[float] | None
+
+
+def _kill(actor, target, at) -> Kill:
+    """Read the weapon from this event's own change. Holding an Operator never proves a shot."""
+    delta, state = actor.get('stateDelta'), actor.get('state')
+    weapons = set()
+    for scope in delta.values() if isinstance(delta, dict) else ():
+        counts = scope.get('weaponKills') if isinstance(scope, dict) else None
+        if isinstance(counts, dict):
+            # More than one weapon in a single elimination is inconclusive.
+            weapons.add(next(iter(counts)) if len(counts) == 1 else None)
+    game = state.get('game') if isinstance(state, dict) else None
+    point = _metres(game.get('position')) if isinstance(game, dict) else None
+    known = len(weapons) == 1 and None not in weapons
+    return Kill(actor.get('id'), target.get('id'), at, weapons == {'operator'} if known else None, point)
+
+
+def _operator_kills(kills, roster, start, end) -> list[dict] | None:
+    """One team's proven Operator eliminations. None when no weapon could be read."""
+    kills = [k for k in kills if k.shooter in roster and k.victim not in roster and start <= k.at <= end]
+    if kills and all(k.operator is None for k in kills):
+        return None
+    return [dict(agent=roster[k.shooter], point=k.point, second=k.at - start) for k in kills if k.operator]
 
 
 def _plants(team, absent: int | None = None) -> int | None:
@@ -350,6 +404,7 @@ class Session:
                 window.pop('freeze', None)
                 window.pop('inventory', None)
                 window.pop('loadouts', None)
+                window.pop('holders', None)
         if kind in ('game-started-round', 'game-ended-round', 'game-!started-round', 'game-!ended-round'):
             key = actor, target
             if kind == 'game-!started-round':
@@ -360,7 +415,7 @@ class Session:
                 self.times[key].pop('end', None)
                 self.times[key]['end_reversed'] = True
             elif kind == 'game-started-round':
-                self.times[key] = {'start': at, 'casts': []}
+                self.times[key] = {'start': at, 'casts': [], 'kills': []}
                 self.active = key
             else:
                 self.times[key].pop('end_reversed', None)
@@ -373,6 +428,15 @@ class Session:
                 for index in range(len(events) - 1, -1, -1):
                     if events[index][1:3] == (actor, target):
                         events.pop(index)
+                        break
+        if self.active and kind in ('player-killed-player', 'player-!killed-player'):
+            kills = self.times[self.active]['kills']
+            if kind == 'player-killed-player':
+                kills.append(_kill(e.get('actor') or {}, e.get('target') or {}, at))
+            else:
+                for index in range(len(kills) - 1, -1, -1):
+                    if (kills[index].shooter, kills[index].victim) == (actor, target):
+                        kills.pop(index)
                         break
         state = e.get('seriesState')
         # Some feed markers carry the flag alone. Only a snapshot replaces previous games.
@@ -399,6 +463,7 @@ class Session:
                 for team in game['teams']:
                     observed = window.setdefault('inventory', {}).setdefault(team['id'], set())
                     observed.add(status(team))
+                    window.setdefault('holders', {}).setdefault(team['id'], set()).add(carriers(team))
                     value = team.get('loadoutValue')
                     loadouts = window.setdefault('loadouts', {}).setdefault(team['id'], set())
                     loadouts.add(value if type(value) is int and 0 <= value <= MAX_SAFE_INTEGER else None)
@@ -454,6 +519,10 @@ class Session:
                         issue = ' · '.join(filter(None, (issue, ROSTER)))
                     observed = times.get('inventory', {}).get(tid, set())
                     stock = next(iter(observed)) if valid and len(observed) == 1 else 'unknown'
+                    held = times.get('holders', {}).get(tid, set())
+                    holding = next(iter(held)) if stock != 'unknown' and len(held) == 1 else None
+                    holders = (sorted(roster[pid] for pid in holding)
+                               if holding is not None and holding <= roster.keys() else None)
                     values = times.get('loadouts', {}).get(tid, set())
                     loadout = next(iter(values)) if valid and len(values) == 1 else None
                     won, planted = results[rid]
@@ -461,6 +530,12 @@ class Session:
                         review.warn(Diagnostic.RESULTS)
                     if primary and (stock == 'unknown' or loadout is None):
                         review.warn(Diagnostic.BUY)
+                    shots = (_operator_kills(times['kills'], roster, times['freeze'], times['end'])
+                             if valid and roster else None)
+                    if primary and valid and roster and any(
+                            k.shooter in roster and (k.operator is None or k.operator and k.point is None)
+                            for k in times['kills']):
+                        review.warn(Diagnostic.SHOTS)
                     seen = []
                     if valid and roster:
                         for cast in times['casts']:
@@ -482,7 +557,8 @@ class Session:
                         date=day, startedAt=started_at, session=session,
                         patch=entry.patch, map=expected_map, number=r['sequenceNumber'], side=side,
                         won=won, planted=planted, loadout=loadout,
-                        agents=agents.copy(), issue=issue, inventory=stock, casts=casts))
+                        agents=agents.copy(), issue=issue, inventory=stock,
+                        holders=holders, shots=shots, casts=casts))
                 # Only a surviving, in-window team cast can confirm this game's source.
                 if not mapped:
                     for row in game_rows:

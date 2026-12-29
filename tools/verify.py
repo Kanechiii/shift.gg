@@ -29,7 +29,7 @@ def test_env(reference):
     return env
 
 
-def run(args, env, private=False):
+def run(args, env, private=False, failure='Local check failed. Keep diagnostic details private and check access and inputs.'):
     output = subprocess.DEVNULL if private else None
     try:
         result = subprocess.run(args, cwd=ROOT, env=env, stdout=output, stderr=output)
@@ -39,7 +39,7 @@ def run(args, env, private=False):
         raise
     if result.returncode:
         if private:
-            raise SystemExit('Local check failed. Keep diagnostic details private and check access and inputs.')
+            raise SystemExit(failure)
         raise SystemExit(result.returncode)
 
 
@@ -94,6 +94,9 @@ def main():
             run([*web, 'run', 'e2e', '--', 'local.spec.ts', '--output', directory,
                  '--forbid-only', '--fail-on-flaky-tests'], local, private=True)
             print('Local browser review passed.', flush=True)
+            run([*web, 'test', '--', '--run', 'src/operator.reference.test.ts'], local, private=True,
+                failure='Every other check passed. Operator holders or eliminations could not be read from the match files.')
+            print('Operator holders and eliminations passed.', flush=True)
     print('All requested checks passed.')
 
 

@@ -37,6 +37,8 @@ import {
 } from 'lucide-react'
 import { abilities, analyze, defaults, gameKey, perspective, pool, selected, uniq } from './analyze'
 import type { Filters, Match } from './analyze'
+import { OperatorSpots } from './OperatorUse'
+import { operatorUse } from './operator'
 import { Compare, Operator, Utility, date, title } from './Panels'
 import { periodLabels, splitGames, type Period } from './periods'
 import { contrast, practice } from './contrast'
@@ -257,6 +259,7 @@ export function ReviewPage({
     [s, f.manual, periods, stats.economy],
   )
   const bands = useMemo(() => timing(s), [s])
+  const spots = useMemo(() => operatorUse(s, f.map, local), [s, f.map, local])
   const plan = useMemo(() => practice(s, periods), [s, periods])
   const pair = useMemo(() => (s.manual ? null : contrast(s, periods)), [s, periods])
   const addPair = () => {
@@ -488,15 +491,18 @@ export function ReviewPage({
             />
           </Utility>
         ) : mode === 'Operator' ? (
-          <Operator
-            {...props}
-            jump={(map, side) => {
-              if (f.map !== map || f.side !== side) change({ map, side })
-              else inspect(undefined, 'All', 'All', false)
-              setMode('Compare')
-              jump('.toolbar select')
-            }}
-          />
+          <>
+            <OperatorSpots use={spots} map={f.map} side={f.side} local={local} open={inspectGroup} />
+            <Operator
+              {...props}
+              jump={(map, side) => {
+                if (f.map !== map || f.side !== side) change({ map, side })
+                else inspect(undefined, 'All', 'All', false)
+                setMode('Compare')
+                jump('.toolbar select')
+              }}
+            />
+          </>
         ) : (
           <Compare {...props} />
         )}
@@ -994,6 +1000,13 @@ export function ReviewPage({
                 small perfect sample cannot lead. The usual spot is the 5 m circle with the most earlier
                 casts, which makes its share look a little steadier than a fresh game would. The advice
                 restates the counts. It cannot tell you why the team chose a spot.
+              </p>
+              <h3>Read the Operator</h3>
+              <p>
+                The first card covers every selected round on one map and side. It shows who has the Operator
+                when buying ends, where its eliminations came from and how many seconds after buying ended.
+                The marked spot is the 5 m circle with the most eliminations. Missed shots and quiet rounds
+                leave no mark, so the map cannot show every angle the team held.
               </p>
               <h3>Review exceptions</h3>
               <p>

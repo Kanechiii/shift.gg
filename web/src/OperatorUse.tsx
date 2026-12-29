@@ -1,0 +1,110 @@
+import { Clock3, ScanSearch, UsersRound } from 'lucide-react'
+import { Deck } from './Deck'
+import { insideRows, operatorAdvice, type OperatorGroup, type OperatorUse } from './operator'
+import type { EvidenceGroup } from './scouting'
+import { pct, sideNames, title } from './Panels'
+import type { Side } from './model'
+import { floorTransform, mapFrame } from './zones'
+
+function ShotMap({ use, map, local }: { use: OperatorUse; map: string; local: boolean }) {
+  const { mid, width } = mapFrame(use.located.map((shot) => ({ xy: shot.point! })), local)
+  const height = width * 0.62
+  const flip = (y: number) => (local ? 2 * mid[1] - y : y)
+  const hits = use.located.filter((shot) => shot.inside).length
+  return (
+    <div className="castMap habitMap" role="img" aria-label={use.center
+      ? `${hits} of ${use.located.length} Operator eliminations from within 5 m of ${use.place ?? 'one spot'}`
+      : `${use.located.length} located Operator eliminations`}>
+      <svg viewBox={[mid[0] - width / 2, mid[1] - height / 2, width, height].join(' ')}>
+        {!local && <g transform={floorTransform(map)}><Deck name={map} /></g>}
+        {use.center && <circle className="castArea" cx={use.center[0]} cy={flip(use.center[1])} r="5" strokeWidth={0.005 * width} />}
+        {use.located.map((shot, i) => (
+          <circle key={i} className="habitDot" data-inside={shot.inside || undefined}
+            cx={shot.point![0]} cy={flip(shot.point![1])} r={0.0105 * width} strokeWidth={0.0032 * width} />
+        ))}
+      </svg>
+    </div>
+  )
+}
+
+function Bars({ groups, total, unit, open }: {
+  groups: OperatorGroup[]
+  total: number
+  unit: string
+  open: (group: OperatorGroup) => void
+}) {
+  return (
+    <div className="opBars">
+      {groups.map((group) => (
+        <button key={group.label} disabled={!group.count} onClick={() => open(group)}>
+          <span>{unit === 'rounds' ? title(group.label) : group.label}</span>
+          <span className="bar" aria-hidden="true"><i style={{ width: total ? pct(group.count, total) : 0 }} /></span>
+          <strong>{group.count} <small>of {total}<span className="srOnly"> {unit}</span></small></strong>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function OperatorSpots({ use, map, side, local, open }: {
+  use: OperatorUse
+  map: string
+  side: Side
+  local: boolean
+  open: (group: EvidenceGroup) => void
+}) {
+  const { shots, located, repeats, held, holders, bands, unread } = use
+  const hits = located.filter((shot) => shot.inside).length
+  const where = `${title(map)} ${sideNames[side].toLowerCase()}`
+  const advice = operatorAdvice(use)
+  const spots = repeats ? insideRows(use) : []
+  return (
+    <section className="card operatorUse" aria-label="Operator position and timing">
+      <div className="habitText">
+        <h2>
+          {!shots.length ? `No Operator eliminations recorded on ${where}`
+            : repeats ? `${hits} of ${located.length} Operator eliminations came from ${use.place ?? 'one spot'}`
+              : 'Operator eliminations come from different spots'}
+        </h2>
+        <p>
+          {where[0].toUpperCase() + where.slice(1)}. {repeats && use.window
+            ? `${use.window.casts} of those ${hits} came ${use.window.label} after buying ended.`
+            : shots.length ? 'The timing is mixed.' : 'Choose another map or side.'}
+          {use.small && shots.length > 0 && ' Small sample.'}
+        </p>
+      </div>
+      <div className="operatorUseGrid">
+        <ShotMap use={use} map={map} local={local} />
+        <div className="operatorUseSide">
+          <div role="group" aria-label="Operator carriers">
+            <h3><UsersRound size={16} />Who has it when buying ends</h3>
+            {held ? <Bars groups={holders} total={held} unit="rounds" open={(g) => open({ label: title(g.label) + ' with Operator', rows: g.rows })} />
+              : <p>No round with a known holder.</p>}
+          </div>
+          <div role="group" aria-label="Operator timing">
+            <h3><Clock3 size={16} />When eliminations happen</h3>
+            <Bars groups={bands} total={shots.length} unit="eliminations" open={(g) => open({ label: 'Operator, ' + g.label, rows: g.rows })} />
+          </div>
+        </div>
+      </div>
+      {shots.length > 0 && (
+        <div className="habitAdvice">
+          <div><h3>If you face it</h3><p>{advice.facing}</p></div>
+          <div><h3>If it is your team</h3><p>{advice.running}</p></div>
+        </div>
+      )}
+      {spots.length > 0 && (
+        <div className="habitActions">
+          <button className="action" onClick={() => open({ label: 'Operator near ' + (use.place ?? 'the marked spot'), rows: spots })}>
+            <ScanSearch size={16} />Watch the {spots.length} {spots.length === 1 ? 'round' : 'rounds'}
+          </button>
+        </div>
+      )}
+      <p className="habitNote">
+        Dots show where the shooter stood for an elimination. Shots that missed are not recorded.
+        {shots.length > located.length && ` ${shots.length - located.length} without a position.`}
+        {unread > 0 && ` ${unread} ${unread === 1 ? 'round has' : 'rounds have'} no readable weapon.`}
+      </p>
+    </section>
+  )
+}

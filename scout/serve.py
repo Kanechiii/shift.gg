@@ -126,6 +126,13 @@ def _check_rows(rows: list[dict], paired: bool):
         abilities = {(cast['agent'], cast['ability']) for cast in row['casts']}
         if len(abilities) != len(row['casts']) or any(agent not in row['agents'] for agent, _ in abilities):
             raise ValueError('Ambiguous cast evidence.')
+        holders, shots = row.get('holders'), row.get('shots')
+        if holders is not None and (bool(holders) != (row['inventory'] == 'with')
+                                    or len(set(holders)) != len(holders)
+                                    or not set(holders) <= set(row['agents'])):
+            raise ValueError('Conflicting Operator holders.')
+        if any(shot['agent'] not in row['agents'] for shot in shots or ()):
+            raise ValueError('Ambiguous elimination evidence.')
         session = row.get('session', 1)
         if max(session, row['number'], row.get('loadout') or 0) > MAX_SAFE_INTEGER:
             raise ValueError('Integer outside the supported range.')

@@ -1,5 +1,6 @@
 import demo from './demo.json'
 import duel from './duel.json'
+import { operatorUse } from './encounters'
 import type { Review, Round } from './model'
 
 export const teams = duel.teams
@@ -17,20 +18,24 @@ export const fictional: Review = {
   ...fixture,
   rounds: fixture.rounds.map((r) => {
     const { home } = pairs[r.key]
-    return { ...r, ...home, casts: [...r.casts, ...home.casts] }
+    const round = { ...r, ...home, casts: [...r.casts, ...home.casts] }
+    return { ...round, ...operatorUse(round) }
   }),
 }
 const rival = teams[1]
-const opponents: Round[] = fixture.rounds.map((r) => ({
-  ...r,
-  ...pairs[r.key].away,
-  teamId: rival.id,
-  team: rival.name,
-  key: rival.id + ':' + r.key,
-  agents: rival.players.map((p) => p.agent),
-  side: opposite(r.side),
-  issue: '',
-}))
+const opponents: Round[] = fixture.rounds.map((r) => {
+  const round: Round = {
+    ...r,
+    ...pairs[r.key].away,
+    teamId: rival.id,
+    team: rival.name,
+    key: rival.id + ':' + r.key,
+    agents: rival.players.map((p) => p.agent),
+    side: opposite(r.side),
+    issue: '',
+  }
+  return { ...round, ...operatorUse(round) }
+})
 export const matchReview: Review = { ...fictional, rounds: [...fictional.rounds, ...opponents] }
 
 // Fictional starting charges describe a kit, never a measurement of purchases or use.

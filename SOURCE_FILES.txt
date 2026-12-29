@@ -25,11 +25,13 @@ assets/brief.webp
 assets/compare.webp
 assets/demo.gif
 assets/desktop-badge.svg
+assets/habits.webp
 assets/jetbrains-workflow.svg
 assets/match-workflow.svg
 assets/operator.webp
 assets/stack-badge.svg
 assets/team.webp
+assets/utility.webp
 desktop/icon.png
 desktop/main.cjs
 desktop/package-lock.json
@@ -85,6 +87,7 @@ web/src/Insights.tsx
 web/src/JumpMenu.tsx
 web/src/Lineups.tsx
 web/src/Loading.tsx
+web/src/OperatorUse.tsx
 web/src/Overview.tsx
 web/src/Panels.tsx
 web/src/Plot.tsx
@@ -121,6 +124,10 @@ web/src/local.ts
 web/src/main.tsx
 web/src/model.ts
 web/src/navigation.css
+web/src/operator.css
+web/src/operator.reference.test.ts
+web/src/operator.test.ts
+web/src/operator.ts
 web/src/periods.css
 web/src/periods.test.ts
 web/src/periods.ts
@@ -155,6 +162,7 @@ web/tests/layout.spec.ts
 web/tests/loading.spec.ts
 web/tests/local.spec.ts
 web/tests/navigation.spec.ts
+web/tests/operator.spec.ts
 web/tests/periods.spec.ts
 web/tests/plots.spec.ts
 web/tests/reference.ts

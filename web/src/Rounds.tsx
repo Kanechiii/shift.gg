@@ -168,7 +168,14 @@ function RoundPane({ e, s, local, marked, toggle, position, back, next, close }:
           <div><dt>From centre</dt><dd>{distance(e.cast.point, s.center).toFixed(1)} m</dd></div>
         )}
         <div><dt>Team loadout</dt><dd>{r.loadout == null ? 'Unknown' : r.loadout.toLocaleString('en-US')}</dd></div>
-        <div><dt>Operator</dt><dd>{{ with: 'Yes', without: 'No', unknown: 'Unknown' }[r.inventory]}</dd></div>
+        <div><dt>Operator</dt><dd>{r.holders?.length ? r.holders.map(title).join(', ') : { with: 'Yes', without: 'No', unknown: 'Unknown' }[r.inventory]}</dd></div>
+        {!!r.shots?.length && (
+          <div className="wide"><dt>Operator eliminations</dt><dd>
+            {r.shots.map((shot) => [
+              !local && shot.point && callout(r.map, shot.point), shot.second.toFixed(1) + ' s after buy',
+            ].filter(Boolean).join(', ')).join('; ')}
+          </dd></div>
+        )}
         {plant && <div><dt>Spike</dt><dd>{plant}</dd></div>}
         {reason && <div className="wide"><dt>Note</dt><dd>{reason}</dd></div>}
       </dl>

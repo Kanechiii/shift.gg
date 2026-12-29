@@ -97,7 +97,7 @@ test('only a recorded shot appears on its round preview', async ({ page }) => {
   await expect(page.locator('.mapGuide .tooltip')).toHaveAttribute('data-floating', '')
   await expect(shot).toContainText('Vesper')
   await expect(shot).toContainText('Ember')
-  await expect(shot).toContainText('42.8 s')
+  await expect(shot).toContainText('12.8 s after buy')
   await expect(shot.locator('svg')).toBeVisible()
   await page.mouse.move(1, 1)
   await expect(shot).toHaveCount(0)

@@ -7,6 +7,12 @@ export interface Cast {
   point: XY | null
   second: number
 }
+// One elimination with the Operator. Seconds count from the end of the buy phase.
+export interface Shot {
+  agent: string
+  point: XY | null
+  second: number
+}
 export interface Round {
   key: string
   team: string
@@ -25,6 +31,9 @@ export interface Round {
   planted?: boolean | null
   loadout?: number | null
   inventory: Inventory
+  // Null means the source could not say. An empty list means none was recorded.
+  holders?: string[] | null
+  shots?: Shot[] | null
   issue: string
   casts: Cast[]
 }

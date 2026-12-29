@@ -16,7 +16,7 @@ from scout.catalog import Catalog, data_path, require_period
 from scout.importer import iter_blocks, load
 from scout.period import in_period
 from scout.serve import encode_review, review_schema
-from tests.test_importer import event, game, game_row, series_row, write_indexes
+from tests.test_importer import event, game, game_row, kill, player, series_row, write_indexes
 
 
 def _compressed(rows):
@@ -39,6 +39,8 @@ def _fictional_series(sid: str, start: datetime):
         rid = str(number)
         live = game('north', False)
         live['teams'][0].update(name='Comets', loadoutValue=100 * number)
+        if number % 2 == 0:
+            live['teams'][0]['players'][0] = player(0, True)
         segment = live['segments'][0]
         segment.update(id=rid, sequenceNumber=number)
         for index, team in enumerate(segment['teams']):
@@ -54,6 +56,8 @@ def _fictional_series(sid: str, start: datetime):
                               ability='gust', occurred_at=away, quality='ok',
                               interpolated=dict(position=dict(x=-100 * number, y=500 + (number % 4) * 200))))
         add(event('round-ended-freezetime', rid, games=[live]))
+        if number % 2 == 0:
+            add(kill('0', 'y1', position=dict(x=1200 + 10 * number, y=-800)))
         add(event('game-ended-round', 'north', rid))
     add(event('series-ended-game', 'series', 'north', [final]))
     return events, positions

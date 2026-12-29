@@ -34,15 +34,19 @@ Choose **Pair examples**. Watch Nov 6 round 12 at 9.4 seconds (Site A) and Nov 1
 | Did the team change where it uses an ability? | The usual area, the latest game's share and every cast on the map | **Utility** |
 | Which rounds should we watch? | The exact rounds that follow or break the pattern | **Round evidence** |
 | Can I trust that number? | Sample sizes, missing positions and rounds that point the other way | **Review questions** |
-| When does the team have the Operator? | Possession by map, side and team loadout | **Operator** |
+| Who has the Operator, where is it used and when? | Carriers when buying ends, the spot with the most eliminations, their timing and a response | **Operator** |
 | Does utility look different with the Operator? | Both groups side by side at the same scale | **Compare** |
 | How are results trending? | Wins, plants and loadouts by game, date and side | **Team** |
 | What do I bring to the review? | One finding, one question and the rounds to watch on one page | **Review brief** |
 
 <table>
   <tr>
-    <td width="50%"><img src="assets/team.webp" alt="Team overview with win rate by game"><br><strong>Team.</strong> Results by game, map and side.</td>
-    <td width="50%"><img src="assets/operator.webp" alt="Operator possession by map and side"><br><strong>Operator.</strong> How often the team has it.</td>
+    <td width="50%"><img src="assets/habits.webp" alt="Abilities ranked by how often they repeat one spot"><br><strong>Habits.</strong> What repeats, and an answer to it.</td>
+    <td width="50%"><img src="assets/operator.webp" alt="Operator eliminations on the map, with carriers and timing"><br><strong>Operator.</strong> Who has it, where and when.</td>
+  </tr>
+  <tr>
+    <td><img src="assets/utility.webp" alt="Tripwire casts on the map with the latest game compared"><br><strong>Utility.</strong> What changed in the latest game.</td>
+    <td><img src="assets/team.webp" alt="Team overview with win rate by game"><br><strong>Team.</strong> Results by game, map and side.</td>
   </tr>
   <tr>
     <td><img src="assets/compare.webp" alt="Two maps comparing casts with and without the Operator"><br><strong>Compare.</strong> The same ability with and without it.</td>
@@ -60,10 +64,10 @@ Get the file for your computer from the [latest release](https://github.com/Kane
 
 | Your computer | File | How to open it |
 | --- | --- | --- |
-| **Windows** 10 or later, x64 | `shift.gg-1.0.0-win-x64.exe` | Run the installer |
-| **Mac** with Apple silicon, macOS 13 or later | `shift.gg-1.0.0-mac-arm64.dmg` | Open it and drag shift.gg to Applications |
-| **Mac** with Intel, macOS 13 or later | `shift.gg-1.0.0-mac-x64.dmg` | Same as above |
-| **Ubuntu or Debian**, x64 | `shift.gg-1.0.0-linux-amd64.deb` | `sudo apt install ./shift.gg-1.0.0-linux-amd64.deb` |
+| **Windows** 10 or later, x64 | `shift.gg-1.1.0-win-x64.exe` | Run the installer |
+| **Mac** with Apple silicon, macOS 13 or later | `shift.gg-1.1.0-mac-arm64.dmg` | Open it and drag shift.gg to Applications |
+| **Mac** with Intel, macOS 13 or later | `shift.gg-1.1.0-mac-x64.dmg` | Same as above |
+| **Ubuntu or Debian**, x64 | `shift.gg-1.1.0-linux-amd64.deb` | `sudo apt install ./shift.gg-1.1.0-linux-amd64.deb` |
 | **Other Linux**, x64 | `shift.gg-linux-x64.zip` | Extract the AppImage, make it executable, then run it |
 
 ## JETBRAINS TOOLS
@@ -109,6 +113,10 @@ Get the file for your computer from the [latest release](https://github.com/Kane
 | Origin | Estimated caster position. Local review uses a 10 m grid. |
 | Area recurrence | Share of located casts within 5 m of the densest earlier cast. A centre placed by hand is exploratory. |
 | Possession | Rounds with an Operator in the team inventory when buying ends, divided by known rounds. It does not show who bought it. |
+| Operator carrier | The agent with an Operator in the inventory when buying ends. Rounds with an unreadable teammate are left out. |
+| Operator position | Where the shooter stood for an elimination that the match file credits to the Operator. Missed shots and quiet rounds leave no mark. |
+| Operator timing | Seconds from the end of the buy phase to the elimination, grouped from 0, 20 and 40 seconds. |
+| Operator spot | The 5 m circle with the most located eliminations. It leads only when it holds at least half of them. |
 | Loadout groups | Rounds split at the team's median loadout. Ties go in the upper group. |
 | Small samples | A comparison group with fewer than ten rounds gets a warning. An empty group shows no percentage. |
 | Latest game exceptions | The shortcut needs two or more earlier games, ten reliable casts in each game, no cast without a position and a result that one cast could not change. |
@@ -121,6 +129,7 @@ Get the file for your computer from the [latest release](https://github.com/Kane
 | A final score still counts a reversed round | Leaves out that game |
 | Two sources disagree on when buying ended | Marks inventory, loadout and timing as unknown |
 | A position is missing | Leaves it empty and never estimates it |
+| An elimination has no readable weapon | Never counts it as the Operator, even when the shooter had one |
 | The indexes conflict or a compressed file is incomplete | Stops the import and keeps your current review |
 
 Every review must match the schema in `schema/review.json` before it opens.

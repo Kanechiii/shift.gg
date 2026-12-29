@@ -163,11 +163,11 @@ shift.gg installs like any other app. It opens on the fictional example, needs n
 
 | System | Package | How to open |
 | --- | --- | --- |
-| Windows 10 or later, x64 | `shift.gg-1.0.0-win-x64.exe` | Run the installer. It needs no administrator account. The ZIP runs without installing. |
-| macOS 13 or later, Apple silicon | `shift.gg-1.0.0-mac-arm64.dmg` | Open it and drag shift.gg to Applications |
-| macOS 13 or later, Intel | `shift.gg-1.0.0-mac-x64.dmg` | Same |
-| Ubuntu or Debian, x64 | `shift.gg-1.0.0-linux-amd64.deb` | `sudo apt install ./shift.gg-1.0.0-linux-amd64.deb` |
-| Other Linux, x64 | `shift.gg-linux-x64.zip` | Extract `shift.gg-1.0.0-linux-x86_64.AppImage`, make it executable and run it. Some systems need FUSE 2. |
+| Windows 10 or later, x64 | `shift.gg-1.1.0-win-x64.exe` | Run the installer. It needs no administrator account. The ZIP runs without installing. |
+| macOS 13 or later, Apple silicon | `shift.gg-1.1.0-mac-arm64.dmg` | Open it and drag shift.gg to Applications |
+| macOS 13 or later, Intel | `shift.gg-1.1.0-mac-x64.dmg` | Same |
+| Ubuntu or Debian, x64 | `shift.gg-1.1.0-linux-amd64.deb` | `sudo apt install ./shift.gg-1.1.0-linux-amd64.deb` |
+| Other Linux, x64 | `shift.gg-linux-x64.zip` | Extract `shift.gg-1.1.0-linux-x86_64.AppImage`, make it executable and run it. Some systems need FUSE 2. |
 
 ### The first time you open it
 
@@ -199,7 +199,7 @@ npm --prefix desktop ci
 python -m tools.desktop
 ```
 
-The packages appear in `build/desktop/packages`, outside Git. Pass the path of an installed or unpacked executable to `python -m tools.desktop_smoke` to check it. The check opens all four views, tries a wrong folder, imports generated matches and returns to the example. On Linux without a display, put `xvfb-run -a` in front.
+The packages appear in `build/desktop/packages`, outside Git. Pass the path of an installed or unpacked executable to `python -m tools.desktop_smoke` to check it. The check opens the main views, tries a wrong folder, imports generated matches and returns to the example. On Linux without a display, put `xvfb-run -a` in front.
 
 The **Desktop packages** workflow does the same on Windows, both Mac types and Linux when the packaging changes. Run it by hand for any other release candidate, because ordinary page edits do not start it. Its downloads last 14 days and need a GitHub sign-in. Judges use the assets of a release. It publishes nothing.
 
@@ -248,6 +248,7 @@ Additional offline Chromium checks at 320 and 390 px verified keyboard navigatio
 
 ## Still to check
 
+- Operator carriers, elimination positions and weapons are tested on generated files only. An authorized teammate must run `tools/verify.py --reference` once. Its last private check covers them and reports only pass or fail.
 - Partial snapshots leave inventory unknown in the fictional test. Coverage on licensed feeds remains unverified for this revision.
 - Interactive PyCharm startup on Windows, physical phones, screen readers, Firefox and Safari still need hands-on checks.
 - Give a teammate the standalone fictional build and ask them to find a change in Meridian defense without guidance. Have them explain the counterexample, unknown inventory and small sample, then print a brief with two marked rounds and a note. Record the build, device, browser and any step that required help.

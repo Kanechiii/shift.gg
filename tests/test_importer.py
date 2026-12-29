@@ -981,3 +981,81 @@ def test_incomplete_lineup_cannot_conceal_a_shared_actor(tmp_path):
     save(tmp_path, events)
     review = load(tmp_path, ['8'])
     assert all(not r['agents'] and not r['casts'] for r in review.rounds + review.opponents)
+
+
+def kill(shooter, victim, weapon='operator', position=None, **changes):
+    row = event('player-killed-player', shooter, victim)
+    row['actor'].update(state=dict(game=dict(position=position or dict(x=500, y=-10))),
+                        stateDelta=dict(round=dict(weaponKills={weapon: 1}), game=dict(weaponKills={weapon: 1})))
+    row['actor'].update(changes)
+    return row
+
+
+def with_kills(tmp_path, *kills, holder=0):
+    events = feed('alpha')
+    if holder is not None:
+        snapshot_games(events[1])[0]['teams'][0]['players'][holder] = player(holder, True)
+    save(tmp_path, events[:2] + list(kills) + events[2:])
+    return load(tmp_path, ['8'])
+
+
+def test_operator_holder_and_eliminations_use_agents_and_buy_end(tmp_path):
+    review = with_kills(tmp_path, kill('0', 'y1'), kill('1', 'y2', 'other'), kill('y3', '1'), holder=1)
+    home, = review.rounds
+    away, = review.opponents
+    assert (home['inventory'], home['holders']) == ('with', ['Mist'])
+    assert home['shots'] == [dict(agent='Vesper', point=[5, -.1], second=1)]
+    assert away['shots'] == [dict(agent='Orbit', point=[5, -.1], second=3)]
+    # The opponent has no readable inventory in this fixture.
+    assert away['holders'] is None
+
+
+def test_operator_eliminations_follow_reversals_and_round_boundaries(tmp_path):
+    reverse = event('player-!killed-player', '0', 'y1')
+    assert with_kills(tmp_path, kill('0', 'y1'), reverse).rounds[0]['shots'] == []
+    events = feed('alpha')
+    save(tmp_path, [events[0], kill('0', 'y1'), *events[1:3], kill('0', 'y2'), events[3]])
+    assert load(tmp_path, ['8']).rounds[0]['shots'] == []
+
+
+def test_teammates_and_other_weapons_are_never_operator_eliminations(tmp_path):
+    review = with_kills(tmp_path, kill('0', '1'), kill('0', 'y1', 'other'))
+    assert review.rounds[0]['shots'] == []
+    assert not any('eliminations' in w for w in review.warnings)
+
+
+@pytest.mark.parametrize('changes', [
+    dict(stateDelta=None), dict(stateDelta=dict(round='other')),
+    dict(stateDelta=dict(round=dict(weaponKills=dict(operator=1, other=1)))),
+    dict(stateDelta=dict(round=dict(weaponKills=dict(operator=1)), game=dict(weaponKills=dict(other=1)))),
+])
+def test_an_unread_weapon_is_unknown_even_when_the_shooter_holds_an_operator(tmp_path, changes):
+    review = with_kills(tmp_path, kill('0', 'y1', **changes))
+    assert review.rounds[0]['shots'] is None
+    assert review.rounds[0]['holders'] == ['Vesper']
+    assert any('eliminations' in w for w in review.warnings)
+
+
+@pytest.mark.parametrize('state', [None, dict(game=None), dict(game=dict(position=dict(x=True, y=0)))])
+def test_an_elimination_without_a_position_stays_unlocated(tmp_path, state):
+    from scout.serve import encode_review
+
+    review = with_kills(tmp_path, kill('0', 'y1', state=state))
+    assert review.rounds[0]['shots'] == [dict(agent='Vesper', point=None, second=1)]
+    assert any('eliminations' in w for w in review.warnings)
+    assert json.loads(encode_review(review))['rounds'][0]['shots'][0]['point'] is None
+
+
+def test_a_proven_elimination_survives_another_unread_weapon(tmp_path):
+    review = with_kills(tmp_path, kill('0', 'y1'), kill('1', 'y2', stateDelta=None))
+    assert [shot['agent'] for shot in review.rounds[0]['shots']] == ['Vesper']
+    assert any('eliminations' in w for w in review.warnings)
+
+
+def test_one_readable_holder_does_not_hide_an_unreadable_teammate():
+    from scout.importer import carriers
+
+    team = dict(players=[player(i, i < 2) for i in range(5)])
+    assert carriers(team) == {'0', '1'}
+    team['players'][4]['inventory']['items'] = []
+    assert carriers(team) is None
