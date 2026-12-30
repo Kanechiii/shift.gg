@@ -30,12 +30,13 @@ export function wilson(hits: number, n: number) {
 
 const windows = ['before 10 s', 'from 10 to 20 s', 'after 20 s']
 // A window needs more than half of the casts. Otherwise the timing is mixed.
-export function mainWindow(points: Pick<Point, 'second'>[]) {
-  const casts = [0, 0, 0]
-  for (const { second } of points) casts[Math.min(Math.floor(second / 10), 2)]++
-  const top = Math.max(...casts)
-  return top * 2 > points.length ? { label: windows[casts.indexOf(top)], casts: top } : null
+export function mainBand(bands: number[], labels: string[]) {
+  const counts = labels.map((_, i) => bands.filter((b) => b === i).length)
+  const top = Math.max(...counts)
+  return top * 2 > bands.length ? { label: labels[counts.indexOf(top)], casts: top } : null
 }
+export const mainWindow = (points: Pick<Point, 'second'>[]) =>
+  mainBand(points.map(({ second }) => Math.min(Math.floor(second / 10), 2)), windows)
 
 function read(review: Review, f: Filters): Habit | null {
   const s = analyze(review, f)

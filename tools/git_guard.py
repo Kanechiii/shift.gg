@@ -28,14 +28,16 @@ PINS = {
     ".run/shift.gg Web Tests.run.xml": "0a3fe1531e80835d92e5957f2014e408440449fe88282e9604e06e5854e06195",
     ".aiignore": "71b4e2f573b1cb4512e6195b30fba594a94fdd7844f6327271dbb3a08cc0e673",
     "assets/brief.webp": "9fa33daa80f978d40118baaeac2d40bc61f533d864f452ee513b9ee8ef46e019",
-    "assets/compare.webp": "66dd5b45567af412ea41fbf878b275730b3225e80e3bb43c28f639800c480043",
+    "assets/compare.webp": "997d900047aa63095592f8afdb2cb68eb11e8d460ef7485f74c368cd5acc0b29",
     "assets/demo.gif": "a8953c5fda6ef85df965b3af7e1f2479bebdf81d44bd4d19a709b89ad5eed492",
     "assets/desktop-badge.svg": "9ed73d9283660e889dd2ed420100a9d67d2d67032a53fa575e4907cce7d9840c",
     "assets/jetbrains-workflow.svg": "0aa42060975286ecfb2ed82aa4ccfa6e1c09ba5a6aea180e3ae93d49333a7123",
     "assets/match-workflow.svg": "6831e4c75c5e4500799b768a1c69ff718da5dd7e0c193de52dd3077dbcc31cbd",
-    "assets/operator.webp": "49e58f824ba8bd02b40cc449217b15f971b91b4b34946a660e1e320616bab659",
+    "assets/operator.webp": "2deb0e104367777391cf1af49888f43c06116dd624afb44262794ca1a573bbc6",
+    "assets/habits.webp": "eb8e0b8003425b5cce2216023247547722e1a34962fb2d285d2bde943408515f",
+    "assets/utility.webp": "38d217aab452cf9e55d742d264ba16e6d7d1a0e7bc965fa8480931e7f2b95111",
     "assets/stack-badge.svg": "3d33b621eebfc8f3aa170f1088327f1a326fd32176dc4b4dcdf69981399ccd99",
-    "assets/team.webp": "b392dbf694c2736fb85e45ed9441c9b8c72ff5c97a1437e1bc5d834f5d70b880",
+    "assets/team.webp": "1d011ec12777a95e296480643b5b305c233735b0f88e2bfd06b4903d6be22bb4",
     "desktop/icon.png": "628bbc2706e5167db8f2692a3bef4e2c257bc8c1c74028e6928aafba6868d89f",
     "web/src/demo.json": "c2804cbf43903f1a6fce25ffa19163219bc7935b84e8feab1d734642bf5d767b",
     "web/src/agents.webp": "7d41b937693d20a6c4613b24626340d64c94494d3fdb98d66c9331a8e179613c",
@@ -50,6 +52,9 @@ PINS = {
 }
 # Previous reviewed versions are valid only in historical trees.
 PREVIOUS_DEMO = {
+    "assets/team.webp": "b392dbf694c2736fb85e45ed9441c9b8c72ff5c97a1437e1bc5d834f5d70b880",
+    "assets/operator.webp": "49e58f824ba8bd02b40cc449217b15f971b91b4b34946a660e1e320616bab659",
+    "assets/compare.webp": "66dd5b45567af412ea41fbf878b275730b3225e80e3bb43c28f639800c480043",
     "web/src/agents.webp": "9159212f903bb2989d08f6bb0d7193bc81c0d032a41b53e779d2df77575db6da",
     "web/src/duel.json": "5b4c84ebc8c51ec8afd7455e0cdbc7e4218a92d0efa2399761a7c1076361762b",
 }

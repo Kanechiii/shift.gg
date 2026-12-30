@@ -73,6 +73,25 @@
               "unknown"
             ]
           },
+          "holders": {
+            "type": ["array", "null"],
+            "description": "Agents with an Operator when buying ends. Null when the source is incomplete.",
+            "items": { "type": "string", "minLength": 1 }
+          },
+          "shots": {
+            "type": ["array", "null"],
+            "description": "Eliminations with the Operator, in seconds after buying ends. Null when no weapon could be read.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "agent": { "type": "string", "minLength": 1 },
+                "point": { "type": ["array", "null"], "items": { "type": "number" }, "minItems": 2, "maxItems": 2 },
+                "second": { "type": "number", "minimum": 0 }
+              },
+              "required": ["agent", "point", "second"]
+            }
+          },
           "issue": {
             "type": "string"
           },

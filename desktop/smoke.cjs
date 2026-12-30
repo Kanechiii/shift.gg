@@ -33,12 +33,12 @@ async function main() {
     }
 
     await until(async () => (await source()) === 'synthetic', 'the fictional example')
-    for (const name of ['Team', 'Operator', 'Compare', 'Utility']) {
+    for (const name of ['Team', 'Habits', 'Operator', 'Compare', 'Utility']) {
       const view = page.getByRole('tab', { name, exact: true }).or(page.getByRole('button', { name, exact: true })).first()
       await view.click()
       await page.getByRole('heading', { name: new RegExp(name, 'i') }).first().waitFor()
     }
-    console.log('Fictional example: four views opened')
+    console.log('Fictional example: five views opened')
 
     await pick(empty)
     await click('open')

@@ -47,7 +47,8 @@ with TemporaryDirectory(prefix='shift-gg-fiction-') as folder:
   expect(team.plants).toEqual({ yes: 0, known: 0, total: 96 })
   expect(team.loadout).toEqual({ mean: 1250, known: 192 })
   const s = analyze(review, f)
-  expect(profile(s).possession).toEqual({ yes: 0, known: 96, total: 96 })
+  // The generated team holds an Operator in every second round.
+  expect(profile(s).possession).toEqual({ yes: 48, known: 96, total: 96 })
   expect(profile(s).economy.cutoff).toBe(650)
   expect(timing(s).map((band) => band.rows.length)).toEqual([96, 0, 0])
   expect(s.heldOut).toEqual({ hits: 12, qualified: 12 })

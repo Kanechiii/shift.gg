@@ -4,7 +4,7 @@ import { tint } from './Lineups'
 import { stillMotion } from './reflow'
 import { callout, floorTransform, mapFrame, sites } from './zones'
 import { teams } from './fictional'
-import type { Encounter } from './encounters'
+import { buyPhase, type Encounter } from './encounters'
 import portraits from './agents.webp?inline'
 import { Deck } from './Deck'
 import type { PointerEvent } from 'react'
@@ -530,7 +530,7 @@ export function Plot({ encounters, points, center, all, local, map, agent, portr
                 <span>{!local && callout(map, hover.xy)} +{hover.second.toFixed(1)} s</span>
                 {shot && (
                   <span className="shotReadout" id={id + 'shot'}>
-                    <span><Rifle /> Operator <b>+{shot.second.toFixed(1)} s</b></span>{' '}
+                    <span><Rifle /> Operator <b>{(shot.second - buyPhase).toFixed(1)} s after buy</b></span>{' '}
                     <span>{shot.shooter} eliminated {shot.victim}</span>{' '}
                     <span>{callout(map, shot.origin)} to {callout(map, shot.target)}</span>
                   </span>

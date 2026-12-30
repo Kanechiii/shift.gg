@@ -36,7 +36,7 @@ export const floorTransform = (map: string) =>
   map === 'Basin' ? 'translate(100 0) scale(-1 1)' : map === 'Forge' ? 'translate(0 64) scale(1 -1)' : ''
 
 // The full map and the small round preview share one frame, so a cast sits at the same place in both.
-export function mapFrame(points: Point[], local: boolean): { mid: XY; width: number } {
+export function mapFrame(points: Pick<Point, 'xy'>[], local: boolean): { mid: XY; width: number } {
   if (!local || !points.length) return { mid: [50, 32], width: 106 }
   const xs = points.map((p) => p.xy[0])
   const ys = points.map((p) => p.xy[1])

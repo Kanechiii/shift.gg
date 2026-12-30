@@ -1,5 +1,5 @@
 import { gameKey } from './analyze'
-import type { Cast, Review, Round } from './model'
+import type { Cast, Review, Round, Shot } from './model'
 
 export type Entry = {
   key: string
@@ -63,9 +63,13 @@ function cast(v: unknown): v is Cast {
   )
 }
 
+function shot(v: unknown): v is Shot {
+  return record(v) && cast({ ...v, ability: 'operator' })
+}
+
 function round(v: unknown): v is Round {
   if (!record(v)) return false
-  const { agents, casts, loadout } = v
+  const { agents, casts, loadout, holders, shots } = v
   return (
     [v.key, v.team, v.teamId, v.date, v.match, v.game, v.map, v.patch].every(text) &&
     typeof v.issue === 'string' &&
@@ -77,6 +81,9 @@ function round(v: unknown): v is Round {
     (loadout == null || loadout === 0 || positive(loadout)) &&
     [v.won, v.planted].every((x) => x == null || typeof x === 'boolean') &&
     strings(agents) &&
+    (holders == null || (strings(holders) && holders.every((agent) => agents.includes(agent)) &&
+      (v.inventory === 'with' ? holders.length > 0 : !holders.length))) &&
+    (shots == null || (Array.isArray(shots) && shots.every((s) => shot(s) && agents.includes(s.agent)))) &&
     Array.isArray(casts) &&
     casts.every(cast)
   )

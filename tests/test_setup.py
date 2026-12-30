@@ -124,7 +124,7 @@ def test_reference_verification_runs_preflight_before_local_apps(tmp_path, monke
     calls = []
     guards = []
 
-    def record(args, env, private=False):
+    def record(args, env, private=False, failure=None):
         if 'tools/git_guard.py' in args:
             guards.append(args)
         if 'STL_DATA_DIR' in env:
@@ -133,7 +133,7 @@ def test_reference_verification_runs_preflight_before_local_apps(tmp_path, monke
     monkeypatch.setattr(verify, 'run', record)
     verify.main()
     assert calls[0][0][1:] == ['-m', 'scout.preflight']
-    assert len(calls) == 3 and all(private for _, private in calls)
+    assert len(calls) == 4 and all(private for _, private in calls)
     if (ROOT / '.git').exists() and any('history' in args for args in guards):
         assert any('--check-manifest' in args for args in guards)
 
@@ -289,3 +289,11 @@ def test_readme_has_visible_workflows_and_self_contained_diagrams():
         style = svg.findtext('{*}style')
         assert 'prefers-reduced-motion' in style and 'stroke-dashoffset' in style
         assert all(node.tag.split('}')[-1] not in {'script', 'image', 'foreignObject'} for node in svg.iter())
+
+
+def test_page_modules_stay_distinct_on_windows_and_mac():
+    # Those file systems ignore case, so './Habits' and './habits' can open the same file.
+    names = [Path(name) for name in (ROOT / 'SOURCE_FILES.txt').read_text(encoding='utf-8').splitlines()]
+    modules = [str(name.with_suffix('')) for name in names
+               if name.is_relative_to('web/src') and name.suffix in {'.ts', '.tsx'}]
+    assert len({module.casefold() for module in modules}) == len(modules)

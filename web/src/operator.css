@@ -1,0 +1,36 @@
+/* Where, when and by whom the Operator is used. Shares the Habits building blocks. */
+.operatorUse { display: grid; gap: 18px; padding: 20px; margin-bottom: 16px; }
+.operatorUseGrid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; gap: 24px; }
+.operatorUseSide { display: grid; gap: 20px; }
+.operatorUseSide h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14px; font-weight: 650; }
+.operatorUseSide p { color: var(--sg-text-secondary); font-size: 14px; }
+.opBars { display: grid; gap: 2px; }
+.opBars button {
+  display: grid;
+  grid-template-columns: 100px minmax(0, 1fr) 62px;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  color: var(--sg-text);
+  font-size: 14px;
+  text-align: left;
+}
+.opBars button:hover:enabled { background: var(--sg-hover); }
+.opBars button:disabled { color: var(--sg-text-secondary); }
+.opBars strong { font-size: 15px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.opBars small { color: var(--sg-text-secondary); font-size: 13px; font-weight: 500; }
+.opBars .bar { display: block; height: 8px; border-radius: 4px; overflow: hidden; background: var(--sg-border-deco); }
+.opBars .bar i { display: block; height: 100%; border-radius: inherit; background: var(--sg-data-possession); }
+@media (max-width: 900px) {
+  .operatorUseGrid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 560px) {
+  .operatorUse { padding: 16px; }
+}
+@media (forced-colors: active) {
+  .opBars .bar i { background: Highlight; }
+}
