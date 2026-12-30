@@ -103,7 +103,8 @@ FILES = {
     ".gitignore", ".gitattributes", "README.md", "AGENTS.md", "AI_SHOWCASE.md",
     "SETUP.md", "SOURCE_FILES.txt", "LICENSE", "VERIFICATION.md", "THIRD_PARTY_NOTICES.txt",
     "requirements.txt", "requirements-dev.txt", "requirements-desktop.txt", ".github/pull_request_template.md",
-    ".github/workflows/guard.yml", ".github/workflows/desktop.yml", "desktop/main.cjs", "desktop/smoke.cjs",
+    ".github/workflows/guard.yml", ".github/workflows/desktop.yml", ".github/workflows/pages.yml",
+    "desktop/main.cjs", "desktop/smoke.cjs",
     "tools/shift.gg.xml", "web/index.html",
     "web/playwright.config.ts", "web/vite.config.ts", *HOOKS, *CONFIG, *PINS,
 }
