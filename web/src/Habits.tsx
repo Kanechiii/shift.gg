@@ -9,6 +9,9 @@ import { date, pct, sideNames, title } from './Panels'
 import { glide } from './reflow'
 import type { Count } from './scouting'
 import { floorTransform, mapFrame } from './zones'
+import { toScreen } from './floor'
+import { Ground, NamePlace, useOutline } from './Ground'
+import { usePlaces } from './places'
 
 // Eight rows match the height of the open habit. A phone shows five so the detail stays close.
 const firstHabits = () => (matchMedia('(max-width: 900px)').matches ? 5 : 8)
@@ -34,20 +37,22 @@ function GameBars({ h }: { h: Habit }) {
 }
 
 function HabitMap({ h, local }: { h: Habit; local: boolean }) {
-  const { mid, width } = mapFrame(h.s.points, local)
+  const { mid, width } = mapFrame(h.s.points, local, useOutline(h.f.map, local))
   const height = width * 0.62
-  const flip = (y: number) => (local ? 2 * mid[1] - y : y)
-  const [x, y] = h.s.center!
+  const [x, y] = toScreen(h.s.center!, local)
   return (
     <div className="castMap habitMap" role="img"
       aria-label={`${h.s.hits} of ${h.s.points.length} casts within 5 m of ${h.place ?? 'one spot'}`}>
       <svg viewBox={[mid[0] - width / 2, mid[1] - height / 2, width, height].join(' ')}>
-        {!local && <g transform={floorTransform(h.f.map)}><Deck name={h.f.map} /></g>}
-        <circle className="castArea" cx={x} cy={flip(y)} r="5" strokeWidth={0.005 * width} />
-        {h.s.points.map((p) => (
-          <circle key={p.round.key} className="habitDot" data-inside={p.inside || undefined}
-            cx={p.xy[0]} cy={flip(p.xy[1])} r={0.0095 * width} strokeWidth={0.0032 * width} />
-        ))}
+        {local ? <Ground map={h.f.map} width={width} /> : <g transform={floorTransform(h.f.map)}><Deck name={h.f.map} /></g>}
+        <circle className="castArea" cx={x} cy={y} r="5" strokeWidth={0.005 * width} />
+        {h.s.points.map((p) => {
+          const [cx, cy] = toScreen(p.xy, local)
+          return (
+            <circle key={p.round.key} className="habitDot" data-inside={p.inside || undefined}
+              cx={cx} cy={cy} r={0.0095 * width} strokeWidth={0.0032 * width} />
+          )
+        })}
       </svg>
     </div>
   )
@@ -65,7 +70,9 @@ export function Habits({ review, base, looks, view, setView, chooseTeam, open }:
   open: (f: Filters, rounds: boolean) => void
 }) {
   const local = review.source === 'local'
-  const found = useMemo(() => findHabits(review, base, view.side), [review, base, view.side])
+  const places = usePlaces()
+  // Names come from the coach, so a new one rewrites the same counts.
+  const found = useMemo(() => findHabits(review, base, view.side), [review, base, view.side, places])
   const teams = useMemo(() => [...new Map(review.rounds
     .filter((r) => r.patch === base.patch && base.matches.includes(r.match))
     .map((r) => [r.teamId, r.team])).entries()], [review, base])
@@ -217,6 +224,7 @@ function HabitDetail({ h, local, open, panel }: {
         <button className="matches" onClick={() => open(f, false)}>
           <Layers3 size={16} />Open in Utility
         </button>
+        {local && <NamePlace map={f.map} xy={s.center!} />}
       </div>
       <p className="habitNote">Dots show where the caster stood. Results do not show cause.</p>
     </section>

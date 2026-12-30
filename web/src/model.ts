@@ -1,3 +1,5 @@
+import type { Footprint } from './floor'
+
 export type XY = [number, number]
 export type Side = 'attacker' | 'defender'
 export type Inventory = 'with' | 'without' | 'unknown'
@@ -39,6 +41,7 @@ export interface Round {
 }
 export interface Review {
   source: 'synthetic' | 'local'
+  floors?: Footprint[]
   rounds: Round[]
   opponents?: Round[]
   warnings: string[]

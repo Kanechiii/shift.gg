@@ -2,6 +2,9 @@ import { memo, useState, useId, useLayoutEffect, useRef } from 'react'
 import { Minus, Plus, Scan, LocateFixed, RotateCcw, ScanFace, Keyboard } from 'lucide-react'
 import { tint } from './Lineups'
 import { stillMotion } from './reflow'
+import { toScreen } from './floor'
+import { Ground, useOutline } from './Ground'
+import { placeName } from './places'
 import { callout, floorTransform, mapFrame, sites } from './zones'
 import { teams } from './fictional'
 import { buyPhase, type Encounter } from './encounters'
@@ -11,7 +14,7 @@ import type { PointerEvent } from 'react'
 import type { Point } from './analyze'
 import type { XY } from './model'
 
-// Coordinates belong only to the original diagrams. Never annotate a local grid with these names.
+// Coordinates belong only to the original diagrams. A local map shows only names a coach typed.
 // Label anchors stay fixed when changing game periods or zoom. Site B sits between two
 // lanes, so choose a free edge using the full selection, including space for the count badge.
 function areas(name: string, all: Point[]): [number, number, string][] {
@@ -232,13 +235,12 @@ export function Plot({ encounters, points, center, all, local, map, agent, portr
   const [focusState, setFocusState] = useState<'none' | 'active' | 'touch' | 'quiet'>('none')
   const [focusedKey, setFocusedKey] = useState<string | null>(null)
   const id = useId().replace(/[^a-z0-9]/gi, '')
-  const { mid, width } = mapFrame(all, local)
+  const { mid, width } = mapFrame(all, local, useOutline(map, local))
   const h = width * 0.62,
     u = width / 106
-  const aim = zoom === 1 ? mid : (center ?? mid)
+  const view = (p: XY) => toScreen(p, local)
+  const aim = zoom === 1 || !center ? mid : view(center)
   const vb = [aim[0] - width / zoom / 2, aim[1] - h / zoom / 2, width / zoom, h / zoom]
-  const view = (p: XY): XY => (local ? [p[0], 2 * mid[1] - p[1]] : p)
-  if (local && zoom !== 1) vb[1] = view(aim)[1] - h / zoom / 2
   // Clamp against the full map, also permitting a selected origin right at its edge.
   function bounded(x: number, y: number): XY {
     const limit = (v: number, axis: number, extent: number) => {
@@ -324,7 +326,7 @@ export function Plot({ encounters, points, center, all, local, map, agent, portr
             </radialGradient>
           ))}
           {local && (
-            <pattern id={id + 'grid'} y={2 * mid[1]} width="10" height="10" patternUnits="userSpaceOnUse">
+            <pattern id={id + 'grid'} width="10" height="10" patternUnits="userSpaceOnUse">
               <path
                 d="M0 10V0H10"
                 fill="none"
@@ -338,7 +340,10 @@ export function Plot({ encounters, points, center, all, local, map, agent, portr
         </defs>
         <g ref={layer} className="camera">
           {local ? (
-            <rect x={left} y={top} width={vb[2]} height={vb[3]} fill={'url(#' + id + 'grid)'} />
+            <>
+              <rect x={left} y={top} width={vb[2]} height={vb[3]} fill={'url(#' + id + 'grid)'} />
+              <Ground map={map} width={vb[2]} />
+            </>
           ) : (
             <Arena name={map} all={all} />
           )}
@@ -381,7 +386,7 @@ export function Plot({ encounters, points, center, all, local, map, agent, portr
               choose?.(p.xy)
             }
             const label = (interactive ? 'Centre on ' : 'Cast on ') + pointLabel(p, !!center)
-              + (!local && callout(map, p.xy) ? ', ' + callout(map, p.xy) : '')
+              + (placeName(map, p.xy, local) ? ', ' + placeName(map, p.xy, local) : '')
               + (member ? ', ' + member.player + ' as ' + member.agent : local ? ', ' + agent + ', ' + coordinates(p) : '')
               + (count > 1 ? ', ' + count + ' casts' + (center ? ', ' + inside + ' inside' : '') : '')
             return (
@@ -527,7 +532,7 @@ export function Plot({ encounters, points, center, all, local, map, agent, portr
                 <br />{' '}
                 {local && <span>{coordinates(hover)} </span>}
                 <span>{hover.round.date}{hover.suffix}</span>{' '}<span>round {hover.round.number}</span>{' '}
-                <span>{!local && callout(map, hover.xy)} +{hover.second.toFixed(1)} s</span>
+                <span>{placeName(map, hover.xy, local)} +{hover.second.toFixed(1)} s</span>
                 {shot && (
                   <span className="shotReadout" id={id + 'shot'}>
                     <span><Rifle /> Operator <b>{(shot.second - buyPhase).toFixed(1)} s after buy</b></span>{' '}

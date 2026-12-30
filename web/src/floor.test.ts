@@ -1,0 +1,99 @@
+import { afterEach, expect, test } from 'vitest'
+import { outline, toScreen } from './floor'
+import { rooms, walkable, wander } from './floor.fixture'
+import { advice, findHabits } from './patterns'
+import { defaults } from './analyze'
+import { matchReview } from './fictional'
+import { isPlaces, nameProblem, namedHere, placeName, renamed, setPlaces, spotsOn, zoneCounts } from './places'
+import { mapFrame } from './zones'
+import type { Review, XY } from './model'
+
+afterEach(() => setPlaces({}))
+
+// Even-odd test against the drawn path, the same rule the browser fills with.
+function drawn(path: string) {
+  const loops = path.split('Z').filter(Boolean).map((l) => l.slice(1).split('L').map((p) => p.split(' ').map(Number)))
+  return ([x, y]: XY) => loops.reduce((inside, loop) => loop.reduce((state, [a, b], i) => {
+    const [c, d] = loop[(i + 1) % loop.length]
+    return b > y !== d > y && x < ((c - a) * (y - b)) / (d - b) + a ? !state : state
+  }, inside), false)
+}
+function agreement(positions: number) {
+  const shape = outline(wander('north', positions))!
+  const inside = drawn(shape.path)
+  let [both, either] = [0, 0]
+  for (let x = -6; x < 100; x++) for (let y = -6; y < 100; y++) {
+    const [real, shown] = [walkable(x + 0.5, y + 0.5), inside(toScreen([x + 0.5, y + 0.5], true))]
+    both += Number(real && shown)
+    either += Number(real || shown)
+  }
+  return both / either
+}
+
+test('the outline follows made-up rooms and improves with more games', () => {
+  const [one, two, eight] = [880, 1760, 7040].map(agreement)
+  expect(one).toBeGreaterThan(0.65)
+  expect(two).toBeGreaterThan(one)
+  // The line sits about a metre outside the last footprint, so it never matches exactly.
+  expect(eight).toBeGreaterThan(0.8)
+  // Walls between rooms stay open instead of filling in.
+  const inside = drawn(outline(wander('north', 7040))!.path)
+  for (const gap of [[24, 65], [60, 70], [20, 30], [60, 28]] as XY[]) {
+    expect(walkable(...gap)).toBe(false)
+    expect(inside(toScreen(gap, true))).toBe(false)
+  }
+  for (const [left, low, right, high] of rooms)
+    expect(inside(toScreen([(left + right) / 2, (low + high) / 2], true))).toBe(true)
+})
+
+test('a few positions never pass for a map and stray readings do not stretch it', () => {
+  expect(outline(undefined)).toBeNull()
+  expect(outline({ map: 'north', games: 1, positions: 1, cells: [4, 5] })).toBeNull()
+  expect(outline(wander('north', 40))).toBeNull()
+  const clean = wander('north', 1760)
+  const stray = { ...clean, cells: [...clean.cells, 400, 400] }
+  expect(mapFrame([], true, outline(stray))).toEqual(mapFrame([], true, outline(clean)))
+})
+
+test('game axes turn into an unmirrored drawing while fictional maps keep theirs', () => {
+  // Forwards is up and right stays right, seen from above.
+  expect(toScreen([10, 0], true)).toEqual([0, -10])
+  expect(toScreen([0, 10], true)).toEqual([10, 0])
+  expect(toScreen([10, 4], false)).toEqual([10, 4])
+})
+
+const local: Review = { ...matchReview, source: 'local' }
+const base = defaults(matchReview)
+
+test('a typed name reaches habits and their advice, and only near the spot', () => {
+  const before = findHabits(local, base, 'defender')[0]
+  expect(before.place).toBeUndefined()
+  expect(advice(before).facing).toContain('the usual spot')
+  const [x, y] = before.s.center!
+  setPlaces({ [before.f.map]: renamed(before.f.map, before.s.center!, 'A main') })
+  expect(spotsOn(before.f.map)).toEqual([{ name: 'A main', x: Math.round(x), y: Math.round(y) }])
+  const after = findHabits(local, base, 'defender')[0]
+  expect(after).toMatchObject({ place: 'A main', key: before.key })
+  expect(advice(after).facing).toContain('A main')
+  expect(zoneCounts(before.f.map, after.s.points, true)[0][1]).toBeGreaterThanOrEqual(after.s.hits)
+  expect(placeName(before.f.map, [x + 30, y], true)).toBeUndefined()
+  expect(placeName('Elsewhere', [x, y], true)).toBeUndefined()
+  // The example never borrows a coach's name.
+  expect(findHabits(matchReview, base, 'defender')[0].place).toBe('Site A')
+})
+
+test('names can be corrected or removed, and duplicates are refused', () => {
+  setPlaces({ north: renamed('north', [10.4, -3.6], 'Garage') })
+  const spot = namedHere('north', [12, -4])!
+  expect(spot).toEqual({ name: 'Garage', x: 10, y: -4 })
+  expect(namedHere('north', [17, -4])).toBeUndefined()
+  expect(placeName('north', [17, -4], true)).toBe('Garage')
+  expect(nameProblem('north', '')).toBe('Type a name first.')
+  expect(nameProblem('north', 'garage')).toContain('already')
+  expect(nameProblem('north', 'garage', spot)).toBeUndefined()
+  expect(renamed('north', [12, -4], 'Back garage', spot)).toEqual([{ ...spot, name: 'Back garage' }])
+  expect(renamed('north', [12, -4], '', spot)).toEqual([])
+  expect(isPlaces({ north: [spot] })).toBe(true)
+  for (const wrong of [null, [], { north: {} }, { north: [{ name: '', x: 1, y: 1 }] }, { north: [{ name: 'A', x: 0.5, y: 1 }] }])
+    expect(isPlaces(wrong)).toBe(false)
+})

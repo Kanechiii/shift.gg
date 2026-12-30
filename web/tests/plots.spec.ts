@@ -70,8 +70,9 @@ test('the local grid keeps a common metre scale, orientation and no fictional ma
   const [left, top, w, h] = (await plot.getAttribute('viewBox'))!.split(' ').map(Number)
   expect(xy).toHaveLength(4)
   for (const [x, y] of xy) expect(x >= left && x <= left + w && y >= top && y <= top + h).toBe(true)
-  expect(xy[1][0] - xy[0][0]).toBe(60)
-  expect(xy[1][1] - xy[0][1]).toBe(-110)
+  // The game measures Y to the right and X forwards, so the drawing is never mirrored.
+  expect(xy[1][0] - xy[0][0]).toBe(110)
+  expect(xy[1][1] - xy[0][1]).toBe(-60)
   await page.getByRole('button', { name: 'Compare', exact: true }).click()
   const boxes = await plot.evaluateAll((els) => els.map((e) => e.getAttribute('viewBox')))
   expect(boxes.length).toBe(2)

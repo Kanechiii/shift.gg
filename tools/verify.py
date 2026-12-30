@@ -97,6 +97,9 @@ def main():
             run([*web, 'test', '--', '--run', 'src/operator.reference.test.ts'], local, private=True,
                 failure='Every other check passed. Operator holders or eliminations could not be read from the match files.')
             print('Operator holders and eliminations passed.', flush=True)
+            run([*web, 'test', '--', '--run', 'src/floor.reference.test.ts'], local, private=True,
+                failure='Every other check passed. The match files gave too few positions for a clear map outline.')
+            print('Map outlines passed.', flush=True)
     print('All requested checks passed.')
 
 

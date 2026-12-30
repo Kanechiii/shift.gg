@@ -22,7 +22,7 @@ test('authorized local review supports contrasting marked rounds and an unavaila
     const first = await lines[Symbol.asyncIterator]().next()
     const url = String(first.value).match(/http:\/\/127\.0\.0\.1:\d+\//)?.[0]
     if (!url) throw Error('Local review failed to open')
-    const allowed = new Set([url, url + 'catalog.json', url + 'selection.json'])
+    const allowed = new Set([url, url + 'catalog.json', url + 'selection.json', url + 'places.json'])
     await page.context().route('**/*', (route) => {
       if (allowed.has(route.request().url())) return route.continue()
       blocked = true

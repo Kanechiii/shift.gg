@@ -22,7 +22,7 @@ test('generated matches survive a failed change and reach a printable brief', as
     test.skip(port === 'closed', 'The local service is outside its access period')
     expect(port).toMatch(/^\d+$/)
     const url = 'http://127.0.0.1:' + port + '/'
-    const allowed = new Set([url, url + 'catalog.json', url + 'selection.json'])
+    const allowed = new Set([url, url + 'catalog.json', url + 'selection.json', url + 'places.json'])
     const requests: string[] = []
     const errors: string[] = []
     page.on('pageerror', (e) => errors.push(e.name))
@@ -127,7 +127,7 @@ test('generated matches survive a failed change and reach a printable brief', as
     await expect(paper).toBeVisible()
     await expect(paper).toContainText('Local data. Keep private')
     await expect(paper.getByTestId('marked-round')).toHaveCount(1)
-    expect(requests.slice(2)).toEqual(Array(3).fill('POST /selection.json'))
+    expect(requests.slice(2).filter((r) => r !== 'GET /places.json')).toEqual(Array(3).fill('POST /selection.json'))
     expect(await context.cookies()).toEqual([])
     expect(await page.evaluate(() => localStorage.length + sessionStorage.length)).toBe(0)
     expect(errors).toEqual([])

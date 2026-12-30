@@ -110,7 +110,7 @@ Get the file for your computer from the [latest release](https://github.com/Kane
 | Mean loadout | Average team loadout value when buying ends. Missing or conflicting values stay unknown. |
 | Cast timing | Seconds from round start to the first reliable cast, grouped from 0, 10 and 20 seconds. |
 | Cast coverage | Eligible rounds with a reliable position divided by all eligible rounds. |
-| Origin | Estimated caster position. Local review uses a 10 m grid. |
+| Origin | Estimated caster position. Match maps use an outline drawn from recorded player positions, with the names you give each spot. |
 | Area recurrence | Share of located casts within 5 m of the densest earlier cast. A centre placed by hand is exploratory. |
 | Possession | Rounds with an Operator in the team inventory when buying ends, divided by known rounds. It does not show who bought it. |
 | Operator carrier | The agent with an Operator in the inventory when buying ends. Rounds with an unreadable teammate are left out. |

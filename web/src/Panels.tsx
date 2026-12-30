@@ -1,7 +1,8 @@
 import { eventsFor } from './encounters'
 import { MapProfile, SkillGuide } from './FieldGuide'
 import { kit } from './fictional'
-import { zoneCounts } from './zones'
+import { GroundNote, NamePlace } from './Ground'
+import { zoneCounts } from './places'
 import { useId, useState, type CSSProperties, type ReactNode } from 'react'
 import { profileFor, sprite, tint } from './Lineups'
 import {
@@ -190,7 +191,7 @@ export function Utility({
   const count = (key: Period) => (key === 'all' ? s.points.length : (periods?.[key].points.length ?? 0))
   const casts = (n: number) => n + (n === 1 ? ' cast' : ' casts')
   const skill = local ? undefined : kit[f.agent]
-  const zones = local ? [] : zoneCounts(f.map, scope.points)
+  const zones = zoneCounts(f.map, scope.points, local)
   const latest = !!s.center && !s.manual && period !== 'earlier'
   const metric = latest
     ? s.heldOut
@@ -291,6 +292,8 @@ export function Utility({
             <i className="dot cool" />
             {s.center ? 'Beyond 5 m' : 'Observed'} <b>{scope.points.length - scope.hits}</b>
           </button>
+          {local && s.center && <NamePlace map={f.map} xy={s.center} />}
+          {local && <GroundNote map={f.map} />}
         </div>
       </section>
       <section className="card insight">

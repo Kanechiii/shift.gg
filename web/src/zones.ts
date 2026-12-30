@@ -1,5 +1,6 @@
 import type { XY } from './model'
 import type { Point } from './analyze'
+import { toScreen, type Outline } from './floor'
 
 // The painted sites and the hit test share geometry in the unreflected floor plan.
 export const sites = [
@@ -22,27 +23,25 @@ export function callout(map: string, [x, y]: XY) {
   return 'Mid'
 }
 
-export function zoneCounts(map: string, points: Point[]) {
-  const totals = new Map<string, number>()
-  for (const { xy } of points) {
-    const label = callout(map, xy)
-    if (label) totals.set(label, 1 + (totals.get(label) ?? 0))
-  }
-  return [...totals].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-}
-
 // The original floors are drawn once. Two maps reuse that drawing reflected.
 export const floorTransform = (map: string) =>
   map === 'Basin' ? 'translate(100 0) scale(-1 1)' : map === 'Forge' ? 'translate(0 64) scale(1 -1)' : ''
 
 // The full map and the small round preview share one frame, so a cast sits at the same place in both.
-export function mapFrame(points: Pick<Point, 'xy'>[], local: boolean): { mid: XY; width: number } {
-  if (!local || !points.length) return { mid: [50, 32], width: 106 }
-  const xs = points.map((p) => p.xy[0])
-  const ys = points.map((p) => p.xy[1])
-  const [left, right, top, bottom] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+// Local frames are in screen axes and cover the whole outline when there is one.
+export function mapFrame(points: Pick<Point, 'xy'>[], local: boolean, shape?: Outline | null): { mid: XY; width: number } {
+  const all = local ? [...points.map((p) => toScreen(p.xy, true)), ...(shape?.steps ?? [])] : []
+  if (!all.length) return { mid: [50, 32], width: 106 }
+  let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity]
+  for (const [x, y] of all) {
+    left = Math.min(left, x)
+    right = Math.max(right, x)
+    top = Math.min(top, y)
+    bottom = Math.max(bottom, y)
+  }
+  const margin = shape ? 12 : 22
   return {
     mid: [(left + right) / 2, (top + bottom) / 2],
-    width: Math.max(30, right - left + 22, (bottom - top + 22) / 0.62),
+    width: Math.max(30, right - left + margin, (bottom - top + margin) / 0.62),
   }
 }

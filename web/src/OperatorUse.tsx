@@ -5,23 +5,28 @@ import type { EvidenceGroup } from './scouting'
 import { pct, sideNames, title } from './Panels'
 import type { Side } from './model'
 import { floorTransform, mapFrame } from './zones'
+import { toScreen } from './floor'
+import { Ground, NamePlace, useOutline } from './Ground'
 
 function ShotMap({ use, map, local }: { use: OperatorUse; map: string; local: boolean }) {
-  const { mid, width } = mapFrame(use.located.map((shot) => ({ xy: shot.point! })), local)
+  const { mid, width } = mapFrame(use.located.map((shot) => ({ xy: shot.point! })), local, useOutline(map, local))
   const height = width * 0.62
-  const flip = (y: number) => (local ? 2 * mid[1] - y : y)
+  const center = use.center && toScreen(use.center, local)
   const hits = use.located.filter((shot) => shot.inside).length
   return (
     <div className="castMap habitMap" role="img" aria-label={use.center
       ? `${hits} of ${use.located.length} Operator eliminations from within 5 m of ${use.place ?? 'one spot'}`
       : `${use.located.length} located Operator eliminations`}>
       <svg viewBox={[mid[0] - width / 2, mid[1] - height / 2, width, height].join(' ')}>
-        {!local && <g transform={floorTransform(map)}><Deck name={map} /></g>}
-        {use.center && <circle className="castArea" cx={use.center[0]} cy={flip(use.center[1])} r="5" strokeWidth={0.005 * width} />}
-        {use.located.map((shot, i) => (
-          <circle key={i} className="habitDot" data-inside={shot.inside || undefined}
-            cx={shot.point![0]} cy={flip(shot.point![1])} r={0.0105 * width} strokeWidth={0.0032 * width} />
-        ))}
+        {local ? <Ground map={map} width={width} /> : <g transform={floorTransform(map)}><Deck name={map} /></g>}
+        {center && <circle className="castArea" cx={center[0]} cy={center[1]} r="5" strokeWidth={0.005 * width} />}
+        {use.located.map((shot, i) => {
+          const [cx, cy] = toScreen(shot.point!, local)
+          return (
+            <circle key={i} className="habitDot" data-inside={shot.inside || undefined}
+              cx={cx} cy={cy} r={0.0105 * width} strokeWidth={0.0032 * width} />
+          )
+        })}
       </svg>
     </div>
   )
@@ -98,6 +103,7 @@ export function OperatorSpots({ use, map, side, local, open }: {
           <button className="action" onClick={() => open({ label: 'Operator near ' + (use.place ?? 'the marked spot'), rows: spots })}>
             <ScanSearch size={16} />Watch the {spots.length} {spots.length === 1 ? 'round' : 'rounds'}
           </button>
+          {local && use.center && <NamePlace map={map} xy={use.center} />}
         </div>
       )}
       <p className="habitNote">

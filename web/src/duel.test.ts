@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { analyze, defaults, pool } from './analyze'
-import { callout, sites, zoneCounts } from './zones'
+import { zoneCounts } from './places'
+import { callout, sites } from './zones'
 import { matchReview, teams, kit, skillCounts } from './fictional'
 import { overview } from './scouting'
 import { eventsFor } from './encounters'

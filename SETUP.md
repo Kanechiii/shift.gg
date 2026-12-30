@@ -183,6 +183,10 @@ Only registered team members with their own copy of the organizer's data can use
 
 Choose **File → Open match data…** and select the folder that contains `val` and `meta`. Pick the matches as usual. **File → Fictional example** goes back. The app asks before it discards marks or a note, and it forgets the folder when it closes.
 
+Match maps show an outline drawn from where players of both teams were recorded. It uses no Riot map art. One game gives a rough shape and more games fill the gaps. A gap means nobody was recorded there. Choose **Name this spot** under the map to name the marked area once. Habits, Operator, Round evidence and the printed brief then use that name in every later match on the map.
+
+Names stay in one file on your computer, and never in the match folder or this repository: `%APPDATA%\shift.gg\places.json` on Windows, `~/Library/Application Support/shift.gg/places.json` on macOS and `~/.config/shift.gg/places.json` on Linux. The file holds the map, the name and a position rounded to a metre. Delete it to remove every name.
+
 This access ends on February 3, 2027 at 23:00 UTC, the cutoff in [period.py](scout/period.py). After that the app explains that match data is closed. The fictional example keeps working.
 
 While match data is open, a local service answers on `127.0.0.1`. Other programs on the same computer can reach it. It stops when you return to the example or close the window.

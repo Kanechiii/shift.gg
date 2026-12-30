@@ -18,6 +18,7 @@ from zstandard import ZstdError
 from .catalog import BATCH_LIMIT, Catalog
 from .importer import ISSUES, MAX_SAFE_INTEGER, ROSTER, Diagnostic, Review, load
 from .period import in_period
+from .places import MAX_BYTES as MAX_PLACES_BYTES, Places, default_path
 
 PROJECT = Path(__file__).resolve().parents[1]
 PAGE = PROJECT / 'web' / 'dist' / 'index.html'
@@ -88,11 +89,14 @@ def encode_review(review: Review) -> bytes:
     payload = dict(source=review.source, rounds=review.rounds, warnings=review.warnings)
     if review.opponents:
         payload['opponents'] = review.opponents
+    if review.floors:
+        payload['floors'] = review.floors
     # Schema exceptions include the offending values. Never surface those details.
     if not review_schema().is_valid(payload):
         raise ValueError('Invalid review structure.')
     if not set(review.warnings).issubset(Diagnostic):
         raise ValueError('Invalid review warning.')
+    _check_floors(review)
     paired = bool(review.opponents)
     if paired and len(review.opponents) != len(review.rounds):
         raise ValueError('Incomplete game perspectives.')
@@ -111,6 +115,13 @@ def encode_review(review: Review) -> bytes:
                     or home.get('won') is not None and home['won'] == away['won']):
                 raise ValueError('Conflicting game perspectives.')
     return json.dumps(payload, allow_nan=False, separators=(',', ':')).encode()
+
+
+def _check_floors(review: Review):
+    maps = [floor['map'] for floor in review.floors]
+    if (len(set(maps)) != len(maps) or not set(maps) <= {row['map'] for row in review.rounds}
+            or any(len(floor['cells']) % 2 for floor in review.floors)):
+        raise ValueError('Invalid map outline.')
 
 
 def _check_operator(row: dict):
@@ -224,7 +235,8 @@ class _LocalServer(ThreadingHTTPServer):
         print('Local request failed.', file=sys.stderr)
 
 
-def make_server(review: Review | None, page: Path = PAGE, port: int = 8765, *, catalog=None) -> ThreadingHTTPServer:
+def make_server(review: Review | None, page: Path = PAGE, port: int = 8765, *, catalog=None,
+                places: Places | None = None) -> ThreadingHTTPServer:
     if not in_period():
         raise ValueError('Local review is closed. The fictional demo remains available.')
     if (review is None) == (catalog is None):
@@ -241,6 +253,7 @@ def make_server(review: Review | None, page: Path = PAGE, port: int = 8765, *, c
         raise ValueError('Rebuild the application to support paired local lineups.')
     html = template.replace(b'<head>', meta, 1)
     slot = BoundedSemaphore(1)
+    names = places or Places()
 
     class Handler(BaseHTTPRequestHandler):
         timeout = 10  # Socket inactivity limit, including the request line and headers.
@@ -323,45 +336,71 @@ def make_server(review: Review | None, page: Path = PAGE, port: int = 8765, *, c
                 self.send(200, payload, 'application/json')
             elif self.path == '/catalog.json' and choices is not None:
                 self.send(200, choices, 'application/json')
+            elif self.path == '/places.json':
+                self.send(200, names.encode(), 'application/json')
             else:
                 self.send(404)
+
+        def read_body(self, limit: int) -> bytes | None:
+            """Read one bounded JSON body. Answers the request itself when the headers are unusable."""
+            if (len(self.headers.get_all('Content-Type', [])) != 1
+                    or self.headers.get_content_type() != 'application/json'):
+                self.reject_post(415)
+                return None
+            lengths = self.headers.get_all('Content-Length', [])
+            if 'Transfer-Encoding' in self.headers or len(lengths) != 1:
+                self.reject_post(400)
+                return None
+            raw = lengths[0].strip(' \t')
+            if not raw.isascii() or not raw.isdigit():
+                self.reject_post(400)
+                return None
+            # Bound the conversion before int() sees a potentially very long header.
+            digits = raw.lstrip('0')
+            if not digits or len(digits) > len(str(limit)):
+                self.reject_post(413)
+                return None
+            length = int(digits)
+            if length > limit:
+                self.reject_post(413)
+                return None
+            try:
+                body = self.rfile.read(length)
+            except OSError:
+                self.reject_post(400)
+                return None
+            if len(body) != length:
+                self.reject_post(400)
+                return None
+            return body
+
+        def save_places(self) -> None:
+            body = self.read_body(MAX_PLACES_BYTES)
+            if body is None:
+                return
+            try:
+                reply = names.replace(body)
+            except (ValueError, RecursionError):
+                self.send(400)
+                return
+            except OSError:
+                self.send(500)
+                return
+            self.send(200, reply, 'application/json')
 
         # noinspection PyPep8Naming
         def do_POST(self) -> None:
             if not self.allowed():
                 self.reject_post(403)
                 return
+            if self.path == '/places.json':
+                self.save_places()
+                return
             if self.path != '/selection.json' or catalog is None:
                 self.reject_post(404)
                 return
-            if (len(self.headers.get_all('Content-Type', [])) != 1
-                    or self.headers.get_content_type() != 'application/json'):
-                self.reject_post(415)
-                return
-            lengths = self.headers.get_all('Content-Length', [])
-            if 'Transfer-Encoding' in self.headers or len(lengths) != 1:
-                self.reject_post(400)
-                return
-            raw = lengths[0].strip(' \t')
-            if not raw.isascii() or not raw.isdigit():
-                self.reject_post(400)
-                return
-            # Bound the conversion before int() sees a potentially very long header.
-            digits = raw.lstrip('0')
-            if not digits or len(digits) > len(str(MAX_SELECTION_BYTES)):
-                self.reject_post(413)
-                return
-            length = int(digits)
-            if length > MAX_SELECTION_BYTES:
-                self.reject_post(413)
-                return
-            try:
-                body = self.rfile.read(length)
-            except OSError:
-                self.reject_post(400)
-                return
-            if len(body) != length:
-                self.reject_post(400)
+            body = self.read_body(MAX_SELECTION_BYTES)
+            if body is None:
                 return
             try:
                 keys = selection_keys(body)
@@ -392,7 +431,7 @@ def make_server(review: Review | None, page: Path = PAGE, port: int = 8765, *, c
 
 
 def serve(review: Review | None, port: int = 8765, launch: bool = True, *, catalog=None) -> None:
-    with make_server(review, PAGE, port, catalog=catalog) as httpd:
+    with make_server(review, PAGE, port, catalog=catalog, places=Places(default_path())) as httpd:
         url = _loopback_origin(httpd.server_port) + '/'
         print(f'Local review at {url}  Press Ctrl+C to stop.', flush=True)
         if launch:

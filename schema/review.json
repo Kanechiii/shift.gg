@@ -164,6 +164,21 @@
       }
     },
     "opponents": { "$ref": "#/properties/rounds" },
+    "floors": {
+      "type": "array",
+      "description": "Metre squares where any player stood on each map, as x and y in turn. Holds no players or times.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "map": { "type": "string", "minLength": 1 },
+          "games": { "type": "integer", "minimum": 1 },
+          "positions": { "type": "integer", "minimum": 1 },
+          "cells": { "type": "array", "minItems": 2, "items": { "type": "integer" } }
+        },
+        "required": ["map", "games", "positions", "cells"]
+      }
+    },
     "warnings": {
       "type": "array",
       "items": {

@@ -5,7 +5,7 @@ import type { Practice } from './contrast'
 import type { Periods } from './periods'
 import { topics, type Finding, type reviewFocus, type Topic } from './questions'
 import { roundFacts } from './scouting'
-import { callout } from './zones'
+import { placeName } from './places'
 
 type Focus = ReturnType<typeof reviewFocus>
 
@@ -102,7 +102,7 @@ export function BriefSummary({
   warnings: string
 }) {
   const { claim, support } = conclusion(s, f, focus, periods)
-  const zone = !local && s.center && !s.manual ? callout(f.map, s.center) : undefined
+  const zone = s.center && !s.manual ? placeName(f.map, s.center, local) : undefined
   // The headline and the bars already answer the opening question, so only its next step is left to say.
   const check = topic === 'area' && focus.level === 'review' && periods?.range && checks[periods.range.position]
   return (
@@ -189,7 +189,7 @@ export function BriefRounds({
               <td>{e.cast?.point ? e.cast.second.toFixed(1) + ' s' : '—'}</td>
               <td>
                 {places[e.state] ?? e.state}
-                {!local && e.cast?.point && <span className="briefZone">{callout(e.round.map, e.cast.point)}</span>}
+                {e.cast?.point && <span className="briefZone">{placeName(e.round.map, e.cast.point, local)}</span>}
               </td>
               <td>{operator[e.round.inventory]}</td>
               <td>{e.round.won == null ? 'Unknown' : roundFacts(e.round).result}</td>

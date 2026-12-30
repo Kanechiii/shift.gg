@@ -906,9 +906,9 @@ def test_supplement_retains_only_join_and_observation_fields(tmp_path, monkeypat
     (folder / '8.jsonl.zst').write_bytes(zstandard.ZstdCompressor().compress(json.dumps(row).encode()))
     sessions = importer._sessions
 
-    def inspect(path, entry, supplement):
-        assert 'discard-me' not in repr(supplement)
-        yield from sessions(path, entry, supplement)
+    def inspect(path, entry, supplement, tracks):
+        assert 'discard-me' not in repr(supplement) + repr(vars(tracks))
+        yield from sessions(path, entry, supplement, tracks)
 
     monkeypatch.setattr(importer, '_sessions', inspect)
     result, = load(tmp_path, ['8']).rounds

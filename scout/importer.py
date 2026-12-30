@@ -10,6 +10,7 @@ import re
 import zstandard as zstd
 
 from .catalog import Catalog, Entry, data_path, require_period
+from .floor import MAX_SAFE_INTEGER, Tracks, merge, metres
 
 
 class Diagnostic(StrEnum):
@@ -32,7 +33,6 @@ OBJECT_START = re.compile(rb'[ \t\r]*\{')
 # A few compressed bytes can expand to a full 128 KiB run-length block.
 # Keep individual decoder calls small so the line check runs during expansion.
 COMPRESSED_CHUNK_BYTES = 32
-MAX_SAFE_INTEGER = 2**53 - 1  # JSON integers must survive the browser round trip.
 BOUNDARY = 'Missing round boundary'
 ROSTER = 'Uncertain roster'
 SUPPLEMENT = 'Missing ability supplement'
@@ -47,6 +47,9 @@ class Review:
 
     # Aligned with rounds by series, session, game and round number. Keep team totals separate.
     opponents: list[dict] = field(default_factory=list)
+
+    # Where anyone stood on each map, without players or times. Used only to draw an outline.
+    floors: list[dict] = field(default_factory=list)
 
     def warn(self, diagnostic: Diagnostic):
         message = str(diagnostic)
@@ -208,7 +211,7 @@ def _origin(row):
         return None
     estimate = row.get('interpolated')
     p = estimate.get('position') if isinstance(estimate, dict) else None
-    point = _metres(p) if row.get('quality') == 'ok' else None
+    point = metres(p) if row.get('quality') == 'ok' else None
     return Origin(row['player_id'], row['ability'], at, point)
 
 
@@ -218,19 +221,6 @@ def _joined(supplement, gid, cast) -> Origin | None:
     if origin and (origin.player, origin.ability) == (actor, ability):
         return origin
     return None
-
-
-def _coordinate(value: object) -> float | None:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not abs(value) <= MAX_SAFE_INTEGER:
-        return None
-    return value / 100
-
-
-def _metres(position: object) -> list[float] | None:
-    if not isinstance(position, dict):
-        return None
-    x, y = _coordinate(position.get('x')), _coordinate(position.get('y'))
-    return None if x is None or y is None else [x, y]
 
 
 @dataclass(slots=True)
@@ -252,7 +242,7 @@ def _kill(actor, target, at) -> Kill:
             # More than one weapon in a single elimination is inconclusive.
             weapons.add(next(iter(counts)) if len(counts) == 1 else None)
     game = state.get('game') if isinstance(state, dict) else None
-    point = _metres(game.get('position')) if isinstance(game, dict) else None
+    point = metres(game.get('position')) if isinstance(game, dict) else None
     known = len(weapons) == 1 and None not in weapons
     return Kill(actor.get('id'), target.get('id'), at, weapons == {'operator'} if known else None, point)
 
@@ -374,11 +364,12 @@ def team_results(teams, rounds, selected):
 
 
 class Session:
-    def __init__(self, entry: Entry, number: int, supplement):
+    def __init__(self, entry: Entry, number: int, supplement, tracks: Tracks):
         self.entry = entry
         self.number = number
         self.games = {gid: name for (n, gid), name in entry.games.items() if n == number}
         self.supplement = supplement
+        self.tracks = tracks
         # An incomplete event can omit either ID. It must still end the previous active window.
         self.active: tuple[str | None, str | None] | None = None
         self.valid = False
@@ -400,6 +391,7 @@ class Session:
             if e['id'] in self.event_ids:
                 raise ValueError('Duplicate event in session')
             self.event_ids.add(e['id'])
+        self.tracks.event(self.active[0] if self.active else None, e)
         kind = e['type']
         actor = (e.get('actor') or {}).get('id')
         target = (e.get('target') or {}).get('id')
@@ -583,10 +575,12 @@ class Session:
                     for row in game_rows:
                         row['issue'] = row['issue'] or SUPPLEMENT
                 (review.rounds if primary else review.opponents).extend(game_rows)
+                if primary and game_rows:
+                    merge(review.floors, expected_map, self.tracks, gid)
 
 
-def _sessions(path, entry, supplement):
-    session = Session(entry, 1, supplement)
+def _sessions(path, entry, supplement, tracks):
+    session = Session(entry, 1, supplement, tracks)
     last = 0
     for envelope in stream(path, event_feed=True):
         if str(envelope['seriesId']) != entry.series:
@@ -602,12 +596,12 @@ def _sessions(path, entry, supplement):
         for e in events:
             if e['type'] == 'grid-started-feed' and session.started:
                 yield session
-                session = Session(entry, session.number + 1, supplement)
+                session = Session(entry, session.number + 1, supplement, tracks)
             session.add(e, at)
     yield session
 
 
-def _read_supplement(root, entry):
+def _read_supplement(root, entry, tracks):
     supplement = {}
     if not entry.supplement:
         return supplement
@@ -615,6 +609,7 @@ def _read_supplement(root, entry):
     if extra.exists():
         games = {gid for _, gid in entry.games}
         for row in stream(extra):
+            tracks.cast(row)
             if row.get('in_grid') is True and row.get('grid_event_id') and row.get('game_id') in games:
                 origin = _origin(row)
                 if origin is not None:
@@ -623,14 +618,14 @@ def _read_supplement(root, entry):
     return supplement
 
 
-def _resolve_sessions(path, entry, supplement):
+def _resolve_sessions(path, entry, supplement, tracks):
     # The supplement has no session number. Only defer sessions sharing a game
     # ID so a single observation cannot be credited to two identical casts.
     counts = Counter(gid for _, gid in entry.games)
     repeated = {gid for gid, count in counts.items() if count > 1}
     pending = []
     seen = set()
-    for session in _sessions(path, entry, supplement):
+    for session in _sessions(path, entry, supplement, tracks):
         if not session.valid or not supplement or repeated.isdisjoint(session.games):
             yield session
             continue
@@ -654,10 +649,11 @@ def _load_selected(root: Path, entries: list[Entry]) -> Review:
         require_period()
         try:
             path = data_path(root, f'val/events_{entry.series}_grid.jsonl.zst')
-            supplement = _read_supplement(root, entry)
+            tracks = Tracks()
+            supplement = _read_supplement(root, entry, tracks)
             first = len(review.rounds)
             found = False
-            for session in _resolve_sessions(path, entry, supplement):
+            for session in _resolve_sessions(path, entry, supplement, tracks):
                 if session.games:
                     found |= session.valid
                     session.finish(review)
