@@ -35,6 +35,7 @@ val-ability-supplements/
 !/.github/workflows/
 !/.github/workflows/desktop.yml
 !/.github/workflows/guard.yml
+!/.github/workflows/pages.yml
 !/.run/
 !/.run/*.run.xml
 !/assets/

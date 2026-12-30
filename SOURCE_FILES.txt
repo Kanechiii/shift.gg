@@ -4,6 +4,7 @@
 .githooks/pre-push
 .github/workflows/desktop.yml
 .github/workflows/guard.yml
+.github/workflows/pages.yml
 .gitignore
 .run/shift.gg DataGrip.run.xml
 .run/shift.gg Demo.run.xml
@@ -62,6 +63,7 @@ tests/test_profile.py
 tests/test_qodana.py
 tests/test_server.py
 tests/test_setup.py
+tests/test_web_demo.py
 tools/datagrip.py
 tools/desktop.py
 tools/desktop_smoke.py
@@ -71,6 +73,7 @@ tools/qodana.py
 tools/review_lab.py
 tools/shift.gg.xml
 tools/verify.py
+tools/web_demo.py
 web/index.html
 web/package-lock.json
 web/package.json
@@ -176,5 +179,6 @@ web/tests/tactical.spec.ts
 web/tests/theme.spec.ts
 web/tests/tokens.spec.ts
 web/tests/type.spec.ts
+web/tests/web-demo.spec.ts
 web/tsconfig.json
 web/vite.config.ts

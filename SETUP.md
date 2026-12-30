@@ -210,6 +210,25 @@ The **Desktop packages** workflow does the same on Windows, both Mac types and L
 3. Decide on signing. Windows needs a code signing certificate. macOS needs an Apple Developer account for [signing and notarization](https://developer.apple.com/developer-id/).
 4. Finish [the release review](#before-public-release) and get approval before sharing a download.
 
+## Browser demo
+
+The browser demo is the same fictional page as **shift.gg Demo**, on GitHub Pages. Nobody has to install anything. It has no import, holds no match data and cannot send or request anything. Marks and notes disappear when the tab closes.
+
+To check it first, build the page and prepare the hosted copy. This publishes nothing.
+
+```sh
+npm --prefix web run build
+python -m tools.web_demo
+```
+
+Open `build/site/index.html` in a browser. To put it online after [the release review](#before-public-release):
+
+1. In the repository on GitHub, open **Settings → Pages**. Under **Build and deployment**, set **Source** to **GitHub Actions**. This is needed once.
+2. Open **Actions → Browser demo → Run workflow** on `main`. It runs every fictional check, then publishes. It never starts by itself.
+3. Open the address shown on the finished run in a private window. Confirm **Fictional data** and try **Pair examples**.
+
+Run the workflow again to update the page. To take it down, open **Settings → Pages** and choose **Unpublish site**. Keep it online until judging ends, on February 3, 2027 at 3:00 pm Pacific.
+
 ## Before public release
 
 1. Have a second team member inspect a fresh source-only copy of the reviewed commit against `SOURCE_FILES.txt`. Check the artwork, fictional fixture, licenses, history and generated HTML. Record the commit and reviewer privately. Keep reports, local data, credentials and IDE state out of the repository. The development history becomes public with it.
