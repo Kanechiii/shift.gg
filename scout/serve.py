@@ -86,7 +86,7 @@ def encode_review(review: Review) -> bytes:
         raise ValueError('The review service requires a local source.')
     if not review.rounds:
         raise ValueError('No completed rounds for this team. Check the dataset and series.')
-    payload = dict(source=review.source, rounds=review.rounds, warnings=review.warnings)
+    payload: dict[str, object] = dict(source=review.source, rounds=review.rounds, warnings=review.warnings)
     if review.opponents:
         payload['opponents'] = review.opponents
     if review.floors:

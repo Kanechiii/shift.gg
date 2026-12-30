@@ -10,7 +10,7 @@ import re
 import zstandard as zstd
 
 from .catalog import Catalog, Entry, data_path, require_period
-from .floor import MAX_SAFE_INTEGER, Tracks, merge, metres
+from .floor import MAX_SAFE_INTEGER, Floor, Tracks, merge, metres
 
 
 class Diagnostic(StrEnum):
@@ -49,7 +49,7 @@ class Review:
     opponents: list[dict] = field(default_factory=list)
 
     # Where anyone stood on each map, without players or times. Used only to draw an outline.
-    floors: list[dict] = field(default_factory=list)
+    floors: list[Floor] = field(default_factory=list)
 
     def warn(self, diagnostic: Diagnostic):
         message = str(diagnostic)

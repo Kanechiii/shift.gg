@@ -1,8 +1,16 @@
 """Collect where players stood, so the page can draw its own map outline. Never keeps who or when."""
 from collections import defaultdict
+from typing import TypedDict
 
 MAX_SAFE_INTEGER = 2**53 - 1  # JSON integers must survive the browser round trip.
 MAX_METRES = 500  # Far beyond any playable area. Bounds the squares kept for a map.
+
+
+class Floor(TypedDict):
+    map: str
+    games: int
+    positions: int
+    cells: list[int]
 
 
 def _coordinate(value: object) -> float | None:
@@ -32,7 +40,7 @@ class Tracks:
 
     def add(self, gid: str, point: list[float] | None):
         # An unset position reads as exactly zero on both axes.
-        if point is None or point == [0, 0] or max(map(abs, point)) >= MAX_METRES:
+        if point is None or not any(point) or any(abs(axis) >= MAX_METRES for axis in point):
             return
         self.squares[gid].add((int(point[0] // 1), int(point[1] // 1)))
         self.positions[gid] += 1
@@ -51,9 +59,9 @@ class Tracks:
                 game = state.get('game') if isinstance(state, dict) else None
                 if isinstance(game, dict):
                     self.add(gid, metres(game.get('position')))
-        if event.get('includesFullState') is not True:
-            return
-        for game in _rows(event.get('seriesState'), 'games'):
+        # Partial states repeat fields the event did not touch. Read complete snapshots only.
+        snapshot = event.get('seriesState') if event.get('includesFullState') is True else None
+        for game in _rows(snapshot, 'games'):
             # Finished games repeat their last positions in every later snapshot.
             if game.get('finished') is True or not isinstance(game.get('id'), str):
                 continue
@@ -63,15 +71,17 @@ class Tracks:
                         self.add(game['id'], metres(player.get('position')))
 
 
-def merge(floors: list[dict], name: str, tracks: Tracks, gid: str):
+def merge(floors: list[Floor], name: str, tracks: Tracks, gid: str):
     """Add one accepted game to its map. Squares are whole metres, sorted, with no player or time."""
-    if not tracks.squares.get(gid):
+    squares = set(tracks.squares.get(gid, ()))
+    if not squares:
         return
     floor = next((f for f in floors if f['map'] == name), None)
     if floor is None:
-        floor = dict(map=name, games=0, positions=0, cells=[])
+        floor = Floor(map=name, games=0, positions=0, cells=[])
         floors.append(floor)
     cells = floor['cells']
-    merged = tracks.squares[gid].union(zip(cells[::2], cells[1::2]))
-    floor.update(games=floor['games'] + 1, positions=floor['positions'] + tracks.positions[gid],
-                 cells=[value for square in sorted(merged) for value in square])
+    squares.update((cells[i], cells[i + 1]) for i in range(0, len(cells), 2))
+    floor['games'] += 1
+    floor['positions'] += tracks.positions[gid]
+    floor['cells'] = [axis for square in sorted(squares) for axis in square]
