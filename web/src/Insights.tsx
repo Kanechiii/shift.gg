@@ -5,26 +5,32 @@ import { glide } from './reflow'
 import { topicDecks, topics, type Topic, type Finding, type Link } from './questions'
 import { Timer, MessagesSquare, ChartColumn, RotateCw } from 'lucide-react'
 import { pct, date, title, sideNames, ShareRing } from './Panels'
-import { gameKey, type Summary, type Match, type Filters } from './analyze'
+import { gameKey, type Evidence, type Summary, type Match, type Filters } from './analyze'
 import type { timing, profile } from './scouting'
 
 export function CastTiming({
   s,
+  rows = s.rows,
   bands,
   selected,
   open,
 }: {
   s: Summary
+  rows?: Evidence[]
   bands: ReturnType<typeof timing>
   selected: number | null
   open: (i: number) => void
 }) {
-  const missing = s.rows.filter((e) => e.state === 'Unreliable position').length
-  const absent = s.rows.filter((e) => e.state === 'No observed cast').length
+  // Keep the comparison base stable when one of the three buttons is active.
+  const located = bands.reduce((sum, b) => sum + b.rows.length, 0)
+  const missing = rows.filter((e) => e.state === 'Unreliable position').length
+  const absent = rows.filter((e) => e.state === 'No observed cast').length
+  const excluded = rows.filter((e) => e.state === 'Excluded').length
+  const eligible = rows.length - excluded
   return (
     <section className="card flowCard" aria-label="Cast timing">
       <Fold heading={<><Timer />Cast timing</>}>
-      <span className="srOnly">First reliable cast during the buy phase.</span>
+      <span className="srOnly">Only first casts with a reliable position count. Times are seconds from round start.</span>
       <div className="flowButtons">
         {bands.map(({ label, rows }, i) => (
           <button key={label} aria-pressed={selected === i} disabled={!rows.length} onClick={() => open(i)}>
@@ -32,20 +38,20 @@ export function CastTiming({
               {label}
             </span>
             <strong>
-              {rows.length} <small>{s.points.length ? 'of ' + s.points.length : 'casts'}</small>
+              {rows.length} <small>{located ? 'of ' + located : 'casts'}</small>
             </strong>
             <span className="bar">
-              <i style={{ width: s.points.length ? pct(rows.length, s.points.length) : 0 }} />
+              <i style={{ width: located ? pct(rows.length, located) : 0 }} />
             </span>
           </button>
         ))}
       </div>
       <p className="flowFoot">
         {[
-          s.eligible + ' eligible',
+          eligible ? `${located} of ${eligible} eligible ${eligible === 1 ? 'round' : 'rounds'} with a located cast` : 'No eligible rounds',
           absent > 0 && absent + ' without an observed cast',
           missing > 0 && missing + ' unlocated',
-          s.rows.length > s.eligible && (s.rows.length - s.eligible) + ' excluded',
+          excluded > 0 && excluded + ' excluded',
         ].filter(Boolean).join(', ')}
       </p>
       </Fold>

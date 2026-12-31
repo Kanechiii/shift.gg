@@ -6,6 +6,7 @@ import { test, expect } from 'vitest'
 import { analyze, defaults, gameKey, perspective, pool } from './analyze'
 import { overview, timing, profile } from './scouting'
 import { fictional } from './fictional'
+import { splitGames } from './periods'
 import type { Review, Round } from './model'
 
 const sample = fictional.rounds[0]
@@ -143,6 +144,31 @@ test('timing groups use the same eligible casts as the map, including exact boun
   expect(bands.map((b) => b.rows.length)).toEqual([2, 2, 2])
   expect(bands.flatMap((b) => b.rows)).toHaveLength(s.points.length)
   expect(bands[1].rows[0].cast?.second).toBe(10)
+})
+
+test('timing follows the latest game and its exceptions independently of the selected band', () => {
+  const s = analyze(fictional, defaults(fictional))
+  const latest = splitGames(s)!.latest.rows
+  const outside = latest.filter((e) => e.state === 'Elsewhere')
+  expect(timing(s, latest).map((b) => b.rows.length)).toEqual([5, 5, 0])
+  expect(timing(s, outside).map((b) => b.rows.length)).toEqual([3, 4, 0])
+  expect(timing(s, outside)[0].rows).toEqual(outside.filter((e) => e.cast!.second < 10))
+  expect(timing(s, []).map((b) => b.rows.length)).toEqual([0, 0, 0])
+  expect(timing(s).map((b) => b.rows.length)).toEqual([24, 16, 0])
+})
+
+test('each scoped round contributes once and missing or excluded casts never enter a band', () => {
+  const rounds = [10, 20, 42, 3, 7].map((second, i) =>
+    row(i + 1, {
+      issue: i === 3 ? 'Missing source' : '',
+      casts: [{ ...sample.casts[0], second, point: i === 4 ? null : [1, 3] }],
+    }),
+  )
+  const review = { ...fictional, rounds }
+  const s = analyze(review, defaults(review))
+  const rows = [s.rows[1], s.rows[3], s.rows[4], s.rows[1]]
+  expect(timing(s, rows).map((b) => b.rows.length)).toEqual([0, 0, 1])
+  expect(timing(s, rows)[2].rows[0].cast?.second).toBe(20)
 })
 
 test('ambiguous game order never produces a held-out area', () => {

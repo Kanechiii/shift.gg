@@ -28,7 +28,7 @@ import {
   type Period,
   type Periods,
 } from './periods'
-import { Plot } from './Plot'
+import { Plot, type PlotView } from './Plot'
 import type { Summary, Filters, Match, Group } from './analyze'
 import type { Side, XY } from './model'
 export const title = (s: string) => s.replace(/(^|[-_ ])\w/g, (m) => m.replace(/[-_]/, ' ').toUpperCase())
@@ -163,19 +163,31 @@ export function Utility({
   period,
   periods,
   scope,
+  origins,
+  activeOrigin,
+  timingFocus,
+  timingLabel,
   inspectPeriod,
   inspectZone,
+  viewport,
+  onViewport,
   exception,
   pair,
   help,
   children,
 }: Props & {
   period: Period
+  origins: { total: number; inside: number }
+  activeOrigin: string
+  timingFocus?: ReadonlySet<string>
+  timingLabel?: string
+  viewport?: PlotView
+  onViewport?: (value: PlotView) => void
   periods: Periods | null
   scope: Pick<Summary, 'rows' | 'matches' | 'points' | 'eligible' | 'hits'>
   exception?: { label: string; open: () => void }
   inspectZone: (label: string) => void
-  inspectPeriod: (next: Period, state?: string, scroll?: boolean) => void
+  inspectPeriod: (next: Period, state?: string, scroll?: boolean, refine?: boolean) => void
   pair?: () => void
   choose: (p: XY | null) => void
   help: () => void
@@ -193,10 +205,11 @@ export function Utility({
   const skill = local ? undefined : kit[f.agent]
   const zones = zoneCounts(f.map, scope.points, local)
   const latest = !!s.center && !s.manual && period !== 'earlier'
+  const baseline = period === 'earlier' && !s.manual && periods ? periods.earlier : scope
   const metric = latest
     ? s.heldOut
     : s.center
-      ? { hits: scope.hits, qualified: scope.points.length }
+      ? { hits: baseline.hits, qualified: baseline.points.length }
       : { hits: s.points.length, qualified: s.eligible }
   return (
     <div className="workspace">
@@ -270,6 +283,9 @@ export function Utility({
         )}
         <Plot
           key={JSON.stringify([f.focused?.game, f.team, f.map, f.side, f.matches, f.agent, f.ability, f.patch])}
+          timingFocus={timingFocus}
+          viewport={viewport}
+          onViewport={onViewport}
           encounters={local ? undefined : eventsFor(scope.rows)}
           points={scope.points}
           all={s.points}
@@ -281,16 +297,22 @@ export function Utility({
           choose={choose}
           manual={!!f.manual}
         />
+        {timingFocus && (
+          <p className="mapTiming" role="status" aria-label="Timing on map">
+            <b>{timingFocus.size} of {scope.points.length} casts</b> · {timingLabel} · Badges count all casts
+          </p>
+        )}
         <div className="legend">
           {s.center && (
-            <button onClick={() => inspectPeriod(period, 'Inside area', true)}>
+            <button aria-pressed={activeOrigin === 'Inside area'} onClick={() => inspectPeriod(period, 'Inside area', true, true)}>
               <i className="dot warm" />
-              Within 5 m <b>{scope.hits}</b>
+              Within 5 m <b>{origins.inside}</b>
             </button>
           )}
-          <button onClick={() => inspectPeriod(period, s.center ? 'Elsewhere' : 'Observed', true)}>
+          <button aria-pressed={activeOrigin === (s.center ? 'Elsewhere' : 'Observed')}
+            onClick={() => inspectPeriod(period, s.center ? 'Elsewhere' : 'Observed', true, true)}>
             <i className="dot cool" />
-            {s.center ? 'Beyond 5 m' : 'Observed'} <b>{scope.points.length - scope.hits}</b>
+            {s.center ? 'Beyond 5 m' : 'Observed'} <b>{origins.total - origins.inside}</b>
           </button>
           {local && s.center && <NamePlace map={f.map} xy={s.center} />}
           {local && <GroundNote map={f.map} />}

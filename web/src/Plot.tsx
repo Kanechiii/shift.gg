@@ -79,7 +79,12 @@ const Arena = memo(function Arena({ name, all }: { name: string; all: Point[] })
   )
 })
 
+export type PlotView = { zoom: number; pan: XY }
+
 type Props = {
+  timingFocus?: ReadonlySet<string>
+  viewport?: PlotView
+  onViewport?: (value: PlotView) => void
   encounters?: Encounter[]
   points: Point[]
   center: XY | null
@@ -153,9 +158,9 @@ function useCastPreview(point: Point | null) {
 
 // A group represents nearby casts. Its centre is always an observed point, never a synthetic average.
 // Use bounded grid neighbourhoods so large samples do not need all-pairs comparisons.
-function groupPins(points: Point[], distance: number) {
+function groupPins(points: Point[], distance: number, focus?: ReadonlySet<string>) {
   const cells = new Map<string, Point[]>()
-  const counts = new Map<Point, { total: number; inside: number }>()
+  const counts = new Map<Point, { total: number; inside: number; matches: number }>()
   for (const p of points) {
     const [x, y] = p.xy
     const i = Math.floor(x / distance)
@@ -171,8 +176,9 @@ function groupPins(points: Point[], distance: number) {
       cells.set(key, [...(cells.get(key) ?? []), p])
     }
     const pin = anchor ?? p
-    const current = counts.get(pin) ?? { total: 0, inside: 0 }
+    const current = counts.get(pin) ?? { total: 0, inside: 0, matches: 0 }
     current.total++
+    if (focus?.has(p.round.key)) current.matches++
     if (p.inside) current.inside++
     counts.set(pin, current)
   }
@@ -212,11 +218,16 @@ function Rifle() {
   )
 }
 
-export function Plot({ encounters, points, center, all, local, map, agent, portrait, manual, choose }: Props) {
+export function Plot({
+  encounters, points, center, all, local, map, agent, portrait, manual, choose, viewport, onViewport, timingFocus,
+}: Props) {
   const [showGuide, toggleGuide] = useState(false)
   const [precise, setPrecise] = useState(false)
-  const [zoom, changeZoom] = useState(1)
-  const [pan, setPan] = useState<XY>([0, 0])
+  // Utility owns its camera across tab switches. Standalone plots keep independent views.
+  const [ownView, setOwnView] = useState<PlotView>({ zoom: 1, pan: [0, 0] })
+  const { zoom, pan } = viewport ?? ownView
+  const changeView = onViewport ?? setOwnView
+  const setPan = (next: XY) => changeView({ zoom, pan: next })
   const drag = useRef<{ x: number; y: number; scale: number; id: number } | null>(null)
   const frame = useRef<HTMLDivElement>(null)
   const zoomIn = useRef<HTMLButtonElement>(null)
@@ -228,8 +239,7 @@ export function Plot({ encounters, points, center, all, local, map, agent, portr
     if (bounds && bounds.top < headerHeight && bounds.height + headerHeight < window.innerHeight) {
       frame.current?.scrollIntoView({ block: 'center', behavior: 'instant' })
     }
-    if (next === 1) setPan([0, 0])
-    changeZoom(next)
+    changeView({ zoom: next, pan: next === 1 ? [0, 0] : pan })
   }
   const [pointer, setPointer] = useState<Point | null>(null)
   const [focusState, setFocusState] = useState<'none' | 'active' | 'touch' | 'quiet'>('none')
@@ -293,7 +303,7 @@ export function Plot({ encounters, points, center, all, local, map, agent, portr
   const member = local ? undefined : teams.flatMap((team) => team.players).find((p) => p.agent === agent)
   const face = (local ? portrait : member?.portrait) ?? -1
   const size = (3.25 * u) / zoom
-  const pins = !precise && face >= 0 ? groupPins(visible, size * 2.55) : null
+  const pins = !precise && face >= 0 ? groupPins(visible, size * 2.55, timingFocus) : null
   const group = hover && pins?.get(hover)
   const { anchor, preview } = useCastPreview(pins && zoom === 1 ? hover : null)
   const plot = (
@@ -357,7 +367,7 @@ export function Plot({ encounters, points, center, all, local, map, agent, portr
                   cx={x}
                   cy={y}
                   r={(p.inside ? 5.7 : 4.1) * u}
-                  opacity={pins ? 0.19 : p.inside ? 0.56 : 0.48}
+                  opacity={timingFocus && !timingFocus.has(p.round.key) ? 0.04 : pins ? 0.19 : p.inside ? 0.56 : 0.48}
                   fill={'url(#' + id + (p.inside ? '0' : '1') + ')'}
                 />
               )
@@ -379,6 +389,7 @@ export function Plot({ encounters, points, center, all, local, map, agent, portr
             const cluster = pins?.get(p)
             const count = cluster?.total ?? 0
             const inside = cluster?.inside ?? 0
+            const match = timingFocus?.has(p.round.key)
             const interactive = !!(choose && center)
             const select = () => {
               if (!interactive) return
@@ -388,12 +399,16 @@ export function Plot({ encounters, points, center, all, local, map, agent, portr
             const label = (interactive ? 'Centre on ' : 'Cast on ') + pointLabel(p, !!center)
               + (placeName(map, p.xy, local) ? ', ' + placeName(map, p.xy, local) : '')
               + (member ? ', ' + member.player + ' as ' + member.agent : local ? ', ' + agent + ', ' + coordinates(p) : '')
+              + (timingFocus ? match ? ', in selected time band' : ', outside selected time band' : '')
+              + (timingFocus && count > 1 ? ', ' + cluster?.matches + ' in band' : '')
               + (count > 1 ? ', ' + count + ' casts' + (center ? ', ' + inside + ' inside' : '') : '')
             return (
               <g
                 key={p.round.key}
                 transform={'translate(' + x + ' ' + y + ')'}
                 ref={hover === p ? anchor : undefined}
+                data-timing={timingFocus ? match ? 'match' : 'context' : undefined}
+                data-highlight={timingFocus && (match || !!cluster?.matches) ? '' : undefined}
                 className={pins ? 'castTarget illustrated' : 'castTarget'}
                 role={interactive ? 'button' : 'img'}
                 tabIndex={p === entry ? 0 : -1}

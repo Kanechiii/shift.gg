@@ -29,6 +29,51 @@ test('all fictional maps render, respond to keyboard and reset zoom on map chang
   }
 })
 
+test('Utility restores zoom and pan across tabs and a marked selection', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const plot = page.locator('svg.arena')
+  const initial = await plot.getAttribute('viewBox')
+  await page.getByLabel('Mark round').first().check()
+  await button('Zoom in').click()
+  await button('Zoom in').click()
+  const zoomed = await plot.getAttribute('viewBox')
+  expect(zoomed).not.toBe(initial)
+  await plot.evaluate(el => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+  const { x, y, width, height } = (await plot.boundingBox())!
+  await page.mouse.move(x + width * 0.8, y + height * 0.2)
+  await page.mouse.down()
+  await page.mouse.move(x + width * 0.65, y + height * 0.15, { steps: 4 })
+  await page.mouse.up()
+  await expect(plot).not.toHaveAttribute('viewBox', zoomed!)
+  const panned = await plot.getAttribute('viewBox')
+  await button('Compare').click()
+  await expect(plot).toHaveCount(2)
+  await expect(plot.first()).toHaveAttribute('viewBox', initial!)
+  await button('Utility').click()
+  await expect(plot).toHaveAttribute('viewBox', panned!)
+  await page.getByLabel('Map', { exact: true }).selectOption('Basin')
+  await expect(button('Zoom out')).toBeDisabled()
+  await button('Return to saved selection').click()
+  await expect(plot).toHaveAttribute('viewBox', panned!)
+  await button('Fit map').click()
+  await expect(plot).toHaveAttribute('viewBox', initial!)
+  await button('Zoom in').click()
+  await button('Zoom in').click()
+  await expect(plot).toHaveAttribute('viewBox', zoomed!)
+})
+
+test('earlier recurrence keeps its original denominator while reviewing exceptions', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Earlier games, 30 casts' }).click()
+  await expect(page.locator('.metric b')).toHaveText('21 of 30')
+  await page.getByLabel('Evidence type').selectOption('Elsewhere')
+  await expect(page.getByTestId('evidence-count')).toHaveText('9 rounds')
+  await expect(page.locator('.metric b')).toHaveText('21 of 30')
+  await expect(page.locator('.metric strong')).toHaveText('70%')
+})
+
 test('the local grid keeps a common metre scale, orientation and no fictional map', async ({ page }) => {
   const points = [
     [-50, -30],

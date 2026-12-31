@@ -54,8 +54,10 @@ export function overview(rounds: Round[]) {
 }
 export type Overview = ReturnType<typeof overview>
 
-export function timing(s: Summary) {
-  const casts = s.rows.filter((e) => e.cast?.point)
+// Select by round key, but keep the active ability's first cast and original play order.
+export function timing(s: Summary, rows: Evidence[] = s.rows) {
+  const keys = rows === s.rows ? null : new Set(rows.map((e) => e.round.key))
+  const casts = s.rows.filter((e) => e.state !== 'Excluded' && e.cast?.point && (!keys || keys.has(e.round.key)))
   return ['Under 10 s', '10 to <20 s', '20 s or more'].map((label, i) => ({
     label,
     rows: casts.filter((e) => Math.min(Math.floor(e.cast!.second / 10), 2) === i),
