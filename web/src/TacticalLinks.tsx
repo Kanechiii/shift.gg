@@ -1,0 +1,150 @@
+import { useMemo, useState } from 'react'
+import { ChevronDown, GitCompareArrows, Network, ScanEye } from 'lucide-react'
+import type { Evidence, Filters, Summary } from './analyze'
+import { connections, type Slice } from './connections'
+import { changeLabel, type Periods } from './periods'
+import { sideNames, title } from './Panels'
+import { usePlaces } from './places'
+import type { EvidenceGroup } from './scouting'
+import { LinkedRounds } from './LinkedRounds'
+import { SelfScout } from './SelfScout'
+import './connections.css'
+
+type Context = {
+  s: Summary; f: Filters; periods: Periods | null; team: string; local: boolean
+  open: (group: EvidenceGroup) => void
+}
+
+const inventory = ['with', 'without'] as const
+const time = { earlier: 'Earlier', latest: 'Latest', all: 'All games' } as const
+type Span = keyof typeof time
+
+function SplitChart({ area, span, slice, open }: {
+  area: string; span: Span; slice: Slice; open: Context['open']
+}) {
+  const sample = slice.with.located.length
+  const reference = slice.without.located.length
+  const diff = sample && reference
+    ? 100 * (slice.with.hits.length / sample - slice.without.hits.length / reference) : null
+  const link = (label: string, rows: Evidence[]) => () => open({ label: time[span] + ' · ' + label, rows })
+  const unknown = slice.unknown.located
+  return (
+    <section className="linkPeriod" role="group" aria-label={time[span] + ' split'}>
+      <div className="linkPeriodHead">
+        <strong>{time[span]}</strong>
+        {diff === null ? <span>Incomplete split</span> : <b>{changeLabel(diff)}</b>}
+      </div>
+      {inventory.map(key => {
+        const { hits, located, misses } = slice[key]
+        const label = key === 'with' ? 'With' : 'Without'
+        const fraction = hits.length + ' of ' + located.length
+        const share = located.length ? Number((hits.length * 100 / located.length).toFixed(1)) + '%' : '—'
+        return (
+          <div className="linkSample" data-stock={key} key={key}>
+            <button className="linkShare" disabled={!hits.length} onClick={link(label + ' Operator · ' + area, hits)}
+              aria-label={label + ' inventory, ' + fraction + ' at ' + area}>
+              <span>{label}</span><strong>{share}</strong>
+              <span className="linkBar"><i style={{ width: located.length ? share : 0 }} /></span>
+              <b>{located.length ? fraction : 'No sample'}</b>
+            </button>
+            <button className="linkOther" disabled={!misses.length} onClick={link(label + ' Operator · Outside ' + area, misses)}
+              aria-label={label + ' inventory, ' + misses.length + ' elsewhere'}>
+              {misses.length} elsewhere
+            </button>
+          </div>
+        )
+      })}
+      <div className="linkCoverage">
+        {Math.min(sample, reference) < 10 && <b>Small sample · under 10 casts</b>}
+        {unknown.length > 0 && <button onClick={link('Unknown inventory', unknown)}>
+          {unknown.length === 1 ? '1 unknown inventory' : unknown.length + ' unknown inventories'}
+        </button>}
+        {!!slice.gaps.length && <button onClick={link('Origin gaps', slice.gaps)}>
+          {slice.gaps.length} origin {slice.gaps.length === 1 ? 'gap' : 'gaps'}
+        </button>}
+        {!!slice.excluded.length && <button onClick={link('Excluded', slice.excluded)}>{slice.excluded.length} excluded</button>}
+      </div>
+    </section>
+  )
+}
+
+function Pairing({ s, f, local, periods, open }: Context) {
+  const places = usePlaces()
+  const { areas, hasPeriods, needsArea } = useMemo(() => connections(s, f.map, local, periods), [s, f.map, local, periods, places])
+  const [target, setTarget] = useState('')
+  const [prior, setPrior] = useState(false)
+  const area = areas.find(a => a.label === target) ?? areas[0]
+  const span = !hasPeriods ? 'all' : prior ? 'earlier' : 'latest'
+  const chosen = area?.[span]
+  const linked = useMemo(() => {
+    if (!chosen) return []
+    const keys = new Set([...chosen.with.hits, ...chosen.without.hits, ...chosen.unknown.hits].map(e => e.round.key))
+    return s.rows.filter(e => keys.has(e.round.key))
+  }, [s, chosen])
+  if (needsArea) return <p className="linkCaveat">Select comparable games or name a location to compare cast origins.</p>
+  if (!area || !chosen) return (
+    <p className="linkCaveat">No located first casts for this selection. Choose an observed ability or check round evidence for gaps.</p>
+  )
+  return (
+    <div className="connectionBody">
+      <div className="connectionStudy">
+        <div className="linkHeadline">
+          <h3>Where did the first cast come from?</h3>
+          <label>Area
+            <select aria-label="Connection area" value={area.label} onChange={e => setTarget(e.target.value)}>
+              {areas.map(a => <option key={a.label}>{a.label}</option>)}
+            </select>
+          </label>
+        </div>
+        <p>Share of located first casts at <b>{area.label}</b>, with and without an Operator at buy end.
+          The gap compares those shares in percentage points (pp). Casts may precede the inventory check.</p>
+        <div className="linkCharts">
+          {area.earlier && <SplitChart span="earlier" slice={area.earlier} area={area.label} open={open} />}
+          <SplitChart span={hasPeriods ? 'latest' : 'all'} slice={area.latest} area={area.label} open={open} />
+        </div>
+        <p className="linkCaveat">
+          {areas.length > 1 && 'Areas rank by size of the latest gap when both groups have data. '}
+          Fewer than 10 located casts in either group is a small sample. Check other games before treating a difference as a habit.
+        </p>
+      </div>
+      <div className="connectionTimeline">
+        {hasPeriods && <div role="group" aria-label="Timeline period" className="connectionTabs">
+          <button aria-pressed={prior} onClick={() => setPrior(true)}>Earlier timeline</button>
+          <button aria-pressed={!prior} onClick={() => setPrior(false)}>Latest timeline</button>
+        </div>}
+        <LinkedRounds key={JSON.stringify([span, area.label])} rows={linked} local={local} open={open} />
+      </div>
+    </div>
+  )
+}
+
+export function TacticalLinks(props: Context) {
+  const { f, team } = props
+  const [self, setSelf] = useState(false)
+  const [expanded, setExpanded] = useState(true)
+  return (
+    <section className="card connections" aria-labelledby="tacticalLinks">
+      <div className="connectionHead">
+        <div>
+          <h2 tabIndex={-1} id="tacticalLinks"><Network size={18} />Tactical connections</h2>
+          <p>{team} · {title(f.map)} · {sideNames[f.side]} · {title(f.agent)} {title(f.ability)} · Patch {f.patch} · All selected games</p>
+        </div>
+        <button className="ghost" aria-expanded={expanded} aria-controls="connectionsBody"
+          aria-label={(expanded ? 'Collapse' : 'Expand') + ' connections'} onClick={() => setExpanded(!expanded)}>
+          <ChevronDown size={18} />
+        </button>
+        <div className="connectionTabs" role="group" aria-label="Scouting focus">
+          <button aria-pressed={!self} onClick={() => { setExpanded(true); setSelf(false) }}>
+            <GitCompareArrows size={16} />Utility × Operator
+          </button>
+          <button aria-pressed={self} onClick={() => { setExpanded(true); setSelf(true) }}>
+            <ScanEye size={16} />Self-scout
+          </button>
+        </div>
+      </div>
+      <div id="connectionsBody" hidden={!expanded}>
+        {self ? <SelfScout {...props} /> : <Pairing {...props} />}
+      </div>
+    </section>
+  )
+}
