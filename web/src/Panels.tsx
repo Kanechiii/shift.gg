@@ -3,7 +3,7 @@ import { MapProfile, SkillGuide } from './FieldGuide'
 import { kit } from './fictional'
 import { GroundNote, NamePlace } from './Ground'
 import { zoneCounts } from './places'
-import { useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { useId, useMemo, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import { profileFor, sprite, tint } from './Lineups'
 import {
   BarChart3,
@@ -155,6 +155,13 @@ function LatestCoverage({
   )
 }
 
+const compactMap = () => matchMedia('(max-width: 760px)')
+function onMapSize(notify: () => void) {
+  const query = compactMap()
+  query.addEventListener('change', notify)
+  return () => query.removeEventListener('change', notify)
+}
+
 export function Utility({
   s,
   f,
@@ -201,6 +208,9 @@ export function Utility({
   help: () => void
   children?: ReactNode
 }) {
+  // Let the map appear first on phones, with the keyboard order matching the screen.
+  const compact = useSyncExternalStore(onMapSize, () => compactMap().matches, () => false)
+  const layers = <Layers value={layer} set={setLayer} compare={!!periods} agent={f.agent} />
   const layerRows = useMemo(() => timingFocus
     ? scope.rows.filter(e => timingFocus.has(e.round.key)) : scope.rows, [scope.rows, timingFocus])
   const heat = useHeatmap(layer, layerRows, periods, openLayer)
@@ -268,7 +278,7 @@ export function Utility({
             {skill && <SkillGuide agent={profile.agent} ability={profile.ability} />}
           </section>
         )}
-        <Layers value={layer} set={setLayer} compare={!!periods} agent={f.agent} />
+        {!compact && layers}
         {periods && (
           <div className="periodRail">
             <div className="periodOptions" data-period={period} role="group" aria-label="Game period">
@@ -311,6 +321,7 @@ export function Utility({
           choose={choose}
           manual={!!f.manual}
         />
+        {compact && layers}
         {layer === 'team' && <p className="mapTiming">
           Initials identify teammates. Each badge groups nearby first located casts of one ability by round.
           Select a badge to review.
