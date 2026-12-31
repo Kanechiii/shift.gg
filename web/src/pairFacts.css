@@ -1,0 +1,43 @@
+.pairFacts {
+  margin-top: var(--sg-space-3);
+  color: var(--sg-text);
+  font-size: var(--sg-type-evidence);
+  line-height: var(--sg-leading-body);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.pairDelta {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--sg-space-1) var(--sg-space-4);
+  background: var(--sg-surface-2);
+  padding: var(--sg-space-3);
+  border-radius: var(--sg-radius-control);
+}
+.pairDelta strong { font-size: var(--sg-type-heading); }
+.pairDelta span { flex: 1 1 265px; }
+.pairFacts table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: left;
+  margin-top: var(--sg-space-1);
+}
+.pairFacts :is(th, td) {
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--sg-border-deco);
+  padding: var(--sg-space-2) var(--sg-space-3);
+}
+.pairFacts th:first-child { width: 29%; }
+.pairFacts tbody th, .pairFacts span { color: var(--sg-text-secondary); }
+.pairFacts td span { display: block; }
+.pairFacts td div + div { margin-top: var(--sg-space-1); }
+.pairFacts [data-won=true] { color: var(--sg-result-won); }
+@media (max-width: 600px) {
+  .pairFacts :is(th, td) { padding-inline: var(--sg-space-1); }
+  .pairFacts th:first-child { width: 32%; padding-left: 0; }
+  .pairFacts :is(th, td):last-child { padding-right: 0; }
+  .pairDelta strong { font-size: var(--sg-type-body); }
+}

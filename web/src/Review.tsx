@@ -55,6 +55,7 @@ import { TeamOverview } from './Overview'
 import { Habits, type HabitView } from './Habits'
 import { findHabits } from './patterns'
 import { arrange, GameStrip, inventoryLabels, nextPage, operatorStatus, orders, RoundDeck, type Order } from './Rounds'
+import { RoundComparison, selectedPair, type PairChoice } from './RoundComparison'
 import { Rehearsal } from './Rehearsal'
 import { TacticalLinks } from './TacticalLinks'
 import { JumpMenu } from './JumpMenu'
@@ -211,6 +212,7 @@ type Investigation = {
   layer: Layer
   drill: EvidenceGroup | null
   viewport: PlotView
+  comparison: PairChoice | null
   questionsByView: typeof initialTopics
 }
 const fitMap: PlotView = { zoom: 1, pan: [0, 0] }
@@ -256,6 +258,7 @@ export function ReviewPage({
     [inv, setInv] = useState('All'),
     [game, setGame] = useState('')
   const [habitView, setHabitView] = useState<HabitView>(() => ({ side: f.side, map: '', key: '', all: false }))
+  const [comparison, setComparison] = useState<PairChoice | null>(null)
   const [questionsByView, setQuestionsByView] = useState(initialTopics)
   const questionView = mode === 'Compare' ? 'Compare' : 'Utility'
   const topic = questionsByView[questionView]
@@ -313,9 +316,8 @@ export function ReviewPage({
   const spots = useMemo(() => operatorUse(s, f.map, local), [s, f.map, local, places])
   const plan = useMemo(() => practice(s, periods), [s, periods])
   const pair = useMemo(() => (s.manual ? null : contrast(s, periods)), [s, periods])
-  const addPair = () => {
-    if (!pair) return
-    mark((prev) => uniq([...prev, ...pair.map((e) => e.round.key)]))
+  const addPair = (rows: NonNullable<typeof pair>) => {
+    mark((prev) => uniq([...prev, ...rows.map((e) => e.round.key)]))
     setDialog('brief')
   }
   // Habits compare games, so they read the full sample behind a single focused game.
@@ -391,7 +393,7 @@ export function ReviewPage({
       const hasDraft = !!(selectedKeys.length || note)
       if (hasDraft) drafts.current.set(currentKey, {
         keys: selectedKeys, note, reasons,
-        view: { mode, state, inv, outcome, game, period, timeBand, group, order, markedOnly, picked, layer, drill, viewport, questionsByView },
+        view: { mode, state, inv, outcome, game, period, timeBand, group, order, markedOnly, picked, layer, drill, viewport, comparison, questionsByView },
       })
       else drafts.current.delete(currentKey)
       const saved = drafts.current.get(nextKey)
@@ -402,6 +404,7 @@ export function ReviewPage({
       else if (hasDraft) setPrevious(f)
     }
     setF(next)
+    setComparison(view?.comparison ?? null)
     setQuestionsByView(view?.questionsByView ?? initialTopics)
     setPicked(view?.picked ?? (next.team === f.team && next.map === f.map && next.side === f.side &&
       onSide.some(r => r.key === picked) ? picked : ''))
@@ -478,6 +481,10 @@ export function ReviewPage({
   // Zero means the first page. The first page depends on the games left after filtering.
   const visibleRounds = limit || nextPage(filtered, sorting, 0, pageSize())
   const marked = useMemo(() => s.rows.filter((e) => selectedKeys.includes(e.round.key)), [s, selectedKeys])
+  const compareMarks = useMemo(() => {
+    const located = marked.filter(e => e.cast?.point && e.state !== 'Excluded' && e.state !== 'Unreliable position')
+    return located.length === 2 ? [located[0], located[1]] as NonNullable<typeof pair> : null
+  }, [marked])
   function toggle(key: string) {
     const removing = selectedKeys.includes(key)
     if (removing && selectedKeys.length === 1) setMarkedOnly(false)
@@ -625,7 +632,7 @@ export function ReviewPage({
               jump('#roundEvidence')
               setGroup({ label, rows: scope.rows.filter(e => e.cast?.point && placeName(f.map, e.cast.point, local) === label) })
             }}
-            pair={pair ? addPair : undefined}
+            pair={pair ? () => addPair(pair) : undefined}
             choose={(manual) => change({ manual })}
             help={() => setDialog('help')}
           >
@@ -685,6 +692,10 @@ export function ReviewPage({
       )}
       {mode === 'Utility' && plan && <PracticeTopic local={local} plan={plan} open={inspectGroup} />}
       {mode === 'Utility' && <Rehearsal s={s} f={f} periods={periods} open={inspectGroup} />}
+      {(mode === 'Utility' || mode === 'Compare') && (
+        <RoundComparison s={s} local={local} area={pair} timing={plan?.rows} marked={compareMarks}
+          choice={comparison} select={setComparison} open={inspectGroup} add={addPair} />
+      )}
       <section className="card evidence" aria-labelledby="roundEvidence">
         <div className="evTitle">
           <div className="evHeading">
@@ -1234,6 +1245,15 @@ export function ReviewPage({
             <>
               {briefSummary}
               <BriefRounds operator={operatorBrief} reasons={reasons} local={local} marked={marked} plan={plan} remove={removeMark} />
+              {compareMarks && (mode === 'Utility' || mode === 'Compare') && (
+                <button className="matches" onClick={() => {
+                  setDialog('')
+                  setComparison(selectedPair(compareMarks, 'marked'))
+                  jump('#pairReview')
+                }}>
+                  <GitCompareArrows size={16} />Compare marked rounds
+                </button>
+              )}
               <label className="note">
                 Coach note
                 <textarea
