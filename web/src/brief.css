@@ -71,6 +71,16 @@ article .briefLimits {
   display: block;
   font-weight: 600;
 }
+.briefRounds table + table {
+  margin-top: 10px;
+}
+.briefOperator {
+  overflow-wrap: anywhere;
+}
+.briefOperator span {
+  display: block;
+  line-height: 1.45;
+}
 .briefRounds thead {
   font-size: var(--sg-type-meta);
   color: var(--muted);
@@ -101,8 +111,14 @@ article .briefLimits {
 }
 /* Possession stays on the printed page. A phone has no room for the column. */
 @media screen and (max-width: 480px) {
-  .briefRounds :is(th, td):nth-child(4) {
+  .briefRounds .utilityTable :is(th, td):nth-child(4) {
     display: none;
+  }
+  .briefRounds .operatorTable :is(th, td) {
+    padding-inline-end: 6px;
+  }
+  .briefRounds .operatorTable :is(th, td):last-child {
+    padding-inline-end: 0;
   }
 }
 article {
@@ -180,7 +196,9 @@ article {
   .briefRounds thead {
     color: #444;
     font-size: 9.5pt;
+    break-after: avoid;
   }
+  .briefRounds .operatorTable { font-size: 10pt; }
   .briefRounds tr {
     break-inside: avoid;
   }

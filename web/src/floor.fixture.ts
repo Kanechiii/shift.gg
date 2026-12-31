@@ -30,3 +30,6 @@ export function wander(map: string, positions: number, games = 1): Footprint {
   }
   return { map, games, positions, cells: [...seen.values()].flat() }
 }
+
+// Artificial five-metre grid for checking both axis directions in map previews.
+export const testGrid = (column: number, row: number): [number, number] => [5 * column, 5 * row]

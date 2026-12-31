@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { analyze, defaults, gameKey } from './analyze'
 import { matchReview, teams } from './fictional'
-import { insideRows, operatorAdvice, operatorUse, readOperator } from './operator'
+import { carrierCoverage, insideRows, operatorAdvice, operatorFinding, operatorUse, readOperator, tiedRows } from './operator'
 import type { Review, Round, Shot } from './model'
 
 const start = defaults(matchReview)
@@ -21,6 +21,96 @@ test('the opening selection names one spot, its time and its carrier', () => {
   expect(use.holders[0]).toMatchObject({ label: 'Vesper', count: 12 })
   expect(insideRows(use)).toHaveLength(10)
   expect(operatorAdvice(use).facing).toContain('4 of 14 came from elsewhere')
+  const finding = operatorFinding(use, false)
+  expect(finding.headline).toBe('10 of 14 Operator eliminations came from Site A')
+  expect(finding.timing).toContain('9 of those 10 came in the first 20 s after buying ended.')
+  expect(finding.timing).toContain('10 rounds at this spot')
+  expect(finding.timing).toContain('14 of 44')
+  expect(operatorAdvice(use).running).toContain('12 of 14')
+})
+
+test('one elimination has a location and a time, with no claim that it repeats', () => {
+  const use = readOperator(matchReview, { ...start, map: 'Basin', side: 'attacker', matches: ['S1'] })
+  expect([use.shots.length, use.readable, use.repeats, use.center, use.window]).toEqual([1, 11, false, null, null])
+  const finding = operatorFinding(use, false)
+  expect(finding.headline).toBe('1 Operator elimination at Site A')
+  expect(finding.timing).toContain('7.6 s after buying ended.')
+  expect(finding.timing).toContain('1 of 11')
+  expect(finding.timing).toContain('Small sample')
+  expect(operatorAdvice(use).facing).toContain('Too few')
+  expect(operatorAdvice(use).running).toContain('1 round')
+})
+
+test('a readable zero differs from unknown weapons and excluded rounds', () => {
+  const zero = readOperator(sample([[], [], null]), start)
+  const unknown = readOperator(sample([null]), start)
+  const absent = readOperator(sample([[]], { issue: 'Missing round boundary' }), start)
+  expect(operatorFinding(zero, false).headline).toBe('No Operator eliminations recorded')
+  expect(operatorFinding(zero, false).timing).toContain('2 readable rounds')
+  expect(operatorFinding(zero, false).timing).toContain('1 round without readable weapon data')
+  expect(operatorFinding(unknown, false).headline).toBe('No readable Operator records')
+  expect(operatorFinding(absent, false).headline).toBe('No eligible Operator rounds')
+  expect(zero.held).toBe(3)
+  expect(zero.window).toBeNull()
+})
+
+test('missing positions never remove timing or count against a marked circle', () => {
+  const unlocated = { ...shot(1, 20), point: null }
+  const use = readOperator(sample([[unlocated], [unlocated], [shot(100, 40)]]), start)
+  expect(operatorFinding(use, false).headline).toContain('1 of 3 Operator eliminations has a known position')
+  expect(operatorFinding(use, false).timing).toContain('2 of 3 came from 20 s to under 40 s')
+  const none = readOperator(sample([[unlocated]]), start)
+  expect(operatorFinding(none, false).headline).toBe('1 Operator elimination without a position')
+  expect(operatorFinding(none, false).timing).toContain('20 s after buying ended')
+  const partial = readOperator(sample([[shot(1, 40)], [shot(2, 40)], [unlocated]]), start)
+  expect(operatorFinding(partial, false).headline).toContain('2 of 2 located Operator eliminations')
+  expect(operatorFinding(partial, false).timing).toContain('2 of those 2 came at 40 s or later')
+  expect(operatorFinding(partial, false).timing).toContain('1 of 3 without a position')
+})
+
+test('tied times preserve each leading band and open their distinct rounds together', () => {
+  const use = readOperator(sample([[shot(2, 0), shot(1, 20)], [shot(1, 19.9)], [shot(2, 39.9)], [shot(2, 40)]]), start)
+  expect(use.window).toBeNull()
+  expect(operatorFinding(use, false).timing).toContain('Under 20 s and 20 to <40 s tied at 2 of 5 each')
+  expect(tiedRows(use).map((r) => r.round.number)).toEqual([1, 2, 3])
+  expect(use.bands.map((b) => b.count)).toEqual([2, 2, 1])
+  expect(tiedRows(readOperator(sample([[]]), start))).toEqual([])
+})
+
+test('a multi-elimination round is not repeated evidence, even with many shots', () => {
+  const use = readOperator(sample([Array.from({ length: 10 }, () => shot(0))]), start)
+  expect([use.repeats, use.small, use.window]).toEqual([false, true, null])
+  expect(insideRows(use)).toHaveLength(1)
+  expect(operatorFinding(use, false).headline).toContain('10 Operator eliminations in 1 round')
+  expect(operatorAdvice(use).running).toContain('1 round')
+  expect(operatorAdvice(use).facing).toContain('Too few')
+})
+
+test('location, time and carrier advice each require their own supporting sample', () => {
+  const missing = readOperator(sample(Array.from({ length: 10 }, () => [{ ...shot(0, 40), point: null }])), start)
+  expect(operatorFinding(missing, false).headline).toBe('No positions for 10 Operator eliminations')
+  expect(operatorAdvice(missing).facing).toContain('40 s or later')
+  expect(operatorAdvice(missing).running).toContain('10 of 10')
+  const review = sample(Array.from({ length: 10 }, () => [shot(0)]))
+  for (const round of review.rounds.slice(1)) round.holders = null
+  const use = readOperator(review, start)
+  expect(operatorAdvice(use).running).not.toContain('Vesper')
+  expect(operatorFinding({ ...use, place: 'West lane' }, true).headline).toContain('a 5 m circle near West lane')
+})
+
+test('the clock for a small circle cannot stand in for all timed eliminations', () => {
+  const absent = { ...shot(0, 40), point: null }
+  const use = readOperator(sample([[shot(1)], [shot(2)], ...Array.from({ length: 8 }, () => [absent])]), start)
+  expect(operatorFinding(use, false).timing).toContain('2 of those 2 came in the first 20 s')
+  expect(operatorFinding(use, false).timing).toContain('Small position sample')
+  expect(operatorAdvice(use).facing).toContain('8 of 10 came at 40 s or later')
+})
+
+test('an elimination immediately before a band boundary stays on the earlier side', () => {
+  for (const edge of [20, 40]) {
+    const use = readOperator(sample([[shot(1, edge - .0001)]]), start)
+    expect(operatorFinding(use, false).timing).toContain(`<${edge} s after buying ended`)
+  }
 })
 
 test('every count matches an independent pass over the rounds, for both teams', () => {
@@ -66,4 +156,31 @@ test('two eliminations in one round count twice but open that round once', () =>
   expect(use.shots).toHaveLength(3)
   expect(insideRows(use)).toHaveLength(2)
   expect(new Set(insideRows(use).map((e) => gameKey(e.round))).size).toBe(1)
+})
+
+test('carrier shares disclose missing holders and multiple carriers in the same round', () => {
+  const review = sample([[], [], [], [], []])
+  review.rounds[0].holders = ['Vesper', 'Orbit']
+  review.rounds[1].holders = ['Orbit']
+  review.rounds[2].holders = null
+  Object.assign(review.rounds[3], { inventory: 'without', holders: [] })
+  Object.assign(review.rounds[4], { inventory: 'unknown', holders: null })
+  const use = readOperator(review, start)
+  expect([use.held, use.present]).toEqual([2, 3])
+  expect(use.holders.map((h) => [h.label, h.count])).toEqual([['Orbit', 2], ['Vesper', 1]])
+  expect(carrierCoverage(use)).toBe('Carriers known in 2 of 3 rounds with an Operator. A round can include several carriers.')
+  const one = readOperator(sample([[]]), start)
+  expect(carrierCoverage(one)).toBe('Carriers known in 1 of 1 round with an Operator.')
+})
+
+test('a few multi-elimination rounds do not turn a minority of rounds into a practice priority', () => {
+  const burst = Array.from({ length: 4 }, () => shot(0))
+  const use = readOperator(sample([burst, burst, ...Array.from({ length: 8 }, (_, i) => [shot(20 + i * 10)])],
+    { holders: null }), start)
+  expect(use.repeats).toBe(true)
+  expect(operatorFinding(use, false).headline).toContain('8 of 16')
+  const advice = operatorAdvice(use)
+  expect(advice.facing).toContain('2 of 10 rounds')
+  expect(advice.facing).not.toContain('Practise clearing')
+  expect(advice.running).not.toContain('Rehearse')
 })

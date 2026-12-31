@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type TouchEvent } from 'react'
 import { ChevronLeft, ChevronRight, Crosshair, X } from 'lucide-react'
-import { distance, gameKey, type Evidence, type Summary } from './analyze'
+import { distance, gameKey, near, type Evidence, type Summary } from './analyze'
 import { Deck } from './Deck'
+import type { Round, XY } from './model'
+import { operatorIssue, operatorUse, type OperatorUse } from './operator'
 import { date, sideNames, title } from './Panels'
 import { roundFacts } from './scouting'
 import { toScreen } from './floor'
@@ -58,9 +60,56 @@ const place = (e: Evidence, local: boolean) =>
   (e.cast?.point && placeName(e.round.map, e.cast.point, local)) || e.state
 const tone = (e: Evidence) => (e.state === 'Inside area' ? 'warm' : e.state === 'Elsewhere' ? 'cool' : 'neutral')
 
+// Each round appears in just one filter. All eliminations still appear in its details.
+export function operatorStatus(r: Round) {
+  if (operatorIssue(r)) return 'Excluded'
+  if (r.shots == null) return 'Weapon unreadable'
+  if (!r.shots.length) return 'No recorded eliminations'
+  return r.shots.some((shot) => shot.point) ? 'Located' : 'Position missing'
+}
+
+const metres = (v: number) => String(Number(v.toFixed(1))).replace('-', '−') + ' m'
+function shooterPlace(map: string, point: XY | null, local: boolean) {
+  if (!point) return 'Position missing'
+  const name = placeName(map, point, local)
+  if (name) return local ? 'Near ' + name : name
+  return 'X ' + metres(point[0]) + ', Y ' + metres(point[1])
+}
+
+function eliminationTime(second: number) {
+  const display = second.toFixed(1)
+  const crossesBand = (second < 20 && display === '20.0') || (second < 40 && display === '40.0')
+  return (crossesBand ? '<' : '') + display + ' s after buy'
+}
+
+// A holder at the end of buying can differ from the agent who later shoots.
+export function operatorRound(r: Round, local: boolean, center: XY | null = null) {
+  const possession = operatorIssue(r) ? 'Unknown' : r.holders?.length ? r.holders.map(title).join(', ')
+    : { with: 'Holder unknown', without: 'None', unknown: 'Unknown' }[r.inventory]
+  const shots = (operatorIssue(r) ? [] : r.shots ?? []).map(({ agent, point, second }) => ({
+    agent: title(agent), point, place: shooterPlace(r.map, point, local),
+    time: eliminationTime(second),
+    tone: point && center && near(point, center) ? 'warm' : point ? 'cool' : 'neutral',
+  }))
+  return { possession, shots, status: operatorStatus(r) }
+}
+
+type OperatorRound = ReturnType<typeof operatorRound>
+function operatorLabel({ shots, status, possession }: OperatorRound) {
+  const events = shots.map(s => [s.agent, s.place, s.time].join(', ')).join('. ')
+  return 'Operator eliminations, ' + (events || status) + '. Operator at buy end, ' + possession
+}
+
+function gameTone(e: Evidence, operator: boolean) {
+  if (!operator) return tone(e)
+  if (operatorIssue(e.round) || e.round.shots == null) return 'neutral'
+  return e.round.shots.length ? 'warm' : 'cool'
+}
+
 // One card per game. Each cell is a round, so a card previews its game before anything opens.
-export function GameStrip({ s, shown, game, choose }: {
+export function GameStrip({ s, shown, game, choose, operator = false }: {
   s: Summary
+  operator?: boolean
   shown: Evidence[]
   game: string
   choose: (key: string) => void
@@ -82,7 +131,7 @@ export function GameStrip({ s, shown, game, choose }: {
             <b><span className="srOnly">Rounds on </span>{date(m.date)}{m.suffix}</b>
             <strong><span className="srOnly">, </span>{count}<span className="srOnly"> shown</span></strong>
             <span className="cells" aria-hidden="true">
-              {rows.map((e) => <i key={e.round.key} data-tone={tone(e)} data-off={!open.has(e.round.key) || undefined} />)}
+              {rows.map((e) => <i key={e.round.key} data-tone={gameTone(e, operator)} data-off={!open.has(e.round.key) || undefined} />)}
             </span>
           </button>
         )
@@ -115,24 +164,47 @@ function useSwipe(step: (by: number) => void) {
   }
 }
 
-function CastMap({ e, s, local }: { e: Evidence; s: Summary; local: boolean }) {
-  const { mid, width } = mapFrame(s.points, local, useOutline(e.round.map, local))
+function RoundMap({ e, s, local, operator }: {
+  e: Evidence; s: Summary; local: boolean; operator?: OperatorRound & { use: OperatorUse }
+}) {
+  // Keep the overview's full frame and circle while stepping through filtered rounds.
+  const points = operator ? operator.use.located.map((shot) => ({ xy: shot.point! })) : s.points
+  const { mid, width } = mapFrame(points, local, useOutline(e.round.map, local))
   const height = width * 0.62
   const [left, top] = [mid[0] - width / 2, mid[1] - height / 2]
-  const spot = e.cast?.point && toScreen(e.cast.point, local)
-  const area = s.center && toScreen(s.center, local)
+  const spot = !operator && e.cast?.point && toScreen(e.cast.point, local)
+  const center = operator ? operator.use.center : s.center
+  const area = center && toScreen(center, local)
+  const located = operator?.shots.filter((shot) => shot.point).length
   return (
-    <div className="castMap" aria-hidden="true">
+    <div className="castMap" aria-hidden={operator ? undefined : true}
+      role={operator ? 'img' : undefined}
+      aria-label={operator ? (operator.shots.length
+        ? `Shooter positions for ${located} of ${operator.shots.length} Operator eliminations`
+        : operator.status) : undefined}>
       <svg viewBox={[left, top, width, height].join(' ')}>
         {local ? <Ground map={e.round.map} width={width} /> : <g transform={floorTransform(e.round.map)}><Deck name={e.round.map} /></g>}
         {area && <circle className="castArea" cx={area[0]} cy={area[1]} r="5" strokeWidth={0.006 * width} />}
+        {operator?.shots.map((shot, i) => {
+          if (!shot.point) return null
+          const [x, y] = toScreen(shot.point, local)
+          const numbered = operator.shots.length > 1
+          return (
+            <g key={i}>
+              <circle className="roundShot" cx={x} cy={y} r={(numbered ? 0.033 : 0.022) * width}
+                data-tone={shot.tone} strokeWidth={0.006 * width} />
+              {numbered && <text className="shotNumber" x={x} y={y} textAnchor="middle"
+                dominantBaseline="central" fontSize={0.044 * width}>{i + 1}</text>}
+            </g>
+          )
+        })}
       </svg>
       {spot ? (
         <i data-tone={tone(e)} style={{
           '--x': (100 * (spot[0] - left)) / width,
           '--y': (100 * (spot[1] - top)) / width,
         } as CSSProperties} />
-      ) : <span>No position</span>}
+      ) : !located && <span>{operator?.status ?? 'No position'}</span>}
     </div>
   )
 }
@@ -141,6 +213,7 @@ type PaneProps = {
   e: Evidence
   s: Summary
   local: boolean
+  use?: OperatorUse
   marked: boolean
   toggle: () => void
   position: string
@@ -148,10 +221,11 @@ type PaneProps = {
   next?: () => void
   close?: () => void
 }
-function RoundPane({ e, s, local, marked, toggle, position, back, next, close }: PaneProps) {
+function RoundPane({ e, s, local, use, marked, toggle, position, back, next, close }: PaneProps) {
   const r = e.round
   const { result, plant } = roundFacts(r)
-  const reason = e.reason && !(e.cast?.point && s.center) ? e.reason.replaceAll(' · ', ', ') : ''
+  const detail = use && { ...operatorRound(r, local, use.center), use }
+  const reason = (detail ? operatorIssue(r) : e.cast?.point && s.center ? '' : e.reason).replaceAll(' · ', ', ')
   return (
     <>
       <div className="paneHead">
@@ -162,19 +236,38 @@ function RoundPane({ e, s, local, marked, toggle, position, back, next, close }:
         <b data-result={r.won ?? undefined}>{result}</b>
         {close && <button className="close ghost" aria-label="Close round" onClick={close}><X /></button>}
       </div>
-      <CastMap e={e} s={s} local={local} />
+      <RoundMap e={e} s={s} local={local} operator={detail} />
       <dl key={r.key}>
-        <div><dt>Cast origin</dt><dd><i className={'dot ' + tone(e)} />{place(e, local)}</dd></div>
-        {e.cast?.point && <div><dt>Cast time</dt><dd>+{e.cast.second.toFixed(1)} s</dd></div>}
-        {e.cast?.point && s.center && (
-          <div><dt>From centre</dt><dd>{distance(e.cast.point, s.center).toFixed(1)} m</dd></div>
+        {detail ? (
+          <>
+            <div className="opEvents">
+              <dt>Operator eliminations</dt>
+              <dd>{detail.shots.length ? (
+                <ol>{detail.shots.map((shot, i) => (
+                  <li key={i}>
+                    {shot.agent}, {shot.time}
+                    <span><i className={'dot ' + shot.tone} />{shot.place}</span>
+                  </li>
+                ))}</ol>
+              ) : detail.status}</dd>
+            </div>
+            <div><dt>Operator at buy end</dt><dd>{detail.possession}</dd></div>
+          </>
+        ) : (
+          <>
+            <div><dt>Cast origin</dt><dd><i className={'dot ' + tone(e)} />{place(e, local)}</dd></div>
+            {e.cast?.point && <div><dt>Cast time</dt><dd>+{e.cast.second.toFixed(1)} s</dd></div>}
+            {e.cast?.point && s.center && (
+              <div><dt>From centre</dt><dd>{distance(e.cast.point, s.center).toFixed(1)} m</dd></div>
+            )}
+          </>
         )}
         <div><dt>Team loadout</dt><dd>{r.loadout == null ? 'Unknown' : r.loadout.toLocaleString('en-US')}</dd></div>
-        <div><dt>Operator</dt><dd>{r.holders?.length ? r.holders.map(title).join(', ') : { with: 'Yes', without: 'No', unknown: 'Unknown' }[r.inventory]}</dd></div>
-        {!!r.shots?.length && (
+        {!detail && <div><dt>Operator</dt><dd>{r.holders?.length ? r.holders.map(title).join(', ') : { with: 'Yes', without: 'No', unknown: 'Unknown' }[r.inventory]}</dd></div>}
+        {!detail && !!r.shots?.length && (
           <div className="wide"><dt>Operator eliminations</dt><dd>
             {r.shots.map((shot) => [
-              shot.point && placeName(r.map, shot.point, local), shot.second.toFixed(1) + ' s after buy',
+              shot.point && placeName(r.map, shot.point, local), eliminationTime(shot.second),
             ].filter(Boolean).join(', ')).join('; ')}
           </dd></div>
         )}
@@ -212,10 +305,12 @@ function RoundSheet({ close, swipe, children }: {
   )
 }
 
-export function RoundDeck({ rows, s, local, order, limit, reveal, selectedKeys, toggle }: {
+export function RoundDeck({ rows, s, local, order, limit, reveal, selectedKeys, toggle, operator, use }: {
   rows: Evidence[]
   s: Summary
   local: boolean
+  operator?: boolean
+  use?: OperatorUse
   order: Order
   limit: number
   reveal: (count: number) => void
@@ -235,8 +330,9 @@ export function RoundDeck({ rows, s, local, order, limit, reveal, selectedKeys, 
   }
   const swipe = useSwipe((by) => show(index + by))
   if (!current) return null
+  const sample = operator ? use ?? operatorUse(s, current.round.map, local) : undefined
   const pane = (
-    <RoundPane e={current} s={s} local={local} marked={selectedKeys.includes(current.round.key)}
+    <RoundPane e={current} s={s} local={local} use={sample} marked={selectedKeys.includes(current.round.key)}
       toggle={() => toggle(current.round.key)} position={index + 1 + ' of ' + rows.length}
       back={index ? () => show(index - 1) : undefined}
       next={index < rows.length - 1 ? () => show(index + 1) : undefined}
@@ -251,7 +347,7 @@ export function RoundDeck({ rows, s, local, order, limit, reveal, selectedKeys, 
   }
   let n = 0
   return (
-    <div className="roundDeck">
+    <div className="roundDeck" data-operator={operator || undefined}>
       <div className="roundGroups">
         {groups.map(({ key, rows: list }) => {
           const total = grouped ? rows.filter((e) => gameKey(e.round) === key) : rows
@@ -268,6 +364,7 @@ export function RoundDeck({ rows, s, local, order, limit, reveal, selectedKeys, 
                 {list.map((e) => {
                   const r = e.round
                   const marked = selectedKeys.includes(r.key)
+                  const detail = sample && operatorRound(r, local, sample.center)
                   return (
                     <li key={r.key} className="roundCard" data-marked={marked || undefined}
                       data-current={(!small && e === current) || undefined}
@@ -278,15 +375,29 @@ export function RoundDeck({ rows, s, local, order, limit, reveal, selectedKeys, 
                         <strong><span className="srOnly">Round </span>{r.number}</strong>
                         <b data-result={r.won ?? undefined}>{roundFacts(r).result}</b>
                         <span className={grouped ? 'srOnly' : 'cardDate'}>{date(r.date)}{e.suffix}</span>
-                        <span className="cardPlace">
-                          <i className={'dot ' + tone(e)} />
-                          {place(e, local) !== e.state && <span className="srOnly">{e.state}, </span>}{place(e, local)}
-                          {r.inventory === 'with' && <><Crosshair aria-hidden="true" /><span className="srOnly">, With Operator</span></>}
-                        </span>
+                        {detail ? (
+                          <span className="cardPlace opPlace">
+                            <span className="srOnly">Operator eliminations, </span>
+                            {detail.shots.length ? detail.shots.map((shot, i) => (
+                              <span key={i} className="opShot">
+                                <span><i className={'dot ' + shot.tone} />{shot.place}</span>
+                                {shot.agent}, {shot.time}
+                              </span>
+                            )) : detail.status}
+                            <span className="opHolder">Buy end, {detail.possession}</span>
+                          </span>
+                        ) : (
+                          <span className="cardPlace">
+                            <i className={'dot ' + tone(e)} />
+                            {place(e, local) !== e.state && <span className="srOnly">{e.state}, </span>}{place(e, local)}
+                            {r.inventory === 'with' && <><Crosshair aria-hidden="true" /><span className="srOnly">, With Operator</span></>}
+                          </span>
+                        )}
                       </button>
                       <label className="pick" title="Add to brief">
                         <input type="checkbox" checked={marked} onChange={() => toggle(r.key)}
-                          aria-label={`Mark round ${r.number} ${r.date}${e.suffix}, Side ${sideNames[r.side]}, Inventory ${inventoryLabels[r.inventory]}, Cast origin ${e.state}`} />
+                          aria-label={`Mark round ${r.number} ${r.date}${e.suffix}, Side ${sideNames[r.side]}, ` +
+                            (detail ? operatorLabel(detail) : `Inventory ${inventoryLabels[r.inventory]}, Cast origin ${e.state}`)} />
                       </label>
                     </li>
                   )

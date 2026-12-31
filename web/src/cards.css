@@ -184,6 +184,39 @@
 .paneFoot .step:disabled { opacity: .4; }
 .paneFoot small { grid-column: 1 / -1; text-align: center; font-size: var(--sg-type-meta); color: var(--sg-text-muted); }
 
+/* Position and time belong to each elimination. Keep buy-end possession on its own line. */
+.roundDeck[data-operator] .roundGroups ul {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 182px), 1fr));
+}
+.roundDeck[data-operator] .roundFace {
+  height: 100%;
+  align-content: start;
+  padding-inline-end: 13px;
+}
+.roundDeck[data-operator] .roundFace > b { padding-inline-end: 28px; }
+.cardPlace.opPlace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-self: start;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.4;
+}
+.opShot > span, .opEvents li > span { display: flex; align-items: center; gap: 6px; }
+.opShot > span { color: var(--sg-text); font-weight: 620; }
+.opHolder { padding-top: 5px; border-top: 1px solid var(--sg-border-structure); }
+.roundShot { fill: #175ca5; stroke: #fff; }
+.roundShot[data-tone='warm'] { fill: #ae381e; }
+.shotNumber { fill: #fff; font-weight: 720; font-variant-numeric: tabular-nums; }
+:is(.roundPane, .roundSheet) dl > .opEvents { display: grid; gap: 6px; }
+:is(.roundPane, .roundSheet) .opEvents dd { display: block; text-align: left; }
+.opEvents ol { margin: 0; padding-inline-start: 1.5em; }
+.opEvents li { font-variant-numeric: tabular-nums; }
+.opEvents li + li { margin-top: 6px; }
+.opEvents li > span { color: var(--sg-text-secondary); font-weight: 500; }
+.opEvents dd, .opEvents + div dd { min-width: 0; overflow-wrap: anywhere; }
+
 /* Review questions. Three decks of four cards that turn over to show the answer. */
 .guidance { margin-top: 16px; padding: 18px var(--sg-panel-inset) 20px; }
 .guideHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 14px; }
