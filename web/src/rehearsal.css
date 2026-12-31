@@ -1,0 +1,89 @@
+.card.rehearsal {
+  margin-block-start: var(--sg-space-4);
+  padding: var(--sg-panel-inset);
+  overflow-wrap: anywhere;
+}
+.rehearsal p {
+  font-size: var(--sg-type-evidence);
+  line-height: var(--sg-leading-body);
+  color: var(--sg-text-secondary);
+  margin: 6px 0 0;
+}
+.rehearsal ol {
+  list-style: none;
+  padding: 0;
+  margin: 14px 0 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.rehearsal li {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.rehearsal li p, .rehearsal h3 { margin: 0; }
+.rehearsal h3 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: var(--sg-type-body);
+}
+.rehearsal h3 span {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 24px;
+  flex: none;
+  aspect-ratio: 1;
+  color: var(--sg-interactive);
+  background: var(--sg-selected);
+}
+.rehearsal li > div {
+  display: grid;
+  margin-top: auto;
+  gap: 4px;
+}
+.rehearsal button {
+  display: grid;
+  grid-template-columns: minmax(28px, 21%) minmax(0, 1fr) 16px;
+  text-align: left;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  min-height: 38px;
+  border-radius: var(--sg-radius-compact);
+  background: var(--sg-surface-2);
+  color: var(--sg-interactive);
+  font-size: var(--sg-type-evidence);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.rehearsal button:hover:not(:disabled) { background: var(--sg-selected); }
+.rehearsal button:disabled { color: var(--sg-text-secondary); opacity: 1; }
+.rehearsalBar {
+  background: var(--sg-border-deco);
+  height: 8px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.rehearsalBar i { display: block; height: 100%; background: var(--sg-data-other); }
+.rehearsalBar i[data-inside="true"] { background: var(--sg-data-focus); }
+.rehearsal .rehearsalCheck {
+  margin-top: auto;
+  min-height: 80px;
+  padding: 10px 12px;
+  background: var(--sg-selected);
+  color: var(--sg-text);
+  border-inline-start: 3px solid var(--sg-interactive);
+  border-radius: var(--sg-radius-compact);
+}
+@media (max-width: 910px) {
+  .rehearsal ol { grid-template-columns: minmax(0, 1fr); }
+  .rehearsal button { min-height: 44px; }
+  .rehearsal .rehearsalCheck { min-height: 0; }
+}
+@media (min-width: 660px) and (max-width: 910px) {
+  .rehearsal li > div { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

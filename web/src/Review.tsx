@@ -55,6 +55,7 @@ import { TeamOverview } from './Overview'
 import { Habits, type HabitView } from './Habits'
 import { findHabits } from './patterns'
 import { arrange, GameStrip, inventoryLabels, nextPage, operatorStatus, orders, RoundDeck, type Order } from './Rounds'
+import { Rehearsal } from './Rehearsal'
 import { TacticalLinks } from './TacticalLinks'
 import { JumpMenu } from './JumpMenu'
 
@@ -194,6 +195,7 @@ function draftKey(f: Filters) {
   return JSON.stringify([f.focused?.game, f.team, f.patch, [...f.matches].sort(), f.map, f.side, f.agent, f.ability, f.manual])
 }
 
+const initialTopics: Record<'Utility' | 'Compare', Topic> = { Utility: 'area', Compare: 'inventory' }
 type Investigation = {
   mode: Mode
   state: string
@@ -209,7 +211,7 @@ type Investigation = {
   layer: Layer
   drill: EvidenceGroup | null
   viewport: PlotView
-  topic: Topic
+  questionsByView: typeof initialTopics
 }
 const fitMap: PlotView = { zoom: 1, pan: [0, 0] }
 const resultOf = (r: Round) => r.won == null ? 'unknown' : r.won ? 'won' : 'lost'
@@ -254,7 +256,9 @@ export function ReviewPage({
     [inv, setInv] = useState('All'),
     [game, setGame] = useState('')
   const [habitView, setHabitView] = useState<HabitView>(() => ({ side: f.side, map: '', key: '', all: false }))
-  const [topic, setTopic] = useState<Topic>('area')
+  const [questionsByView, setQuestionsByView] = useState(initialTopics)
+  const questionView = mode === 'Compare' ? 'Compare' : 'Utility'
+  const topic = questionsByView[questionView]
   const [period, setPeriod] = useState<Period>('all')
   const [timeBand, setTimeBand] = useState<number | null>(null)
   const [group, setGroup] = useState<EvidenceGroup | null>(null)
@@ -387,7 +391,7 @@ export function ReviewPage({
       const hasDraft = !!(selectedKeys.length || note)
       if (hasDraft) drafts.current.set(currentKey, {
         keys: selectedKeys, note, reasons,
-        view: { mode, state, inv, outcome, game, period, timeBand, group, order, markedOnly, picked, layer, drill, viewport, topic },
+        view: { mode, state, inv, outcome, game, period, timeBand, group, order, markedOnly, picked, layer, drill, viewport, questionsByView },
       })
       else drafts.current.delete(currentKey)
       const saved = drafts.current.get(nextKey)
@@ -398,7 +402,7 @@ export function ReviewPage({
       else if (hasDraft) setPrevious(f)
     }
     setF(next)
-    setTopic(view?.topic ?? 'area')
+    setQuestionsByView(view?.questionsByView ?? initialTopics)
     setPicked(view?.picked ?? (next.team === f.team && next.map === f.map && next.side === f.side &&
       onSide.some(r => r.key === picked) ? picked : ''))
     setLayer(view?.layer ?? 'origins')
@@ -667,8 +671,9 @@ export function ReviewPage({
       )}
       {(mode === 'Utility' || mode === 'Compare') && (
         <ReviewQuestions
+          key={JSON.stringify([questionView, draftKey(f)])}
           topic={topic}
-          choose={setTopic}
+          choose={next => setQuestionsByView(prev => ({ ...prev, [questionView]: next }))}
           findings={findings}
           open={({ game, state, band, group }) => {
             if (group) return inspectGroup(group)
@@ -679,6 +684,7 @@ export function ReviewPage({
         />
       )}
       {mode === 'Utility' && plan && <PracticeTopic local={local} plan={plan} open={inspectGroup} />}
+      {mode === 'Utility' && <Rehearsal s={s} f={f} periods={periods} open={inspectGroup} />}
       <section className="card evidence" aria-labelledby="roundEvidence">
         <div className="evTitle">
           <div className="evHeading">
@@ -1038,10 +1044,13 @@ export function ReviewPage({
               change(findHabits(input, next, habitView.side)[0]?.f ?? next)
               setHabitView({ ...habitView, key: '', all: false })
             }}
-            open={(target, toRounds) => {
+            open={(target, toRounds, latestState) => {
               change(target)
               setMode('Utility')
-              if (toRounds) inspect(undefined, 'Inside area')
+              if (latestState) {
+                inspect(undefined, latestState)
+                setPeriod('latest')
+              } else if (toRounds) inspect(undefined, 'Inside area')
               else window.scrollTo({ top: 0, behavior: glide() })
             }}
           />

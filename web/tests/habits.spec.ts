@@ -19,6 +19,25 @@ test('the supported change leads with its counts and an answer for both teams', 
   await expect(detail(page).locator('.habitDot[data-inside]')).toHaveCount(24)
 })
 
+test('the leading habit action opens the latest change while all repeats remain available', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 })
+  const actions = detail(page).locator('.habitActions button')
+  await expect(actions.first()).toHaveAccessibleName('Latest game, 7 rounds outside 5 m')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await actions.first().press('Enter')
+  await expect(page.locator('#roundEvidence')).toBeFocused()
+  await expect(page.getByTestId('evidence-count')).toHaveText('7 rounds')
+  await expect(page.getByRole('button', { name: 'Latest game, 10 casts' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(page.getByLabel('Evidence type')).toHaveValue('Elsewhere')
+  for (const n of [15, 16, 17, 18, 19, 20, 21]) {
+    await expect(page.getByLabel('Mark round ' + n + ' 2026-11-16')).toBeVisible()
+  }
+  await show(page)
+  await detail(page).getByRole('button', { name: 'Watch the 24 rounds within 5 m' }).click()
+  await expect(page.getByTestId('evidence-count')).toHaveText('24 rounds')
+  await expect(page.getByLabel('Evidence type')).toHaveValue('Inside area')
+})
+
 test('every habit opens the same selection and count in Utility', async ({ page }) => {
   await list(page).getByRole('button', { name: 'Show all 15' }).click()
   await expect(list(page).getByRole('listitem')).toHaveCount(15)

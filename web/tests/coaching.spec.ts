@@ -330,3 +330,40 @@ test('return to saved selection survives multiple empty selections and targets t
   await brief.click()
   await expect(page.getByLabel('Coach note')).toHaveValue('More recent note')
 })
+
+test('Compare starts with inventory evidence on phones and keeps its own question', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  const view = (name: string) => page.getByRole('button', { name, exact: true }).click()
+  const guidance = page.getByRole('region', { name: 'Review questions' })
+  await view('Compare')
+  const card = guidance.locator('.finding')
+  await expect(card).toContainText(topics.inventory)
+  await guidance.scrollIntoViewIfNeeded()
+  await expect(card).toBeInViewport({ ratio: 0.7 })
+  await card.getByRole('button', { name: 'Review possession' }).click()
+  await expect(page.getByTestId('evidence-count')).toHaveText('38 rounds')
+  await ask(page, topics.timing)
+  await view('Utility')
+  await expect(card).toContainText(topics.area)
+  await view('Compare')
+  await expect(card).toContainText(topics.timing)
+  await expect(page.getByTestId('print')).toContainText(topics.timing)
+})
+
+test('practice plan separates supporting casts from exceptions and suppresses manual selections', async ({ page }) => {
+  await page.goto('/')
+  const plan = page.getByRole('region', { name: 'Practice plan', exact: true })
+  await expect(plan).toBeVisible()
+  const count = page.getByTestId('evidence-count')
+  for (const [name, n] of [
+    ['Earlier, 21 of 30 inside', 21], ['Latest, 7 of 10 outside', 7],
+    ['Earlier, 9 of 30 outside', 9], ['Latest, 3 of 10 inside', 3],
+  ] as const) {
+    await plan.getByRole('button', { name }).click()
+    await expect(count).toHaveText(n + ' rounds')
+    await expect(page.locator('#roundEvidence')).toBeFocused()
+  }
+  await page.locator('.arena .castTarget').first().press('Enter')
+  await expect(plan).toHaveCount(0)
+})
