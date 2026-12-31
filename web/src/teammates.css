@@ -1,0 +1,42 @@
+.teammateEmpty {
+  fill: var(--sg-text);
+  stroke: var(--sg-surface-1);
+  stroke-width: .9;
+  paint-order: stroke;
+  font-weight: 650;
+}
+.teammateOrigins line {
+  stroke: var(--sg-text);
+  stroke-opacity: .65;
+  stroke-linecap: round;
+}
+.teammateOrigins circle {
+  fill: var(--sg-text);
+  stroke: var(--sg-surface-1);
+}
+.teammatePin[data-tint="0"] { color: #076466; }
+.teammatePin[data-tint="1"] { color: #284785; }
+.teammatePin[data-tint="2"] { color: #8d3466; }
+.teammatePin[data-tint="3"] { color: #845514; }
+.teammatePin[data-tint="4"] { color: #603c93; }
+.teammateBadge rect { fill: currentColor; stroke: white; stroke-width: .22; }
+.teammateBadge text { fill: white; font-variant-numeric: tabular-nums; }
+.teammatePin { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.teammateBadge { pointer-events: none; }
+.arena .teammatePin:focus { outline: none; box-shadow: none; }
+.teammatePin:focus-visible > rect {
+  stroke: var(--sg-focus);
+  stroke-width: .32;
+}
+.teammatePin:is(:hover, :focus-visible) .teammateBadge rect { fill: var(--sg-interactive); }
+.teammatePin:is(:hover, :focus-visible) .teammateBadge text { fill: var(--sg-on-interactive); }
+@media screen and (prefers-reduced-motion: no-preference) {
+  .teammateBadge {
+    animation: teammate-appear var(--sg-duration-glide) var(--sg-ease-glide);
+    transition: transform var(--sg-duration-fast) var(--sg-ease);
+  }
+  .teammatePin:is(:hover, :focus-visible) .teammateBadge { transform: scale(1.14); }
+  @keyframes teammate-appear {
+    from { opacity: 0; transform: scale(.7); }
+  }
+}

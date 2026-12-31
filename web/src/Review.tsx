@@ -1,6 +1,7 @@
 import { ThemeToggle } from './ThemeToggle'
 import { ControlHint, Detail } from './Detail'
 import { glide, useReflow } from './reflow'
+import type { Layer } from './Heatmap'
 import type { PlotView } from './Plot'
 import { Footprints } from './Ground'
 import { setPlaces, placeName, usePlaces } from './places'
@@ -204,6 +205,8 @@ type Investigation = {
   order: Order
   markedOnly: boolean
   picked: string
+  layer: Layer
+  drill: EvidenceGroup | null
   viewport: PlotView
   topic: Topic
 }
@@ -239,6 +242,8 @@ export function ReviewPage({
   const [reasons, setReasons] = useState<Record<string, string>>({})
   const [outcome, setOutcome] = useState('all')
   const [picked, setPicked] = useState('')
+  const [drill, setDrill] = useState<EvidenceGroup | null>(null)
+  const [layer, setLayer] = useState<Layer>('origins')
   const [viewport, setViewport] = useState<PlotView>(fitMap)
   const drafts = useRef(new Map<string, {
     keys: string[]; note: string; reasons: Record<string, string>; view: Investigation
@@ -256,7 +261,11 @@ export function ReviewPage({
   // A renamed area must never leave a stale selection under the previous name.
   useLayoutEffect(() => {
     setGroup(null)
-    for (const draft of drafts.current.values()) draft.view.group = null
+    setDrill(null)
+    for (const draft of drafts.current.values()) {
+      draft.view.group = null
+      draft.view.drill = null
+    }
     setLimit(0)
   }, [places])
   const [markedOnly, setMarkedOnly] = useState(false)
@@ -327,6 +336,7 @@ export function ReviewPage({
   }, [matches, f.matches])
   const inspect = (m?: Match, type = 'All', stock = 'All', scroll = true) => {
     setMarkedOnly(false)
+    setDrill(null)
     setOutcome('all')
     setPeriod('all')
     setTimeBand(null)
@@ -347,6 +357,7 @@ export function ReviewPage({
   function inspectPeriod(next: Period, state = 'All', scroll = false, refine = false) {
     // Map legend clicks refine the current investigation. Coverage shortcuts start a new one.
     if (refine) {
+      setDrill(null)
       if (state !== 'All') setState(state)
       setLimit(0)
       jump('#roundEvidence')
@@ -375,7 +386,7 @@ export function ReviewPage({
       const hasDraft = !!(selectedKeys.length || note)
       if (hasDraft) drafts.current.set(currentKey, {
         keys: selectedKeys, note, reasons,
-        view: { mode, state, inv, outcome, game, period, timeBand, group, order, markedOnly, picked, viewport, topic },
+        view: { mode, state, inv, outcome, game, period, timeBand, group, order, markedOnly, picked, layer, drill, viewport, topic },
       })
       else drafts.current.delete(currentKey)
       const saved = drafts.current.get(nextKey)
@@ -389,10 +400,12 @@ export function ReviewPage({
     setTopic(view?.topic ?? 'area')
     setPicked(view?.picked ?? (next.team === f.team && next.map === f.map && next.side === f.side &&
       onSide.some(r => r.key === picked) ? picked : ''))
+    setLayer(view?.layer ?? 'origins')
     setViewport(view?.viewport ?? (Object.keys(patch).length === 1 && 'manual' in patch
       ? { zoom: viewport.zoom, pan: [0, 0] } : fitMap))
     inspect(undefined, 'All', 'All', false)
     if (view) {
+      setDrill(view.drill)
       setMode(view.mode)
       setOrder(view.order)
       setMarkedOnly(view.markedOnly)
@@ -412,7 +425,7 @@ export function ReviewPage({
   const visible = group?.rows ?? scope.rows
   const narrowed =
     markedOnly || game !== '' || state !== 'All' || inv !== 'All' || outcome !== 'all' ||
-    period !== 'all' || group !== null || timeBand !== null
+    period !== 'all' || group !== null || drill !== null || timeBand !== null
   // Each control previews the matching rounds before applying its own constraint.
   const poolRows = useMemo(() => {
     if (!markedOnly && inv === 'All' && outcome === 'all') return visible
@@ -428,8 +441,13 @@ export function ReviewPage({
   const timingRows = useMemo(() => game ? candidates.filter(e => gameKey(e.round) === game) : candidates,
     [game, candidates])
   const bands = useMemo(() => timing(s, timingRows), [s, timingRows])
-  const offered = timeBand === null ? candidates : timing(s, candidates)[timeBand].rows
-  const evidence = timeBand === null ? timingRows : bands[timeBand].rows
+  // Opening a cell or teammate narrows the deck, never its own map denominator.
+  const drillKeys = useMemo(() => drill && new Set(drill.rows.map(e => e.round.key)), [drill])
+  const withinDrill = (rows: typeof visible) => drillKeys ? rows.filter(e => drillKeys.has(e.round.key)) : rows
+  const offered = withinDrill(timeBand === null ? candidates : timing(s, candidates)[timeBand].rows)
+  const focusKeys = useMemo(() => timeBand === null ? undefined :
+    new Set(bands[timeBand].rows.map(e => e.round.key)), [timeBand, bands])
+  const evidence = withinDrill(timeBand === null ? timingRows : bands[timeBand].rows)
   // A legend button replaces the origin constraint and keeps every other filter.
   const origins = useMemo(() => {
     const rows = timeBand === null ? poolRows : timing(s, poolRows)[timeBand].rows
@@ -579,9 +597,16 @@ export function ReviewPage({
             viewport={viewport}
             onViewport={setViewport}
             scope={mapScope}
+            layer={layer}
+            setLayer={v => { setLayer(v); setDrill(null); setLimit(0) }}
+            openLayer={next => {
+              setDrill(next)
+              setLimit(0)
+              jump('#roundEvidence')
+            }}
             origins={origins}
             activeOrigin={state}
-            timingFocus={timeBand === null ? undefined : shownKeys}
+            timingFocus={focusKeys}
             timingLabel={timeBand === null ? undefined : bands[timeBand].label}
             periods={periods}
             inspectPeriod={inspectPeriod}
@@ -590,6 +615,7 @@ export function ReviewPage({
               setPeriod('latest')
             } } : undefined}
             inspectZone={label => {
+              setDrill(null)
               setLimit(0)
               jump('#roundEvidence')
               setGroup({ label, rows: scope.rows.filter(e => e.cast?.point && placeName(f.map, e.cast.point, local) === label) })
@@ -605,6 +631,7 @@ export function ReviewPage({
               selected={timeBand}
               open={(i) => {
                 setLimit(0)
+                setDrill(null)
                 setTimeBand(timeBand === i ? null : i)
                 jump('#roundEvidence')
               }}
@@ -661,7 +688,7 @@ export function ReviewPage({
           </div>
           <div className="filters">
             {period !== 'all' && (
-              <button className="matches" aria-label="Clear game period" onClick={() => { setPeriod('all'); setGroup(null) }}>
+              <button className="matches" aria-label="Clear game period" onClick={() => { setPeriod('all'); setGroup(null); setDrill(null); setLimit(0) }}>
                 {periodLabels[period]}
                 <X size={15} />
               </button>
@@ -670,13 +697,19 @@ export function ReviewPage({
               <button
                 className="matches"
                 aria-label={'Clear evidence group, ' + group.label}
-                onClick={() => { setGroup(null); setLimit(0) }}
+                onClick={() => { setGroup(null); setDrill(null); setLimit(0) }}
               >
                 {group.label} <X size={15} />
               </button>
             )}
+            {drill && (
+              <button className="matches" aria-label={'Clear evidence group, ' + drill.label}
+                onClick={() => { setDrill(null); setLimit(0) }}>
+                {drill.label} <X size={15} />
+              </button>
+            )}
             {timeBand !== null && (
-              <button className="matches" aria-label="Clear time filter" onClick={() => { setTimeBand(null); setLimit(0) }}>
+              <button className="matches" aria-label="Clear time filter" onClick={() => { setTimeBand(null); setDrill(null); setLimit(0) }}>
                 {bands[timeBand].label}
                 <X size={15} />
               </button>
@@ -691,6 +724,7 @@ export function ReviewPage({
                   [x, x === 'Inside area' ? 'Within 5 m' : x === 'Elsewhere' ? 'Beyond 5 m' : x] as [string, string]),
               ]}
               onChange={(v) => {
+                setDrill(null)
                 setState(v)
                 setLimit(0)
               }}
@@ -701,6 +735,7 @@ export function ReviewPage({
               value={inv}
               options={[['All', 'Any inventory'], ...inventoryStates]}
               onChange={(v) => {
+                setDrill(null)
                 setInv(v)
                 setLimit(0)
               }}
@@ -709,7 +744,7 @@ export function ReviewPage({
               name="Round outcome"
               value={outcome}
               options={[['all', 'All outcomes'], ['won', 'Won'], ['lost', 'Lost'], ['unknown', 'Result unknown']]}
-              onChange={v => { setOutcome(v); setLimit(0) }}
+              onChange={v => { setDrill(null); setOutcome(v); setLimit(0) }}
             />
             <Select
               name="Sort rounds"
@@ -726,6 +761,7 @@ export function ReviewPage({
               aria-pressed={markedOnly}
               disabled={!marked.length}
               onClick={() => {
+                setDrill(null)
                 setMarkedOnly(!markedOnly)
                 setLimit(0)
               }}
@@ -752,7 +788,7 @@ export function ReviewPage({
           </div>
         )}
         <RoundDeck
-          key={JSON.stringify([operator, game, state, inv, outcome, period, group?.label, timeBand, sorting, markedOnly, f.map, f.side, f.agent])}
+          key={JSON.stringify([operator, game, state, inv, outcome, period, group?.label, drill?.label, timeBand, sorting, markedOnly, f.map, f.side, f.agent])}
           picked={picked}
           onPick={setPicked}
           operator={operator}

@@ -3,7 +3,7 @@ import { MapProfile, SkillGuide } from './FieldGuide'
 import { kit } from './fictional'
 import { GroundNote, NamePlace } from './Ground'
 import { zoneCounts } from './places'
-import { useId, useState, type CSSProperties, type ReactNode } from 'react'
+import { useId, useMemo, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import { profileFor, sprite, tint } from './Lineups'
 import {
   BarChart3,
@@ -28,6 +28,8 @@ import {
   type Period,
   type Periods,
 } from './periods'
+import { Layers, HeatLegend, useHeatmap, type Layer } from './Heatmap'
+import type { EvidenceGroup } from './scouting'
 import { Plot, type PlotView } from './Plot'
 import type { Summary, Filters, Match, Group } from './analyze'
 import type { Side, XY } from './model'
@@ -153,6 +155,13 @@ function LatestCoverage({
   )
 }
 
+const compactMap = () => matchMedia('(max-width: 760px)')
+function onMapSize(notify: () => void) {
+  const query = compactMap()
+  query.addEventListener('change', notify)
+  return () => query.removeEventListener('change', notify)
+}
+
 export function Utility({
   s,
   f,
@@ -163,6 +172,9 @@ export function Utility({
   period,
   periods,
   scope,
+  layer,
+  setLayer,
+  openLayer,
   origins,
   activeOrigin,
   timingFocus,
@@ -177,6 +189,9 @@ export function Utility({
   children,
 }: Props & {
   period: Period
+  layer: Layer
+  setLayer: (layer: Layer) => void
+  openLayer: (group: EvidenceGroup) => void
   origins: { total: number; inside: number }
   activeOrigin: string
   timingFocus?: ReadonlySet<string>
@@ -193,6 +208,12 @@ export function Utility({
   help: () => void
   children?: ReactNode
 }) {
+  // Let the map appear first on phones, with the keyboard order matching the screen.
+  const compact = useSyncExternalStore(onMapSize, () => compactMap().matches, () => false)
+  const layers = <Layers value={layer} set={setLayer} compare={!!periods} agent={f.agent} />
+  const layerRows = useMemo(() => timingFocus
+    ? scope.rows.filter(e => timingFocus.has(e.round.key)) : scope.rows, [scope.rows, timingFocus])
+  const heat = useHeatmap(layer, layerRows, periods, openLayer)
   const [showProfile, setShowProfile] = useState(false)
   const profileId = useId()
   const portrait = looks?.get(f.agent)
@@ -257,6 +278,7 @@ export function Utility({
             {skill && <SkillGuide agent={profile.agent} ability={profile.ability} />}
           </section>
         )}
+        {!compact && layers}
         {periods && (
           <div className="periodRail">
             <div className="periodOptions" data-period={period} role="group" aria-label="Game period">
@@ -283,6 +305,8 @@ export function Utility({
         )}
         <Plot
           key={JSON.stringify([f.focused?.game, f.team, f.map, f.side, f.matches, f.agent, f.ability, f.patch])}
+          heat={heat}
+          teammates={layer === 'team' ? { rows: layerRows, open: openLayer } : undefined}
           timingFocus={timingFocus}
           viewport={viewport}
           onViewport={onViewport}
@@ -297,9 +321,15 @@ export function Utility({
           choose={choose}
           manual={!!f.manual}
         />
+        {compact && layers}
+        {layer === 'team' && <p className="mapTiming">
+          Initials identify teammates. Each badge groups nearby first located casts of one ability by round.
+          Select a badge to review.
+        </p>}
+        {heat && <HeatLegend heat={heat} map={f.map} local={local} />}
         {timingFocus && (
           <p className="mapTiming" role="status" aria-label="Timing on map">
-            <b>{timingFocus.size} of {scope.points.length} casts</b> · {timingLabel} · Badges count all casts
+            <b>{timingFocus.size} of {scope.points.length} casts</b> · {timingLabel}{!heat && ' · Portraits count all casts'}
           </p>
         )}
         <div className="legend">

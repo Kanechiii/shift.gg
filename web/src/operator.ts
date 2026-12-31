@@ -2,6 +2,7 @@ import { analyze, densest, near, uniq, type Evidence, type Filters, type Summary
 import { mainBand } from './patterns'
 import type { Review, Round, Shot, XY } from './model'
 import { placeName } from './places'
+import { median } from './scouting'
 
 // The ability supplement affects cast origins only. Weapon events have their own evidence.
 export const operatorIssue = (r: Round) => r.issue === 'Missing ability supplement' ? '' : r.issue
@@ -35,6 +36,40 @@ const roundCount = (n: number) => n + (n === 1 ? ' round' : ' rounds')
 const minimumRounds = 10
 const majority = (shots: OperatorShot[]) => mainBand(shots.map((shot) => band(shot.second)), windows)
 
+function timeGroups(shots: OperatorShot[]) {
+  return bandLabels.map((label, i) => {
+    const some = shots.filter((shot) => band(shot.second) === i)
+    return { label, rows: rowsOf(some), count: some.length }
+  })
+}
+
+// Each elimination has one location and time. A round can support several cells.
+export function operatorMatrix(use: OperatorUse, local: boolean, agent = '', inventory: Round['inventory'] | '' = '') {
+  const shots = use.shots.filter((s) => (!agent || s.agent === agent) && (!inventory || s.row.round.inventory === inventory))
+  const groups = new Map<string, OperatorShot[]>()
+  const missing = 'Position missing'
+  for (const shot of shots) {
+    const name = shot.point && placeName(shot.row.round.map, shot.point, local)
+    const label = !shot.point ? missing : name ? (local ? 'Near ' + name : name)
+      : shot.inside ? 'Marked circle' : 'Other positions'
+    if (!groups.has(label)) groups.set(label, [])
+    groups.get(label)!.push(shot)
+  }
+  const areas = [...groups].map(([label, events]) => {
+    const rounds = rowsOf(events).length
+    return { label, count: events.length, rounds, small: rounds < minimumRounds, cells: timeGroups(events) }
+  }).sort((a, b) => Number(a.label === missing) - Number(b.label === missing) ||
+    b.count - a.count || a.label.localeCompare(b.label))
+  const rows = rowsOf(shots)
+  const loadouts = rows.flatMap(({ round }) => round.loadout == null ? [] : [round.loadout])
+  return {
+    agents: uniq(use.shots.map((s) => s.agent)).sort(),
+    areas, count: shots.length, rounds: rows.length,
+    missingInventory: rows.filter(({ round }) => round.inventory === 'unknown').length,
+    knownLoadout: loadouts.length, loadout: median(loadouts),
+  }
+}
+
 // Uses every selected round on one map and side. The chosen ability never changes the answer.
 export function operatorUse(s: Summary, map: string, local: boolean): OperatorUse {
   const rows = s.rows.filter((e) => !operatorIssue(e.round))
@@ -58,10 +93,7 @@ export function operatorUse(s: Summary, map: string, local: boolean): OperatorUs
     place: labelPoint ? placeName(map, labelPoint, local) : undefined,
     small: rowsOf(located).length < minimumRounds,
     repeats,
-    bands: bandLabels.map((label, i) => {
-      const some = shots.filter((shot) => band(shot.second) === i)
-      return { label, rows: rowsOf(some), count: some.length }
-    }),
+    bands: timeGroups(shots),
     window: rowsOf(timed).length > 1 ? majority(timed) : null,
     present: present.length,
     held: known.length,

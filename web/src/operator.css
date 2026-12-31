@@ -25,12 +25,75 @@
 .opBars small { color: var(--sg-text-secondary); font-size: 13px; font-weight: 500; }
 .opBars .bar { display: block; height: 8px; border-radius: 4px; overflow: hidden; background: var(--sg-border-deco); }
 .opBars .bar i { display: block; height: 100%; border-radius: inherit; background: var(--sg-data-possession); }
+
+.opMatrix { min-width: 0; border-block: 1px solid var(--sg-border-deco); }
+.opMatrixToggle {
+  width: 100%;
+  min-height: 48px;
+  padding: 8px 4px;
+  font-size: 14px;
+  font-weight: 650;
+  text-align: left;
+}
+.opMatrixToggle svg { color: var(--sg-interactive); }
+.opMatrixToggle svg:last-child { margin-left: auto; }
+.opMatrixToggle[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+.opMatrixToggle:hover { background: var(--sg-hover); }
+.opMatrixContent { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding-block: 4px 14px; }
+.opMatrixContent p { margin: 0; color: var(--sg-text-secondary); font-size: 13px; }
+.opMatrixContent strong { color: var(--sg-text); }
+.opMatrixFilters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.opMatrixFilters label { display: grid; gap: 5px; font-size: 13px; font-weight: 550; }
+.opMatrixFilters select {
+  min-width: 0;
+  width: 100%;
+  min-height: 44px;
+  padding-inline: 10px;
+  background: var(--sg-surface-inset);
+  border: 1px solid var(--sg-border-control);
+  border-radius: var(--sg-radius-control);
+  font-size: 14px;
+}
+.opMatrix table {
+  table-layout: fixed;
+  width: 100%;
+  border-spacing: 0 5px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.opMatrix th { padding: 4px; font-weight: 650; }
+.opMatrix th:first-child { padding-left: 0; text-align: left; }
+.opMatrix td { padding: 0 3px; }
+.opMatrix td button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px;
+  border: 1px solid var(--sg-border-deco);
+  border-radius: var(--sg-radius-compact);
+  background: var(--sg-surface-inset);
+}
+.opMatrix td button:hover:enabled { border-color: var(--sg-interactive); background: var(--sg-hover); }
+.opMatrix td button:disabled { opacity: 1; background: none; border-color: transparent; }
+.opMatrix td strong { font-size: 16px; }
+.opMatrix td button:disabled strong { color: var(--sg-text-secondary); font-weight: 500; }
+.opMatrix small { display: block; font-size: 12px; color: var(--sg-text-secondary); font-weight: 500; }
+.opMatrix td span { height: 4px; margin-top: 3px; background: var(--sg-border-deco); border-radius: 2px; }
+.opMatrix td i { display: block; height: 100%; border-radius: inherit; background: var(--sg-data-possession); }
 @media (max-width: 900px) {
   .operatorUseGrid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 560px) {
   .operatorUse { padding: 16px; }
+  .opMatrixFilters { grid-template-columns: minmax(0, 1fr); }
+  .opMatrix table { font-size: 12px; }
+  .opMatrix th, .opMatrix td { padding-inline: 2px; }
+  .opMatrix td button { padding-inline: 2px; }
+  .opMatrix td strong { font-size: 14px; }
 }
 @media (forced-colors: active) {
-  .opBars .bar i { background: Highlight; }
+  .opBars .bar i, .opMatrix td i { background: Highlight; }
 }
