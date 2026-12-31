@@ -16,7 +16,8 @@ ROOT = Path(__file__).resolve().parents[1]
 PROFILE = 'tools/shift.gg.xml'
 SOURCES = (
     'scout/__init__.py', 'scout/app.py', 'scout/catalog.py', 'scout/demo.py',
-    'scout/importer.py', 'scout/period.py', 'scout/preflight.py', 'scout/serve.py',
+    'scout/floor.py', 'scout/importer.py', 'scout/period.py',
+    'scout/preflight.py', 'scout/serve.py',
     'tools/datagrip.py', 'tools/desktop.py', 'tools/desktop_smoke.py', 'tools/git_guard.py',
     'tools/profile_backend.py', 'tools/qodana.py', 'tools/review_lab.py', 'tools/verify.py', 'tools/web_demo.py',
 )

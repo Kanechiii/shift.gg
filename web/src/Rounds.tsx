@@ -4,7 +4,10 @@ import { distance, gameKey, type Evidence, type Summary } from './analyze'
 import { Deck } from './Deck'
 import { date, sideNames, title } from './Panels'
 import { roundFacts } from './scouting'
-import { callout, floorTransform, mapFrame } from './zones'
+import { toScreen } from './floor'
+import { Ground, useOutline } from './Ground'
+import { placeName } from './places'
+import { floorTransform, mapFrame } from './zones'
 
 export type Order = 'date' | 'latest' | 'distance' | 'loadout'
 export const orders: [Order, string][] = [
@@ -52,7 +55,7 @@ export function nextPage(rows: Evidence[], order: Order, from: number, size: num
 
 export const inventoryLabels = { with: 'With Operator', without: 'Without Operator', unknown: 'Unknown inventory' }
 const place = (e: Evidence, local: boolean) =>
-  (!local && e.cast?.point && callout(e.round.map, e.cast.point)) || e.state
+  (e.cast?.point && placeName(e.round.map, e.cast.point, local)) || e.state
 const tone = (e: Evidence) => (e.state === 'Inside area' ? 'warm' : e.state === 'Elsewhere' ? 'cool' : 'neutral')
 
 // One card per game. Each cell is a round, so a card previews its game before anything opens.
@@ -113,16 +116,15 @@ function useSwipe(step: (by: number) => void) {
 }
 
 function CastMap({ e, s, local }: { e: Evidence; s: Summary; local: boolean }) {
-  const { mid, width } = mapFrame(s.points, local)
+  const { mid, width } = mapFrame(s.points, local, useOutline(e.round.map, local))
   const height = width * 0.62
   const [left, top] = [mid[0] - width / 2, mid[1] - height / 2]
-  const view = ([x, y]: [number, number]) => [x, local ? 2 * mid[1] - y : y]
-  const spot = e.cast?.point && view(e.cast.point)
-  const area = s.center && view(s.center)
+  const spot = e.cast?.point && toScreen(e.cast.point, local)
+  const area = s.center && toScreen(s.center, local)
   return (
     <div className="castMap" aria-hidden="true">
       <svg viewBox={[left, top, width, height].join(' ')}>
-        {!local && <g transform={floorTransform(e.round.map)}><Deck name={e.round.map} /></g>}
+        {local ? <Ground map={e.round.map} width={width} /> : <g transform={floorTransform(e.round.map)}><Deck name={e.round.map} /></g>}
         {area && <circle className="castArea" cx={area[0]} cy={area[1]} r="5" strokeWidth={0.006 * width} />}
       </svg>
       {spot ? (
@@ -172,7 +174,7 @@ function RoundPane({ e, s, local, marked, toggle, position, back, next, close }:
         {!!r.shots?.length && (
           <div className="wide"><dt>Operator eliminations</dt><dd>
             {r.shots.map((shot) => [
-              !local && shot.point && callout(r.map, shot.point), shot.second.toFixed(1) + ' s after buy',
+              shot.point && placeName(r.map, shot.point, local), shot.second.toFixed(1) + ' s after buy',
             ].filter(Boolean).join(', ')).join('; ')}
           </dd></div>
         )}

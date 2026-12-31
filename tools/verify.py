@@ -1,4 +1,4 @@
-"""Run the fictional workflow first. Opt in separately to two private, local-only checks."""
+"""Run the fictional workflow first. Opt in separately to private, local-only checks."""
 import argparse
 import os
 from pathlib import Path
@@ -88,15 +88,18 @@ def main():
         print('Local input headers passed.', flush=True)
         # Keep any browser failure context in a temporary directory off the source tree.
         with TemporaryDirectory(prefix='shift-gg-local-') as directory:
-            print('Running two private checks. Output withheld.', flush=True)
+            print('Running private checks. Output withheld.', flush=True)
             run([*web, 'test', '--', '--run', 'src/reference.test.ts'], local, private=True)
             print('Reference aggregates passed.', flush=True)
             run([*web, 'run', 'e2e', '--', 'local.spec.ts', '--output', directory,
                  '--forbid-only', '--fail-on-flaky-tests'], local, private=True)
             print('Local browser review passed.', flush=True)
             run([*web, 'test', '--', '--run', 'src/operator.reference.test.ts'], local, private=True,
-                failure='Every other check passed. Operator holders or eliminations could not be read from the match files.')
+                failure='Operator holders or eliminations could not be read from the match files.')
             print('Operator holders and eliminations passed.', flush=True)
+            run([*web, 'test', '--', '--run', 'src/floor.reference.test.ts'], local, private=True,
+                failure='Every other check passed. The match files gave too few positions for a clear map outline.')
+            print('Map outlines passed.', flush=True)
     print('All requested checks passed.')
 
 

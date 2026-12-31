@@ -200,17 +200,22 @@ def test_casts_join(tmp_path):
                occurred_at='2026-08-11T10:00:01.000Z', quality='ok', interpolated={'position': {'x': 500, 'y': -10}})
     for change in ({}, {'player_id': '1'}, {'game_id': 'beta'}, {'occurred_at': '2026-08-11T10:00:00Z'}):
         (d / '8.jsonl.zst').write_bytes(zstandard.ZstdCompressor().compress(json.dumps(row | change).encode()))
-        cast = load(tmp_path, ['8']).rounds[0]['casts'][0]
+        review = load(tmp_path, ['8'])
+        cast = review.rounds[0]['casts'][0]
         assert cast['point'] == (None if change else [5, -.1])
+        assert bool(review.floors) == (not change)
 
 
 def test_reversed_freeze_and_game_end(tmp_path):
     es = feed('alpha')
+    snapshot_games(es[1])[0]['teams'][0]['players'][0]['position'] = dict(x=100, y=200)
     corrected = feed('alpha')[1]
     snapshot_games(corrected)[0]['teams'][0]['players'][0] = player(0, True)
     reverse = event('round-!ended-freezetime', '1')
     save(tmp_path, es[:2] + [reverse, corrected] + es[2:])
-    assert load(tmp_path, ['8']).rounds[0]['inventory'] == 'with'
+    review = load(tmp_path, ['8'])
+    assert review.rounds[0]['inventory'] == 'with'
+    assert not review.floors
     save(tmp_path, es[:2] + [reverse] + es[2:])
     assert load(tmp_path, ['8']).rounds[0]['inventory'] == 'unknown'
     save(tmp_path, es + [event('series-!ended-game', 'series', 'alpha')])
@@ -328,9 +333,12 @@ def test_unselected_freeze_data_cannot_invalidate_selected_game(tmp_path, separa
 def test_game_restart_discards_canceled_windows(tmp_path):
     events = feed('alpha') + [event('series-!started-game', 'series', 'alpha'),
                               event('series-started-game', 'series', 'alpha'), feed('alpha')[-1]]
+    snapshot_games(events[1])[0]['teams'][0]['players'][0]['position'] = dict(x=100, y=200)
     write_indexes(tmp_path, [game_row('alpha')])
     write_feed(tmp_path, events)
-    row = load(tmp_path, ['8']).rounds[0]
+    review = load(tmp_path, ['8'])
+    assert not review.floors
+    row = review.rounds[0]
     assert row['inventory'] == 'unknown'
     assert row['issue'] == 'Missing round boundary'
 
@@ -344,9 +352,11 @@ def test_repeated_game_id_needs_supplement_from_its_own_session(tmp_path):
     row = dict(grid_event_id='cast1', game_id='alpha', player_id='0', in_grid=True, ability='tripwire',
                occurred_at='2026-08-11T10:00:01.000Z', quality='ok', interpolated={'position': {'x': 5, 'y': 0}})
     (d / '8.jsonl.zst').write_bytes(zstandard.ZstdCompressor().compress(json.dumps(row).encode()))
-    a, b = load(tmp_path, ['8']).rounds
+    review = load(tmp_path, ['8'])
+    a, b = review.rounds
     assert not a['issue']
     assert b['issue'] == 'Missing ability supplement'
+    assert review.floors == [dict(map='alpha', games=1, positions=1, cells=[0, 0])]
 
 
 @pytest.mark.parametrize('same_clock', [False, True])
@@ -372,10 +382,12 @@ def test_session_restart_never_reuses_an_ambiguous_position(tmp_path, same_clock
                     occurred_at=envelopes[i]['occurredAt'], quality='ok',
                     interpolated=dict(position=dict(x=i * 100, y=0))) for i in (1, restart + 1)]
     (folder / '8.jsonl.zst').write_bytes(compress(origins[:1] if same_clock else origins))
-    rows = load(tmp_path, ['8']).rounds
+    review = load(tmp_path, ['8'])
+    rows = review.rounds
     assert [(r['session'], r['won']) for r in rows] == [(1, True), (2, True)]
     assert [r['casts'][0]['point'] for r in rows] == ([None, None] if same_clock else [[1, 0], [7, 0]])
     assert all(bool(r['issue']) == same_clock for r in rows)
+    assert review.floors == ([] if same_clock else [dict(map='beta', games=2, positions=2, cells=[1, 0, 7, 0])])
 
 
 def scored():
@@ -477,8 +489,10 @@ def test_ambiguous_cast_join_is_unavailable(tmp_path):
                occurred_at='2026-08-11T10:00:01.000Z', quality='ok', interpolated={'position': {'x': 5, 'y': 0}})
     rows = [row, dict(row, interpolated={'position': {'x': 50, 'y': 0}})]
     (folder / '8.jsonl.zst').write_bytes(zstandard.ZstdCompressor().compress('\n'.join(map(json.dumps, rows)).encode()))
-    result, = load(tmp_path, ['8']).rounds
+    review = load(tmp_path, ['8'])
+    result, = review.rounds
     assert result['casts'][0]['point'] is None and result['issue']
+    assert not review.floors
 
 
 def test_duplicate_round_numbers_do_not_inflate_team_results(tmp_path):
@@ -512,8 +526,10 @@ def test_canceled_cast_cannot_supply_coverage(tmp_path):
     row = dict(grid_event_id='cast1', game_id='alpha', player_id='0', in_grid=True, ability='tripwire',
                occurred_at='2026-08-11T10:00:01.000Z', quality='ok', interpolated={'position': {'x': 5, 'y': 0}})
     (folder / '8.jsonl.zst').write_bytes(zstandard.ZstdCompressor().compress(json.dumps(row).encode()))
-    result, = load(tmp_path, ['8']).rounds
+    review = load(tmp_path, ['8'])
+    result, = review.rounds
     assert result['issue'] == 'Missing ability supplement' and not result['casts']
+    assert not review.floors
 
 
 @pytest.mark.parametrize('actor, index', [('y0', 1), ('0', 2), ('0', 3)])
@@ -1012,10 +1028,14 @@ def test_operator_holder_and_eliminations_use_agents_and_buy_end(tmp_path):
 
 def test_operator_eliminations_follow_reversals_and_round_boundaries(tmp_path):
     reverse = event('player-!killed-player', '0', 'y1')
-    assert with_kills(tmp_path, kill('0', 'y1'), reverse).rounds[0]['shots'] == []
+    review = with_kills(tmp_path, kill('0', 'y1'), reverse)
+    assert review.rounds[0]['shots'] == []
+    assert not review.floors
     events = feed('alpha')
     save(tmp_path, [events[0], kill('0', 'y1'), *events[1:3], kill('0', 'y2'), events[3]])
-    assert load(tmp_path, ['8']).rounds[0]['shots'] == []
+    review = load(tmp_path, ['8'])
+    assert review.rounds[0]['shots'] == []
+    assert not review.floors
 
 
 def test_teammates_and_other_weapons_are_never_operator_eliminations(tmp_path):

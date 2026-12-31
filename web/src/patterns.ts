@@ -2,7 +2,7 @@ import { abilities, analyze, pool, selected, uniq, type Filters, type Point, typ
 import type { Review, Side } from './model'
 import { assess, splitGames, type Periods } from './periods'
 import { count } from './scouting'
-import { callout, zoneCounts } from './zones'
+import { placeName, zoneCounts } from './places'
 
 export type Habit = {
   key: string
@@ -44,8 +44,8 @@ function read(review: Review, f: Filters): Habit | null {
   const inside = s.points.filter((p) => p.inside)
   const elsewhere = s.points.filter((p) => !p.inside)
   const local = review.source === 'local'
-  const place = local ? undefined : callout(f.map, s.center)
-  const next = local ? undefined : zoneCounts(f.map, elsewhere).find(([name]) => name !== place)
+  const place = placeName(f.map, s.center, local)
+  const next = zoneCounts(f.map, elsewhere, local).find(([name]) => name !== place)
   const periods = splitGames(s)
   const position = assess(s, periods).level === 'review' ? periods?.range?.position : undefined
   return {

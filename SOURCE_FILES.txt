@@ -46,6 +46,7 @@ scout/__init__.py
 scout/app.py
 scout/catalog.py
 scout/demo.py
+scout/floor.py
 scout/importer.py
 scout/period.py
 scout/preflight.py
@@ -55,9 +56,11 @@ tests/fictional_server.py
 tests/test_app.py
 tests/test_catalog.py
 tests/test_demo.py
+tests/test_floor.py
 tests/test_git_guard.py
 tests/test_importer.py
 tests/test_jetbrains.py
+tests/test_places.py
 tests/test_preflight.py
 tests/test_profile.py
 tests/test_qodana.py
@@ -85,6 +88,7 @@ web/src/Deck.tsx
 web/src/Detail.tsx
 web/src/FieldGuide.tsx
 web/src/Fold.tsx
+web/src/Ground.tsx
 web/src/Habits.tsx
 web/src/Insights.tsx
 web/src/JumpMenu.tsx
@@ -118,7 +122,12 @@ web/src/encounters.ts
 web/src/evidence.ts
 web/src/fictional.ts
 web/src/field.css
+web/src/floor.fixture.ts
+web/src/floor.reference.test.ts
+web/src/floor.test.ts
+web/src/floor.ts
 web/src/glass.css
+web/src/ground.css
 web/src/habits.css
 web/src/loading.css
 web/src/local.ts
@@ -134,6 +143,8 @@ web/src/patterns.ts
 web/src/periods.css
 web/src/periods.test.ts
 web/src/periods.ts
+web/src/places.test.ts
+web/src/places.ts
 web/src/players.webp
 web/src/portraits.webp
 web/src/questions.ts
@@ -158,6 +169,7 @@ web/tests/design.spec.ts
 web/tests/details.spec.ts
 web/tests/field.spec.ts
 web/tests/glass.spec.ts
+web/tests/ground.spec.ts
 web/tests/habits.spec.ts
 web/tests/historical-review.spec.ts
 web/tests/integration.spec.ts

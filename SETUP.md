@@ -183,6 +183,10 @@ Only registered team members with their own copy of the organizer's data can use
 
 Choose **File → Open match data…** and select the folder that contains `val` and `meta`. Pick the matches as usual. **File → Fictional example** goes back. The app asks before it discards marks or a note, and it forgets the folder when it closes.
 
+The optional outline uses observations from both teams in the selected games. It estimates coverage only. Orientation is unverified and gaps can reflect missing observations. No game artwork is included.
+
+Choose **Name this spot** to label an area for this review. The closest label within 8 m can describe a location. The 5 m evidence circle still uses its own centre. Names stay in browser memory and disappear when you reload, close the review or load another sample. Keep all local output private.
+
 This access ends on February 3, 2027 at 23:00 UTC, the cutoff in [period.py](scout/period.py). After that the app explains that match data is closed. The fictional example keeps working.
 
 While match data is open, a local service answers on `127.0.0.1`. Other programs on the same computer can reach it. It stops when you return to the example or close the window.
@@ -267,7 +271,7 @@ Additional offline Chromium checks at 320 and 390 px verified keyboard navigatio
 
 ## Still to check
 
-- Operator carriers, elimination positions and weapons are tested on generated files only. An authorized teammate must run `tools/verify.py --reference` once. Its last private check covers them and reports only pass or fail.
+- Operator carriers, elimination positions and weapons are tested on generated files only. An authorized teammate must run `tools/verify.py --reference` once. Separate private checks cover those events and map outlines. Each reports only pass or fail.
 - Partial snapshots leave inventory unknown in the fictional test. Coverage on licensed feeds remains unverified for this revision.
 - Interactive PyCharm startup on Windows, physical phones, screen readers, Firefox and Safari still need hands-on checks.
 - Give a teammate the standalone fictional build and ask them to find a change in Meridian defense without guidance. Have them explain the counterexample, unknown inventory and small sample, then print a brief with two marked rounds and a note. Record the build, device, browser and any step that required help.

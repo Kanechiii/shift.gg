@@ -133,7 +133,7 @@ def test_reference_verification_runs_preflight_before_local_apps(tmp_path, monke
     monkeypatch.setattr(verify, 'run', record)
     verify.main()
     assert calls[0][0][1:] == ['-m', 'scout.preflight']
-    assert len(calls) == 4 and all(private for _, private in calls)
+    assert len(calls) == 5 and all(private for _, private in calls)
     if (ROOT / '.git').exists() and any('history' in args for args in guards):
         assert any('--check-manifest' in args for args in guards)
 

@@ -1,7 +1,7 @@
 import { analyze, densest, near, uniq, type Evidence, type Filters, type Summary } from './analyze'
 import { mainBand } from './patterns'
 import type { Review, Shot, XY } from './model'
-import { callout } from './zones'
+import { placeName } from './places'
 
 export type OperatorShot = Shot & { row: Evidence; inside: boolean }
 export type OperatorGroup = { label: string; rows: Evidence[]; count: number }
@@ -41,7 +41,7 @@ export function operatorUse(s: Summary, map: string, local: boolean): OperatorUs
     shots,
     located,
     center,
-    place: center && !local ? callout(map, center) : undefined,
+    place: center ? placeName(map, center, local) : undefined,
     small: located.length < 10,
     repeats: !!center && located.filter((shot) => shot.inside).length * 2 >= located.length,
     bands: bandLabels.map((label, i) => {

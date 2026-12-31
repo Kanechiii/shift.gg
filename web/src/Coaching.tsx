@@ -1,4 +1,4 @@
-import { callout } from './zones'
+import { placeName } from './places'
 import type { Practice } from './contrast'
 import type { Evidence } from './analyze'
 import type { Count, Economy, EvidenceGroup } from './scouting'
@@ -88,7 +88,7 @@ export function PracticeTopic({ plan, open, local }: { local: boolean; plan: Pra
             <strong>{example(row)}</strong>
             <span>
               <i className={'dot ' + (row.state === 'Inside area' ? 'warm' : 'cool')} />
-              {!local && row.cast?.point ? callout(row.round.map, row.cast.point) ?? row.state : row.state}
+              {(row.cast?.point && placeName(row.round.map, row.cast.point, local)) || row.state}
             </span>
           </div>
         ))}

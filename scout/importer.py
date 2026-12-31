@@ -10,6 +10,7 @@ import re
 import zstandard as zstd
 
 from .catalog import Catalog, Entry, data_path, require_period
+from .floor import MAX_SAFE_INTEGER, Floor, Tracks, merge, metres
 
 
 class Diagnostic(StrEnum):
@@ -32,7 +33,6 @@ OBJECT_START = re.compile(rb'[ \t\r]*\{')
 # A few compressed bytes can expand to a full 128 KiB run-length block.
 # Keep individual decoder calls small so the line check runs during expansion.
 COMPRESSED_CHUNK_BYTES = 32
-MAX_SAFE_INTEGER = 2**53 - 1  # JSON integers must survive the browser round trip.
 BOUNDARY = 'Missing round boundary'
 ROSTER = 'Uncertain roster'
 SUPPLEMENT = 'Missing ability supplement'
@@ -47,6 +47,9 @@ class Review:
 
     # Aligned with rounds by series, session, game and round number. Keep team totals separate.
     opponents: list[dict] = field(default_factory=list)
+
+    # Where anyone stood on each map, without players or times. Used only to draw an outline.
+    floors: list[Floor] = field(default_factory=list)
 
     def warn(self, diagnostic: Diagnostic):
         message = str(diagnostic)
@@ -208,7 +211,7 @@ def _origin(row):
         return None
     estimate = row.get('interpolated')
     p = estimate.get('position') if isinstance(estimate, dict) else None
-    point = _metres(p) if row.get('quality') == 'ok' else None
+    point = metres(p) if row.get('quality') == 'ok' else None
     return Origin(row['player_id'], row['ability'], at, point)
 
 
@@ -220,19 +223,6 @@ def _joined(supplement, gid, cast) -> Origin | None:
     return None
 
 
-def _coordinate(value: object) -> float | None:
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not abs(value) <= MAX_SAFE_INTEGER:
-        return None
-    return value / 100
-
-
-def _metres(position: object) -> list[float] | None:
-    if not isinstance(position, dict):
-        return None
-    x, y = _coordinate(position.get('x')), _coordinate(position.get('y'))
-    return None if x is None or y is None else [x, y]
-
-
 @dataclass(slots=True)
 class Kill:
     shooter: str | None
@@ -240,21 +230,27 @@ class Kill:
     at: float
     operator: bool | None
     point: list[float] | None
+    victim_point: list[float] | None
+
+
+def _position(entity) -> list[float] | None:
+    state = entity.get('state')
+    game = state.get('game') if isinstance(state, dict) else None
+    return metres(game.get('position')) if isinstance(game, dict) else None
 
 
 def _kill(actor, target, at) -> Kill:
     """Read the weapon from this event's own change. Holding an Operator never proves a shot."""
-    delta, state = actor.get('stateDelta'), actor.get('state')
+    delta = actor.get('stateDelta')
     weapons = set()
     for scope in delta.values() if isinstance(delta, dict) else ():
         counts = scope.get('weaponKills') if isinstance(scope, dict) else None
         if isinstance(counts, dict):
             # More than one weapon in a single elimination is inconclusive.
             weapons.add(next(iter(counts)) if len(counts) == 1 else None)
-    game = state.get('game') if isinstance(state, dict) else None
-    point = _metres(game.get('position')) if isinstance(game, dict) else None
     known = len(weapons) == 1 and None not in weapons
-    return Kill(actor.get('id'), target.get('id'), at, weapons == {'operator'} if known else None, point)
+    return Kill(actor.get('id'), target.get('id'), at, weapons == {'operator'} if known else None,
+                _position(actor), _position(target))
 
 
 def _operator_kills(kills, roster, start, end) -> list[dict] | None:
@@ -312,6 +308,28 @@ def _actors(team):
     if not isinstance(players, list):
         return set()
     return {p['id'] for p in players if isinstance(p, dict) and isinstance(p.get('id'), str) and p['id'].strip()}
+
+
+def _freeze_ground(team):
+    """Collect a complete lineup's squares without linking a player to a location."""
+    actors = _actors(team)
+    ground = Tracks()
+    if len(actors) == 5 and len(team['players']) == 5:
+        for player in team['players']:
+            if player.get('alive', True) is True:
+                ground.add(metres(player.get('position')))
+    return actors, ground
+
+
+def _round_ground(tracks, times, tid, roster, opponent):
+    actors, ground = times['ground'][tid]
+    if actors == roster.keys():
+        tracks.include(ground)
+    for kill in times['kills']:
+        if (kill.shooter in roster and kill.victim in opponent
+                and times['freeze'] <= kill.at <= times['end']):
+            tracks.add(kill.point)
+            tracks.add(kill.victim_point)
 
 
 def _roster(team):
@@ -392,6 +410,10 @@ class Session:
     def team_ids(self, gid):
         return {self.entry.team_id, self.entry.opponents[self.number, gid]}
 
+    def _matches_index(self, gid, game):
+        return (self.games[gid] == (game.get('map') or {}).get('name')
+                and self.entry.patch == (game.get('titleVersion') or {}).get('name'))
+
     def add(self, e, at):
         self.started = True
         if not self.games:
@@ -426,6 +448,7 @@ class Session:
                 window.pop('inventory', None)
                 window.pop('loadouts', None)
                 window.pop('holders', None)
+                window.pop('ground', None)
         if kind in ('game-started-round', 'game-ended-round', 'game-!started-round', 'game-!ended-round'):
             key = actor, target
             if kind == 'game-!started-round':
@@ -475,6 +498,7 @@ class Session:
                 self.finals[gid] = game
             elif (self.valid and kind == 'round-ended-freezetime' and self.active == (gid, actor)
                   and game.get('started') is True and game.get('finished') is False
+                  and self._matches_index(gid, game)
                   and _team_pair(game.get('teams'), self.team_ids(gid))
                   and _live_round(game.get('segments'), actor)):
                 window = self.times[gid, actor]
@@ -482,6 +506,7 @@ class Session:
                 if window.setdefault('freeze', at) != at:
                     window['freeze'] = None
                 for team in game['teams']:
+                    window.setdefault('ground', {})[team['id']] = _freeze_ground(team)
                     observed = window.setdefault('inventory', {}).setdefault(team['id'], set())
                     observed.add(status(team))
                     window.setdefault('holders', {}).setdefault(team['id'], set()).add(carriers(team))
@@ -497,9 +522,7 @@ class Session:
         series = entry.series
         for gid, g in self.finals.items():
             expected_map = self.games[gid]
-            if (gid in self.rolled or gid in self.unfinished
-                    or expected_map != (g.get('map') or {}).get('name')
-                    or entry.patch != (g.get('titleVersion') or {}).get('name')):
+            if gid in self.rolled or gid in self.unfinished or not self._matches_index(gid, g):
                 continue
             rounds = _completed_rounds(g, self.team_ids(gid), review)
             if not rounds:
@@ -517,11 +540,15 @@ class Session:
             # Resolve both perspectives from this exact final state, in the same streaming pass.
             left, right = g['teams']
             ambiguous = _actors(left) & _actors(right)
+            # Reused game IDs in other sessions must never contribute to this game.
+            tracks = Tracks()
+            rosters = {t['id']: {} if ambiguous else _roster(t) for t in g['teams']}
             for t in g['teams']:
                 tid = t['id']
                 primary = tid == entry.team_id
                 team_name = entry.team if primary else entry.opponent_names[session, gid]
-                roster = {} if ambiguous else _roster(t)
+                roster = rosters[tid]
+                opponent = rosters[right['id'] if t is left else left['id']]
                 agents = list(roster.values())
                 results = team_results(g['teams'], rounds, t)
                 mapped = False
@@ -557,6 +584,7 @@ class Session:
                         review.warn(Diagnostic.SHOTS)
                     seen = []
                     if valid and roster:
+                        _round_ground(tracks, times, tid, roster, opponent)
                         for cast in times['casts']:
                             _, actor, ability, at = cast
                             if (actor not in roster or not isinstance(ability, str) or not ability
@@ -565,6 +593,7 @@ class Session:
                             origin = _joined(self.supplement, gid, cast)
                             mapped |= origin is not None
                             point = origin.point if origin is not None else None
+                            tracks.add(point)
                             seen.append(dict(agent=roster[actor], ability=ability, second=at - times['start'],
                                              quality='ok' if point is not None else None, point=point))
                     casts = points(seen)
@@ -583,6 +612,7 @@ class Session:
                     for row in game_rows:
                         row['issue'] = row['issue'] or SUPPLEMENT
                 (review.rounds if primary else review.opponents).extend(game_rows)
+            merge(review.floors, expected_map, tracks)
 
 
 def _sessions(path, entry, supplement):

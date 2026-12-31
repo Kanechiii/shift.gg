@@ -35,7 +35,7 @@ def _prepare_schema(schema):
     """Prepare inline child validators once. Never retain payloads or validation results."""
     # Restrict the shortcut to the current inline vocabulary. References, tuple
     # items and other future keywords need the library's normal resolution.
-    keywords = {'type', 'enum', 'minimum', 'minLength', 'minItems', 'maxItems', 'required',
+    keywords = {'type', 'enum', 'minimum', 'maximum', 'minLength', 'minItems', 'maxItems', 'required',
                 'properties', 'additionalProperties', 'items', 'description'}
     pending = [schema]
     nodes = []
@@ -85,14 +85,17 @@ def encode_review(review: Review) -> bytes:
         raise ValueError('The review service requires a local source.')
     if not review.rounds:
         raise ValueError('No completed rounds for this team. Check the dataset and series.')
-    payload = dict(source=review.source, rounds=review.rounds, warnings=review.warnings)
+    payload: dict[str, object] = dict(source=review.source, rounds=review.rounds, warnings=review.warnings)
     if review.opponents:
         payload['opponents'] = review.opponents
+    if review.floors:
+        payload['floors'] = review.floors
     # Schema exceptions include the offending values. Never surface those details.
     if not review_schema().is_valid(payload):
         raise ValueError('Invalid review structure.')
     if not set(review.warnings).issubset(Diagnostic):
         raise ValueError('Invalid review warning.')
+    _check_floors(review)
     paired = bool(review.opponents)
     if paired and len(review.opponents) != len(review.rounds):
         raise ValueError('Incomplete game perspectives.')
@@ -111,6 +114,13 @@ def encode_review(review: Review) -> bytes:
                     or home.get('won') is not None and home['won'] == away['won']):
                 raise ValueError('Conflicting game perspectives.')
     return json.dumps(payload, allow_nan=False, separators=(',', ':')).encode()
+
+
+def _check_floors(review: Review):
+    maps = [floor['map'] for floor in review.floors]
+    if (len(set(maps)) != len(maps) or not set(maps) <= {row['map'] for row in review.rounds}
+            or any(len(floor['cells']) % 2 for floor in review.floors)):
+        raise ValueError('Invalid map outline.')
 
 
 def _check_operator(row: dict):

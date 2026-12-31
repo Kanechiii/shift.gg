@@ -1,7 +1,8 @@
 import { ThemeToggle } from './ThemeToggle'
 import { ControlHint, Detail } from './Detail'
 import { glide, useReflow } from './reflow'
-import { callout } from './zones'
+import { Footprints } from './Ground'
+import { setPlaces, placeName, usePlaces } from './places'
 import { teams } from './fictional'
 import { Crest, illustrations, Lineups } from './Lineups'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -202,6 +203,10 @@ export function ReviewPage({
   const [f, setF] = useState(() => defaults(input))
   const review = useMemo(() => perspective(input, f.focused?.game), [input, f.focused?.game])
   const looks = useMemo(() => illustrations(input), [input])
+  const places = usePlaces()
+  useLayoutEffect(() => {
+    if (input.source === 'local') return () => setPlaces({})
+  }, [input])
   const local = review.source === 'local',
     source = local ? 'Local data' : 'Fictional data'
   const warningText = uniq(review.warnings).join(', ').replaceAll(' · ', ', ')
@@ -221,6 +226,11 @@ export function ReviewPage({
   const [timeBand, setTimeBand] = useState<number | null>(null)
   const [group, setGroup] = useState<EvidenceGroup | null>(null)
   const [limit, setLimit] = useState(0)
+  // A renamed area must never leave a stale selection under the previous name.
+  useLayoutEffect(() => {
+    setGroup(null)
+    setLimit(0)
+  }, [places])
   const [markedOnly, setMarkedOnly] = useState(false)
   const [order, setOrder] = useState<Order>('date')
   const workspace = useRef<HTMLElement>(null)
@@ -259,7 +269,7 @@ export function ReviewPage({
     [s, f.manual, periods, stats.economy],
   )
   const bands = useMemo(() => timing(s), [s])
-  const spots = useMemo(() => operatorUse(s, f.map, local), [s, f.map, local])
+  const spots = useMemo(() => operatorUse(s, f.map, local), [s, f.map, local, places])
   const plan = useMemo(() => practice(s, periods), [s, periods])
   const pair = useMemo(() => (s.manual ? null : contrast(s, periods)), [s, periods])
   const addPair = () => {
@@ -369,7 +379,7 @@ export function ReviewPage({
   const briefSummary = useMemo(() => (
     <BriefSummary s={s} f={f} team={team} event={event} local={local} span={range} focus={focus}
       periods={periods} topic={topic} finding={findings[topic]} warnings={warningText} />
-  ), [s, f, team, event, local, range, focus, periods, topic, findings, warningText])
+  ), [s, f, team, event, local, range, focus, periods, topic, findings, warningText, places])
   function removeMark(key: string, button: HTMLButtonElement, index: number) {
     const body = button.closest('dialog')
     toggle(key)
@@ -474,7 +484,7 @@ export function ReviewPage({
             exception={focus.link ? { label: focus.link.label, open: () => inspectPeriod('latest', focus.link?.state, true) } : undefined}
             inspectZone={label => {
               inspectPeriod(period, 'All', true)
-              setGroup({ label, rows: scope.rows.filter(e => e.cast?.point && callout(f.map, e.cast.point) === label) })
+              setGroup({ label, rows: scope.rows.filter(e => e.cast?.point && placeName(f.map, e.cast.point, local) === label) })
             }}
             pair={pair ? addPair : undefined}
             choose={(manual) => change({ manual })}
@@ -664,7 +674,7 @@ export function ReviewPage({
     </>
   )
   return (
-    <>
+    <Footprints value={input.floors}>
       <ControlHint />
       <header>
         <div className="frame top">
@@ -1040,7 +1050,7 @@ export function ReviewPage({
                 memory. Return to that selection to restore them. Loading a new sample or reloading the page
                 clears all drafts.{' '}
                 {local
-                  ? 'Keep authorized records local. Portraits are illustrative keys for agents, never player identities. Select an agent to review one game. The grid shows measured coordinates without invented map features.'
+                  ? 'Keep authorized records local. Portraits are illustrative keys for agents, never player identities. Select an agent to review one game. The outline estimates observed ground. Orientation is unverified. Gaps can reflect missing observations. The nearest name within 8 m labels a position. The evidence circle stays at 5 m. Names are cleared when you reload, close the review or open another sample.'
                   : 'All teams, maps and events in this demo are fictional. Player and agent portraits are original illustrations.'}
               </p>
             </>
@@ -1077,7 +1087,7 @@ export function ReviewPage({
         )}
         <Disclaimer />
       </article>
-    </>
+    </Footprints>
   )
 }
 

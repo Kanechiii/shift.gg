@@ -1,4 +1,5 @@
 import { gameKey } from './analyze'
+import { isCellAxis, type Footprint } from './floor'
 import type { Cast, Review, Round, Shot } from './model'
 
 export type Entry = {
@@ -89,6 +90,11 @@ function round(v: unknown): v is Round {
   )
 }
 
+function footprint(v: unknown): v is Footprint {
+  return record(v) && text(v.map) && positive(v.games) && positive(v.positions) &&
+    Array.isArray(v.cells) && v.cells.length > 0 && v.cells.length % 2 === 0 && v.cells.every(isCellAxis)
+}
+
 // A response is atomic. Never splice a different game or roster into a mounted review.
 function pairedRows(home: Round[], other: unknown, keys: Set<string>) {
   if (!Array.isArray(other) || other.length !== home.length || !other.every(round)) return false
@@ -134,6 +140,11 @@ export function isLocalReview(
     keys.add(row.key)
     numbers.add(number)
     matches.add(row.match)
+  }
+  if (value.floors !== undefined) {
+    const { floors } = value
+    if (!Array.isArray(floors) || !floors.every(footprint) || new Set(floors.map((f) => f.map)).size !== floors.length ||
+        !floors.every((f) => rounds.some((r) => r.map === f.map))) return false
   }
   if ('opponents' in value && !pairedRows(rounds, value.opponents, keys)) return false
   return !selection || matches.size === selection.count
