@@ -753,3 +753,26 @@
   57% { opacity: 0.45; }
   100% { transform: translateX(290%) skewX(-22deg); opacity: 0; }
 }
+
+.evidence .hiddenMarks {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 14px;
+  color: var(--sg-interactive);
+  border: 1px solid var(--sg-border-strong);
+  border-radius: var(--sg-radius-control);
+  font-size: 14px;
+  font-weight: 620;
+}
+.hiddenMarks:hover { background: var(--sg-hover); }
+
+.castTarget[data-timing="context"]:not([data-highlight]):not(:hover):not(:focus) {
+  opacity: .26;
+}
+.mapTiming {
+  margin: .4rem 0;
+  font-size: .85rem;
+  text-align: center;
+}

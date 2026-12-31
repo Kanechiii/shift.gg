@@ -1,6 +1,7 @@
 import { ThemeToggle } from './ThemeToggle'
 import { ControlHint, Detail } from './Detail'
 import { glide, useReflow } from './reflow'
+import type { PlotView } from './Plot'
 import { Footprints } from './Ground'
 import { setPlaces, placeName, usePlaces } from './places'
 import { teams } from './fictional'
@@ -191,6 +192,24 @@ function draftKey(f: Filters) {
   return JSON.stringify([f.focused?.game, f.team, f.patch, [...f.matches].sort(), f.map, f.side, f.agent, f.ability, f.manual])
 }
 
+type Investigation = {
+  mode: Mode
+  state: string
+  inv: string
+  outcome: string
+  game: string
+  period: Period
+  timeBand: number | null
+  group: EvidenceGroup | null
+  order: Order
+  markedOnly: boolean
+  picked: string
+  viewport: PlotView
+  topic: Topic
+}
+const fitMap: PlotView = { zoom: 1, pan: [0, 0] }
+const resultOf = (r: Round) => r.won == null ? 'unknown' : r.won ? 'won' : 'lost'
+
 export function ReviewPage({
   review: input,
   event,
@@ -218,7 +237,12 @@ export function ReviewPage({
   const [note, setNote] = useState('')
   // Record the reason at marking time. Later tab or filter changes cannot rewrite it.
   const [reasons, setReasons] = useState<Record<string, string>>({})
-  const drafts = useRef(new Map<string, { keys: string[]; note: string; reasons: Record<string, string> }>())
+  const [outcome, setOutcome] = useState('all')
+  const [picked, setPicked] = useState('')
+  const [viewport, setViewport] = useState<PlotView>(fitMap)
+  const drafts = useRef(new Map<string, {
+    keys: string[]; note: string; reasons: Record<string, string>; view: Investigation
+  }>())
   const [previous, setPrevious] = useState<Filters | null>(null)
   const [state, setState] = useState('All'),
     [inv, setInv] = useState('All'),
@@ -232,6 +256,7 @@ export function ReviewPage({
   // A renamed area must never leave a stale selection under the previous name.
   useLayoutEffect(() => {
     setGroup(null)
+    for (const draft of drafts.current.values()) draft.view.group = null
     setLimit(0)
   }, [places])
   const [markedOnly, setMarkedOnly] = useState(false)
@@ -271,7 +296,6 @@ export function ReviewPage({
     () => questions(s, !!f.manual, periods, stats.economy),
     [s, f.manual, periods, stats.economy],
   )
-  const bands = useMemo(() => timing(s), [s])
   const spots = useMemo(() => operatorUse(s, f.map, local), [s, f.map, local, places])
   const plan = useMemo(() => practice(s, periods), [s, periods])
   const pair = useMemo(() => (s.manual ? null : contrast(s, periods)), [s, periods])
@@ -303,6 +327,7 @@ export function ReviewPage({
   }, [matches, f.matches])
   const inspect = (m?: Match, type = 'All', stock = 'All', scroll = true) => {
     setMarkedOnly(false)
+    setOutcome('all')
     setPeriod('all')
     setTimeBand(null)
     setGroup(null)
@@ -319,11 +344,18 @@ export function ReviewPage({
     }
     window.scrollTo({ top: 0, behavior: glide() })
   }
-  function inspectPeriod(next: Period, state = 'All', scroll = false) {
+  function inspectPeriod(next: Period, state = 'All', scroll = false, refine = false) {
+    // Map legend clicks refine the current investigation. Coverage shortcuts start a new one.
+    if (refine) {
+      if (state !== 'All') setState(state)
+      setLimit(0)
+      jump('#roundEvidence')
+      return
+    }
     inspect(undefined, state, 'All', scroll)
     setPeriod(next)
   }
-  function change(patch: Partial<Filters>) {
+  function change(patch: Partial<Filters>, restore = false) {
     const next = { ...f, manual: null, ...patch }
     const target = perspective(input, next.focused?.game)
     const available = pool(target, next)
@@ -338,9 +370,13 @@ export function ReviewPage({
     // Keep drafts in this mounted sample only. Never carry one selection's evidence into another.
     const currentKey = draftKey(f)
     const nextKey = draftKey(next)
+    const view = restore ? drafts.current.get(nextKey)?.view : undefined
     if (currentKey !== nextKey) {
       const hasDraft = !!(selectedKeys.length || note)
-      if (hasDraft) drafts.current.set(currentKey, { keys: selectedKeys, note, reasons })
+      if (hasDraft) drafts.current.set(currentKey, {
+        keys: selectedKeys, note, reasons,
+        view: { mode, state, inv, outcome, game, period, timeBand, group, order, markedOnly, picked, viewport, topic },
+      })
       else drafts.current.delete(currentKey)
       const saved = drafts.current.get(nextKey)
       setReasons(saved?.reasons ?? {})
@@ -350,26 +386,72 @@ export function ReviewPage({
       else if (hasDraft) setPrevious(f)
     }
     setF(next)
-    setTopic('area')
+    setTopic(view?.topic ?? 'area')
+    setPicked(view?.picked ?? (next.team === f.team && next.map === f.map && next.side === f.side &&
+      onSide.some(r => r.key === picked) ? picked : ''))
+    setViewport(view?.viewport ?? (Object.keys(patch).length === 1 && 'manual' in patch
+      ? { zoom: viewport.zoom, pan: [0, 0] } : fitMap))
     inspect(undefined, 'All', 'All', false)
+    if (view) {
+      setMode(view.mode)
+      setOrder(view.order)
+      setMarkedOnly(view.markedOnly)
+      setState(view.state)
+      setInv(view.inv)
+      setOutcome(view.outcome)
+      setPeriod(view.period)
+      setGame(view.game)
+      setTimeBand(view.timeBand)
+      setGroup(view.group)
+    }
   }
   function inspectGroup(next: EvidenceGroup) {
     inspect()
     setGroup(next)
   }
-  const visible = group?.rows ?? (timeBand === null ? scope.rows : bands[timeBand].rows)
+  const visible = group?.rows ?? scope.rows
   const narrowed =
-    markedOnly || game !== '' || state !== 'All' || inv !== 'All' ||
+    markedOnly || game !== '' || state !== 'All' || inv !== 'All' || outcome !== 'all' ||
     period !== 'all' || group !== null || timeBand !== null
-  // The game cards count every other filter, so each one previews what choosing it will show.
-  const offered = visible.filter(
-    ({ round: r, state: what }) =>
-      (!markedOnly || selectedKeys.includes(r.key)) &&
-      (state === 'All' || state === (operator ? operatorStatus(r) : what)) &&
-      (inv === 'All' || r.inventory === inv),
-  )
+  // Each control previews the matching rounds before applying its own constraint.
+  const poolRows = useMemo(() => {
+    if (!markedOnly && inv === 'All' && outcome === 'all') return visible
+    const keys = markedOnly ? new Set(selectedKeys) : null
+    return visible.filter(({ round: r }) =>
+      (!keys || keys.has(r.key)) &&
+      (inv === 'All' || r.inventory === inv) &&
+      (outcome === 'all' || resultOf(r) === outcome),
+    )
+  }, [visible, markedOnly, selectedKeys, inv, outcome])
+  const candidates = useMemo(() => state === 'All' ? poolRows : poolRows.filter(({ round, state: what }) =>
+    state === (operator ? operatorStatus(round) : what)), [poolRows, state, operator])
+  const timingRows = useMemo(() => game ? candidates.filter(e => gameKey(e.round) === game) : candidates,
+    [game, candidates])
+  const bands = useMemo(() => timing(s, timingRows), [s, timingRows])
+  const offered = timeBand === null ? candidates : timing(s, candidates)[timeBand].rows
+  const evidence = timeBand === null ? timingRows : bands[timeBand].rows
+  // A legend button replaces the origin constraint and keeps every other filter.
+  const origins = useMemo(() => {
+    const rows = timeBand === null ? poolRows : timing(s, poolRows)[timeBand].rows
+    const keys = new Set(rows.filter(e => !game || gameKey(e.round) === game).map(e => e.round.key))
+    const points = scope.points.filter(p => keys.has(p.round.key))
+    return { total: points.length, inside: points.filter(p => p.inside).length }
+  }, [timeBand, poolRows, s, game, scope.points])
+  const mapScope = useMemo(() => {
+    if (timingRows === scope.rows) return scope
+    const active = new Set(timingRows.map(e => e.round.key))
+    const games = new Set(timingRows.map(e => gameKey(e.round)))
+    const points = scope.points.filter(p => active.has(p.round.key))
+    return {
+      rows: timingRows, points, matches: scope.matches.filter(m => games.has(gameKey(m))),
+      hits: points.filter(p => p.inside).length,
+      eligible: timingRows.filter(e => e.state !== 'Excluded').length,
+    }
+  }, [scope, timingRows])
   const sorting = order === 'distance' && (operator || !s.center) ? 'date' : order
-  const filtered = arrange(game ? offered.filter((e) => gameKey(e.round) === game) : offered, sorting, s.center)
+  const filtered = arrange(evidence, sorting, s.center)
+  const shownKeys = new Set(filtered.map(e => e.round.key))
+  const hiddenMarks = selectedKeys.filter(key => !shownKeys.has(key)).length
   // Zero means the first page. The first page depends on the games left after filtering.
   const visibleRounds = limit || nextPage(filtered, sorting, 0, pageSize())
   const marked = useMemo(() => s.rows.filter((e) => selectedKeys.includes(e.round.key)), [s, selectedKeys])
@@ -406,7 +488,7 @@ export function ReviewPage({
   }
   const props = { s, f, inspect, local, looks }
   const excluded = Object.entries(
-    scope.rows.reduce<Record<string, number>>((out, e) => {
+    evidence.reduce<Record<string, number>>((out, e) => {
       const reason = operator ? operatorIssue(e.round) : e.state === 'Excluded' ? e.reason : ''
       if (reason) out[reason] = (out[reason] ?? 0) + 1
       return out
@@ -494,12 +576,22 @@ export function ReviewPage({
           <Utility
             {...props}
             period={period}
-            scope={scope}
+            viewport={viewport}
+            onViewport={setViewport}
+            scope={mapScope}
+            origins={origins}
+            activeOrigin={state}
+            timingFocus={timeBand === null ? undefined : shownKeys}
+            timingLabel={timeBand === null ? undefined : bands[timeBand].label}
             periods={periods}
             inspectPeriod={inspectPeriod}
-            exception={focus.link ? { label: focus.link.label, open: () => inspectPeriod('latest', focus.link?.state, true) } : undefined}
+            exception={focus.link ? { label: focus.link.label, open: () => {
+              inspect(undefined, focus.link?.state)
+              setPeriod('latest')
+            } } : undefined}
             inspectZone={label => {
-              inspectPeriod(period, 'All', true)
+              setLimit(0)
+              jump('#roundEvidence')
               setGroup({ label, rows: scope.rows.filter(e => e.cast?.point && placeName(f.map, e.cast.point, local) === label) })
             }}
             pair={pair ? addPair : undefined}
@@ -508,11 +600,13 @@ export function ReviewPage({
           >
             <CastTiming
               s={s}
+              rows={timingRows}
               bands={bands}
               selected={timeBand}
               open={(i) => {
-                inspect()
-                setTimeBand(i)
+                setLimit(0)
+                setTimeBand(timeBand === i ? null : i)
+                jump('#roundEvidence')
               }}
             />
           </Utility>
@@ -576,13 +670,13 @@ export function ReviewPage({
               <button
                 className="matches"
                 aria-label={'Clear evidence group, ' + group.label}
-                onClick={() => setGroup(null)}
+                onClick={() => { setGroup(null); setLimit(0) }}
               >
                 {group.label} <X size={15} />
               </button>
             )}
             {timeBand !== null && (
-              <button className="matches" aria-label="Clear time filter" onClick={() => setTimeBand(null)}>
+              <button className="matches" aria-label="Clear time filter" onClick={() => { setTimeBand(null); setLimit(0) }}>
                 {bands[timeBand].label}
                 <X size={15} />
               </button>
@@ -612,6 +706,12 @@ export function ReviewPage({
               }}
             />
             <Select
+              name="Round outcome"
+              value={outcome}
+              options={[['all', 'All outcomes'], ['won', 'Won'], ['lost', 'Lost'], ['unknown', 'Result unknown']]}
+              onChange={v => { setOutcome(v); setLimit(0) }}
+            />
+            <Select
               name="Sort rounds"
               value={sorting}
               options={orders.filter(([key]) => key !== 'distance' || (!operator && s.center))}
@@ -639,6 +739,12 @@ export function ReviewPage({
             )}
           </div>
         </div>
+        {hiddenMarks > 0 && (
+          <button className="hiddenMarks" onClick={() => { inspect(); setMarkedOnly(true) }}>
+            <Bookmark size={15} />
+            {hiddenMarks} hidden {hiddenMarks === 1 ? 'mark' : 'marks'} · Show all marks
+          </button>
+        )}
         <GameStrip operator={operator} s={s} shown={offered} game={game} choose={(key) => { setGame(key); setLimit(0) }} />
         {excluded.length > 0 && (
           <div className="exclusions">
@@ -646,7 +752,9 @@ export function ReviewPage({
           </div>
         )}
         <RoundDeck
-          key={JSON.stringify([operator, game, state, inv, period, group?.label, timeBand, sorting, markedOnly, f.map, f.side, f.agent])}
+          key={JSON.stringify([operator, game, state, inv, outcome, period, group?.label, timeBand, sorting, markedOnly, f.map, f.side, f.agent])}
+          picked={picked}
+          onPick={setPicked}
           operator={operator}
           use={spots}
           rows={filtered}
@@ -750,7 +858,7 @@ export function ReviewPage({
               <div data-hint="Return to saved selection">
                 <button className="ghost restore" aria-label="Return to saved selection"
                   title="Restore notes and marks for the previous sample"
-                  onClick={() => change({ focused: undefined, ...previous })}>
+                  onClick={() => change({ focused: undefined, ...previous }, true)}>
                   <History size={18} />
                 </button>
               </div>

@@ -305,7 +305,7 @@ function RoundSheet({ close, swipe, children }: {
   )
 }
 
-export function RoundDeck({ rows, s, local, order, limit, reveal, selectedKeys, toggle, operator, use }: {
+export function RoundDeck({ rows, s, local, order, limit, reveal, picked, onPick, selectedKeys, toggle, operator, use }: {
   rows: Evidence[]
   s: Summary
   local: boolean
@@ -313,20 +313,29 @@ export function RoundDeck({ rows, s, local, order, limit, reveal, selectedKeys, 
   use?: OperatorUse
   order: Order
   limit: number
-  reveal: (count: number) => void
+  reveal: (from: number) => void
+  picked?: string
+  onPick?: (key: string) => void
   selectedKeys: string[]
   toggle: (key: string) => void
 }) {
-  const [picked, setPicked] = useState('')
+  const [localPick, setLocalPick] = useState('')
+  function pick(key: string) {
+    if (picked === undefined) setLocalPick(key)
+    onPick?.(key)
+  }
   const [open, setOpen] = useState(false)
   const small = useSyncExternalStore(onSheet, () => matchMedia(sheet).matches)
   useEffect(() => { if (!small) setOpen(false) }, [small])
-  const index = Math.max(0, rows.findIndex((e) => e.round.key === picked))
+  const index = Math.max(0, rows.findIndex((e) => e.round.key === (picked ?? localPick)))
   const current = rows[index]
+  // A saved pick can move beyond the first page after a sort or filter change.
+  useLayoutEffect(() => {
+    if (current && index >= limit) reveal(index)
+  }, [current, index, limit, reveal])
   function show(next: number) {
     if (!rows[next]) return
-    setPicked(rows[next].round.key)
-    if (next >= limit) reveal(next)
+    pick(rows[next].round.key)
   }
   const swipe = useSwipe((by) => show(index + by))
   if (!current) return null
@@ -371,7 +380,7 @@ export function RoundDeck({ rows, s, local, order, limit, reveal, selectedKeys, 
                       style={{ '--i': n++ % 12 } as CSSProperties}>
                       <button className="roundFace" aria-pressed={small ? undefined : e === current}
                         aria-haspopup={small ? 'dialog' : undefined}
-                        onClick={() => { setPicked(r.key); if (small) setOpen(true) }}>
+                        onClick={() => { pick(r.key); if (small) setOpen(true) }}>
                         <strong><span className="srOnly">Round </span>{r.number}</strong>
                         <b data-result={r.won ?? undefined}>{roundFacts(r).result}</b>
                         <span className={grouped ? 'srOnly' : 'cardDate'}>{date(r.date)}{e.suffix}</span>
