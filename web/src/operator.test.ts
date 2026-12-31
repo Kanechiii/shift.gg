@@ -1,7 +1,8 @@
+import { testGrid } from './floor.fixture'
 import { expect, test } from 'vitest'
 import { analyze, defaults, gameKey } from './analyze'
 import { matchReview, teams } from './fictional'
-import { carrierCoverage, insideRows, operatorAdvice, operatorFinding, operatorUse, readOperator, tiedRows } from './operator'
+import { carrierCoverage, insideRows, operatorAdvice, operatorFinding, operatorMatrix, operatorUse, readOperator, tiedRows } from './operator'
 import type { Review, Round, Shot } from './model'
 
 const start = defaults(matchReview)
@@ -183,4 +184,61 @@ test('a few multi-elimination rounds do not turn a minority of rounds into a pra
   expect(advice.facing).toContain('2 of 10 rounds')
   expect(advice.facing).not.toContain('Practise clearing')
   expect(advice.running).not.toContain('Rehearse')
+})
+
+test('Operator matrix counts eliminations by agent, location and buy-end time, opening each round once per cell', () => {
+  const site = (second: number): Shot => ({ agent: 'Orbit', point: testGrid(5, 4), second })
+  const review = sample([
+    [site(0), site(19.999), site(20), shot(0)],
+    [site(39.999), site(40)],
+    [{ ...site(12), point: null }],
+    null,
+    [site(2)],
+  ])
+  review.rounds[4].issue = 'Missing round boundary'
+  const use = readOperator(review, start)
+  expect(use.holders.map((h) => h.label)).toEqual(['Vesper'])
+  const all = operatorMatrix(use, false)
+  expect(all.agents).toEqual(['Orbit', 'Vesper'])
+  expect([all.count, all.rounds]).toEqual([7, 3])
+  expect(all.areas.map((a) => a.label)).toEqual(['Site A', 'West', 'Position missing'])
+  const selected = operatorMatrix(use, false, 'Orbit')
+  expect([selected.count, selected.rounds]).toEqual([6, 3])
+  const [area, missing] = selected.areas
+  expect(area).toMatchObject({ label: 'Site A', count: 5, rounds: 2, small: true })
+  expect(area.cells.map((c) => c.count)).toEqual([2, 2, 1])
+  expect(area.cells.map((c) => c.rows.map((e) => e.round.number))).toEqual([[1], [1, 2], [2]])
+  expect(missing.label).toBe('Position missing')
+  expect(missing.cells.map((c) => c.count)).toEqual([1, 0, 0])
+  expect(missing.cells[0].rows[0].round.number).toBe(3)
+})
+
+test('Operator matrix keeps inventory independent and weights the loadout median by distinct rounds', () => {
+  const review = sample([[shot(0), shot(1)], [shot(2)], [shot(1)], [], null])
+  Object.assign(review.rounds[0], { inventory: 'without', holders: [], loadout: 12000 })
+  Object.assign(review.rounds[1], { inventory: 'unknown', holders: null, loadout: null })
+  review.rounds[2].loadout = 20000
+  const use = readOperator(review, start)
+  expect(operatorMatrix(use, false)).toMatchObject({
+    count: 4, rounds: 3, missingInventory: 1, knownLoadout: 2, loadout: 16000,
+  })
+  expect(operatorMatrix(use, false, 'Vesper', 'unknown')).toMatchObject({
+    count: 1, rounds: 1, missingInventory: 1, knownLoadout: 0, loadout: null,
+  })
+  expect(operatorMatrix(use, false, '', 'without')).toMatchObject({ count: 2, rounds: 1 })
+  expect(operatorMatrix(use, false, 'Orbit', 'with')).toMatchObject({ count: 0, rounds: 0, areas: [] })
+})
+
+test('Operator matrix uses the marked circle for unnamed local positions, never fictional map labels', () => {
+  const use = readOperator(sample([[shot(1)], [shot(2)], [shot(25)]]), start)
+  expect(operatorMatrix(use, true).areas.map((a) => [a.label, a.count])).toEqual([
+    ['Marked circle', 2], ['Other positions', 1],
+  ])
+})
+
+test('the fictional Site A matrix opens the exact early and middle elimination samples', () => {
+  const matrix = operatorMatrix(readOperator(matchReview, start), false, 'Vesper')
+  const area = matrix.areas.find((a) => a.label === 'Site A')!
+  expect(area.cells.map((c) => c.count)).toEqual([9, 1, 0])
+  expect(area.cells[1].rows.map((e) => e.round.number)).toEqual([15])
 })

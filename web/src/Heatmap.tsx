@@ -1,0 +1,160 @@
+import { useMemo, useState } from 'react'
+import { ChartNoAxesCombined, ChevronLeft, ChevronRight, Grid2X2, MapPin, Users } from 'lucide-react'
+import { density, type DensityCell } from './density'
+import { toScreen } from './floor'
+import type { Evidence } from './analyze'
+import type { Periods } from './periods'
+import type { EvidenceGroup } from './scouting'
+import { placeName } from './places'
+import './heatmap.css'
+
+const options = [
+  ['origins', 'Cast origins', MapPin],
+  ['frequency', 'Cast frequency', Grid2X2],
+  ['change', 'Change by cell', ChartNoAxesCombined],
+  ['team', 'Teammate casts', Users],
+] as const
+export type Layer = typeof options[number][0]
+
+export function Layers({ value, set, compare, agent }: {
+  value: Layer; set: (layer: Layer) => void; compare: boolean; agent: string
+}) {
+  return (
+    <div role="group" aria-label="Map layer" className="mapLayers">
+      {options.map(([layer, label, Icon]) => (
+        <button key={layer} aria-pressed={value === layer} onClick={() => set(layer)}
+          disabled={layer === 'change' && !compare || layer === 'team' && !agent}>
+          <Icon size={15} aria-hidden="true" />{label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+const coords = (c: DensityCell) => 'X ' + c.x + '–' + (c.x + 10) + ' · Y ' + c.y + '–' + (c.y + 10) + ' m'
+const ratio = (count: number, total: number) => count + ' of ' + total
+const cellKey = (c: DensityCell) => c.x + ',' + c.y
+function label(c: DensityCell, total: number) {
+  if (c.delta === null) return Math.round(c.rows.length * 100 / total) + '%'
+  const value = Math.round(Math.abs(c.delta) * 10) / 10
+  return (value === 0 ? '' : c.delta > 0 ? '+' : '−') + value
+}
+
+export function useHeatmap(layer: Layer, rows: Evidence[], periods: Periods | null, open: (g: EvidenceGroup) => void) {
+  const [key, select] = useState('')
+  const compare = layer === 'change'
+  const data = useMemo(() => {
+    if (layer === 'frequency') return density(rows)
+    if (layer !== 'change' || !periods) return null
+    const keys = new Set(rows.map(e => e.round.key))
+    return density(periods.latest.rows.filter(e => keys.has(e.round.key)),
+      periods.earlier.rows.filter(e => keys.has(e.round.key)))
+  }, [rows, periods, layer])
+  const cells = !data || (compare && !(data.base && data.total)) ? [] : data.cells
+  const index = Math.max(0, cells.findIndex(c => cellKey(c) === key))
+  const active = cells[index]
+  if (!data) return null
+  return {
+    compare, cells, active, index, total: data.total, base: data.base,
+    show: (c: DensityCell) => select(cellKey(c)),
+    inspect: (c: DensityCell, side?: 'earlier' | 'latest') => {
+      select(cellKey(c))
+      const rows = side === 'earlier' ? c.earlier : side === 'latest' ? c.rows : [...c.earlier, ...c.rows]
+      if (rows.length) open({ label: '10 m cell' + (side ? ' · ' + side : '') + ' · ' + coords(c), rows })
+    },
+  }
+}
+
+export type Heat = NonNullable<ReturnType<typeof useHeatmap>>
+export function HeatCells({ heat, local, bounds }: {
+  heat: Heat; local: boolean; bounds: [number, number, number, number]
+}) {
+  const [left, top, w, h] = bounds
+  const { cells, active, total, base, compare, show, inspect } = heat
+  const centre = (c: DensityCell) => toScreen([c.x + 5, c.y + 5], local)
+  const shown = cells.filter(c => {
+    const [x, y] = centre(c)
+    return x + 5 > left && x - 5 < left + w && y + 5 > top && y - 5 < top + h
+  })
+  const first = shown.includes(active) ? active : shown[0]
+  const magnitude = (c: DensityCell) => compare ? Math.abs(c.delta ?? 0) : c.rows.length
+  const high = cells.reduce((m, c) => Math.max(m, magnitude(c)), 0)
+  return (
+    <g className="heatCells">
+      {shown.map((c, i) => {
+        const delta = c.delta ?? 0
+        const text = label(c, total)
+        const counts = (compare ? ratio(c.earlier.length, base) + ' earlier to ' : '') + ratio(c.rows.length, total)
+        const description = coords(c) + ', ' + counts + (compare ? ' latest, ' + text + ' percentage points' : ', ' + text)
+        const activate = () => inspect(c)
+        return (
+          <g key={cellKey(c)} className="heatCell" role="button" tabIndex={c === first ? 0 : -1}
+            aria-label={'Review ' + description} aria-pressed={c === active}
+            transform={'translate(' + centre(c).join(' ') + ')'}
+            data-trend={compare ? delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat' : 'count'}
+            onPointerDown={e => e.stopPropagation()} onPointerEnter={() => show(c)} onFocus={() => show(c)}
+            onClick={activate}
+            onKeyDown={e => {
+              if (e.altKey || e.ctrlKey || e.metaKey) return
+              const last = shown.length - 1
+              const keys: Record<string, number> = {
+                ArrowRight: i < last ? i + 1 : 0, ArrowDown: i < last ? i + 1 : 0,
+                ArrowLeft: i ? i - 1 : last, ArrowUp: i ? i - 1 : last, Home: 0, End: last,
+              }
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                activate()
+              } else if (Object.hasOwn(keys, e.key)) {
+                e.preventDefault()
+                e.currentTarget.parentElement?.querySelectorAll<SVGGElement>('.heatCell')[keys[e.key]]?.focus()
+              }
+            }}>
+            <title>{description}</title>
+            <rect x="-4.84" y="-4.84" width="9.68" height="9.68" rx=".92"
+              fillOpacity={.2 + .77 * Math.sqrt(magnitude(c) / (high || 1))} />
+            {w <= 175 && <text textAnchor="middle" dy=".35em" fontSize={text.length > 4 ? 2.65 : 3.2}>{text}</text>}
+          </g>
+        )
+      })}
+    </g>
+  )
+}
+
+export function HeatLegend({ heat, local, map }: { heat: Heat; local: boolean; map: string }) {
+  const { active: cell, cells, show, inspect, compare, total, base, index } = heat
+  const names = cell && new Set([...cell.earlier, ...cell.rows].map(e => placeName(map, e.cast!.point!, local)))
+  const name = names?.size === 1 && [...names][0]
+  return (
+    <section className="heatLegend" aria-label="Cell evidence">
+      {!cell ? (
+        <p>{compare ? 'Both periods need located casts. Check the game period and evidence filters.' : 'No located casts in this selection.'}</p>
+      ) : (
+        <>
+          <div className="heatHeader">
+            <div>
+              <strong>{name || '10 m cell'} · {label(cell, total)}{compare && ' pp'}</strong>
+              <span>{coords(cell)}</span>
+            </div>
+            <div>
+              <button aria-label="Previous cell" disabled={cells.length < 2}
+                onClick={() => show(cells[(index + cells.length - 1) % cells.length])}><ChevronLeft size={16} /></button>
+              <b>{index + 1} / {cells.length}</b>
+              <button aria-label="Next cell" disabled={cells.length < 2}
+                onClick={() => show(cells[(index + 1) % cells.length])}><ChevronRight size={16} /></button>
+            </div>
+          </div>
+          <div className="heatActions">
+            {compare && <button disabled={!cell.earlier.length} onClick={() => inspect(cell, 'earlier')}>
+              Earlier <b>{ratio(cell.earlier.length, base)}</b>
+            </button>}
+            <button disabled={!cell.rows.length} onClick={() => inspect(cell, compare ? 'latest' : undefined)}>
+              {compare ? 'Latest' : 'Review casts'} <b>{ratio(cell.rows.length, total)}</b>
+            </button>
+          </div>
+          <p>{compare ? 'Latest minus earlier share in percentage points. ' : ''}Each 10 m cell counts the caster’s position at the first recorded cast. Device placement is unverified.
+            {compare && (total < 10 || base < 10) && ' Small sample.'}</p>
+        </>
+      )}
+    </section>
+  )
+}

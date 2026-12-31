@@ -17,11 +17,31 @@ afterEach(() => setPlaces({}))
 // Even-odd test against the drawn path, the same rule the browser fills with.
 function drawn(path: string) {
   const loops = path.split('Z').filter(Boolean).map((l) => l.slice(1).split('L').map((p) => p.split(' ').map(Number)))
-  return ([x, y]: XY) => loops.reduce((inside, loop) => loop.reduce((state, [a, b], i) => {
-    const [c, d] = loop[(i + 1) % loop.length]
-    return b > y !== d > y && x < ((c - a) * (y - b)) / (d - b) + a ? !state : state
-  }, inside), false)
+  // All 106 probes on the same scanline cross the same edges. Reuse the
+  // intersections, keeping the strict even-odd test at every sample point.
+  const lines = new Map<number, number[]>()
+  return ([x, y]: XY) => {
+    let crossings = lines.get(y)
+    if (!crossings) {
+      crossings = []
+      for (const loop of loops) for (let i = 0; i < loop.length; i++) {
+        const [a, b] = loop[i]
+        const [c, d] = loop[(i + 1) % loop.length]
+        if ((b > y) !== (d > y)) crossings.push(((c - a) * (y - b)) / (d - b) + a)
+      }
+      lines.set(y, crossings)
+    }
+    return crossings.reduce((inside, hit) => x < hit ? !inside : inside, false)
+  }
 }
+test('scanlines retain holes, strict boundaries and diagonal edges across repeated rows', () => {
+  const contains = drawn('M0 0L8 0L8 8L0 8ZM2 2L6 2L4 6Z')
+  expect([0, 1, 3, 4, 5, 7, 8].map(x => contains([x, 4]))).toEqual([true, true, false, false, true, true, false])
+  expect(contains([4, 6])).toBe(true)
+  expect(contains([4, 8])).toBe(false)
+  expect(contains([4, 4])).toBe(false)
+})
+
 function agreement(positions: number) {
   const shape = outline(wander('north', positions))!
   const inside = drawn(shape.path)

@@ -1,11 +1,13 @@
-import { Clock3, ScanSearch, UsersRound } from 'lucide-react'
+import { useId, useMemo, useState } from 'react'
+import { ChevronDown, Clock3, Grid2X2, ScanSearch, UsersRound } from 'lucide-react'
 import { circleLabel } from './places'
 import { Deck } from './Deck'
-import { carrierCoverage, insideRows, operatorAdvice, operatorFinding, tiedRows, type OperatorGroup, type OperatorUse } from './operator'
+import { bandLabels, carrierCoverage, insideRows, operatorAdvice, operatorFinding, operatorMatrix, tiedRows, type OperatorGroup, type OperatorUse } from './operator'
 import { uniq } from './analyze'
 import type { EvidenceGroup } from './scouting'
 import { pct, sideNames, title } from './Panels'
-import type { Side } from './model'
+import type { Inventory, Side } from './model'
+import { inventoryLabels } from './Rounds'
 import { floorTransform, mapFrame } from './zones'
 import { toScreen } from './floor'
 import { Ground, GroundNote, NamePlace, useOutline } from './Ground'
@@ -61,6 +63,85 @@ function Bars({ groups, total, unit, open }: {
   )
 }
 
+type MatrixProps = { use: OperatorUse; local: boolean; open: (group: EvidenceGroup) => void }
+const roundsText = (n: number) => n + (n === 1 ? ' round' : ' rounds')
+const eliminationsText = (n: number) => n + (n === 1 ? ' elimination' : ' eliminations')
+
+function MatrixTable({ use, local, open }: MatrixProps) {
+  const [agent, setAgent] = useState('')
+  const [inventory, setInventory] = useState<Inventory | ''>('')
+  const selected = use.shots.some((s) => s.agent === agent) ? agent : ''
+  const data = useMemo(() => operatorMatrix(use, local, selected, inventory), [use, local, selected, inventory])
+  const shooter = selected ? title(selected) : 'All agents'
+  const stock = inventory ? inventoryLabels[inventory] + ' at buy end' : ''
+  return (
+    <div className="opMatrixContent">
+      <div className="opMatrixFilters">
+        <label>Agent at elimination
+          <select value={selected} onChange={(e) => setAgent(e.target.value)}>
+            <option value="">All agents</option>
+            {data.agents.map((a) => <option value={a} key={a}>{title(a)}</option>)}
+          </select>
+        </label>
+        <label>Team inventory at buy end
+          <select value={inventory} onChange={(e) => setInventory(e.target.value as Inventory | '')}>
+            <option value="">All inventories</option>
+            {Object.entries(inventoryLabels).map(([key, label]) => <option value={key} key={key}>{label}</option>)}
+          </select>
+        </label>
+      </div>
+      <p role="status">{data.count ? <>
+        <strong>{eliminationsText(data.count)} in {roundsText(data.rounds)}.</strong>{' '}
+        {data.loadout == null ? 'Team loadout unknown.' :
+          `Median team loadout ${data.loadout.toLocaleString('en-US')} (${data.knownLoadout} of ${roundsText(data.rounds)} known).`}
+        {data.missingInventory > 0 && ` Inventory unknown in ${roundsText(data.missingInventory)}.`}
+      </> : 'No recorded eliminations match these filters.'}</p>
+      {data.count > 0 && <>
+        <p>Each row splits its eliminations by time after buying ended. Select a cell to open its rounds. A round can appear in several cells.</p>
+        <table aria-label="Operator eliminations by location and time">
+          <thead><tr><th scope="col">Location</th>{bandLabels.map((label) => <th key={label} scope="col">{label}</th>)}</tr></thead>
+          <tbody>{data.areas.map((area) => (
+            <tr key={area.label}>
+              <th scope="row">{area.label}<small>{roundsText(area.rounds)}</small>{area.small && <small>Small sample</small>}</th>
+              {area.cells.map((cell) => {
+                const share = pct(cell.count, area.count)
+                const rounds = roundsText(cell.rows.length)
+                // A saved evidence reason must not retain a coach's editable map label.
+                const location = local && area.label.startsWith('Near ') ? 'Named area' : area.label
+                const label = ['Operator', location, cell.label, shooter, stock].filter(Boolean).join(' · ')
+                return (
+                  <td key={cell.label}>
+                    <button disabled={!cell.count} onClick={() => open({ label, rows: cell.rows })}
+                      aria-label={`${area.label}, ${cell.label} after buy end, ${share}, ${cell.count} of ${eliminationsText(area.count)} in ${rounds}, ${shooter}`}>
+                      <strong>{share}</strong>
+                      <small>{cell.count} / {area.count}</small>
+                      <small>{rounds}</small>
+                      <span aria-hidden="true"><i style={{ width: share }} /></span>
+                    </button>
+                  </td>
+                )
+              })}
+            </tr>
+          ))}</tbody>
+        </table>
+      </>}
+    </div>
+  )
+}
+
+function OperatorMatrix(props: MatrixProps) {
+  const id = useId()
+  const [expanded, setExpanded] = useState(false)
+  return (
+    <div className="opMatrix">
+      <button className="opMatrixToggle" aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(!expanded)}>
+        <Grid2X2 size={16} />Location and timing by agent<ChevronDown size={16} />
+      </button>
+      <div id={id} hidden={!expanded}>{expanded && <MatrixTable {...props} />}</div>
+    </div>
+  )
+}
+
 export function OperatorSpots({ use, map, side, local, open }: {
   use: OperatorUse
   map: string
@@ -96,6 +177,7 @@ export function OperatorSpots({ use, map, side, local, open }: {
           </div>
         </div>
       </div>
+      {shots.length > 0 && <OperatorMatrix key={JSON.stringify([map, side, shots[0].row.round.teamId])} use={use} local={local} open={open} />}
       {shots.length > 0 && (
         <div className="habitAdvice">
           <div><h3>If you face it</h3><p>{advice.facing}</p></div>

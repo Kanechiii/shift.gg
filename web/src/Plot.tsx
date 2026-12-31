@@ -1,4 +1,4 @@
-import { memo, useState, useId, useLayoutEffect, useRef } from 'react'
+import { memo, useMemo, useState, useId, useLayoutEffect, useRef } from 'react'
 import { Minus, Plus, Scan, LocateFixed, RotateCcw, ScanFace, Keyboard } from 'lucide-react'
 import { tint } from './Lineups'
 import { stillMotion } from './reflow'
@@ -9,6 +9,9 @@ import { callout, floorTransform, mapFrame, sites } from './zones'
 import { teams } from './fictional'
 import { buyPhase, type Encounter } from './encounters'
 import portraits from './agents.webp?inline'
+import { HeatCells, type Heat } from './Heatmap'
+import { Teammates } from './TeammateLayer'
+import type { EvidenceGroup } from './scouting'
 import { Deck } from './Deck'
 import type { PointerEvent } from 'react'
 import type { Point } from './analyze'
@@ -82,6 +85,8 @@ const Arena = memo(function Arena({ name, all }: { name: string; all: Point[] })
 export type PlotView = { zoom: number; pan: XY }
 
 type Props = {
+  heat?: Heat | null
+  teammates?: Pick<EvidenceGroup, 'rows'> & { open: (group: EvidenceGroup) => void }
   timingFocus?: ReadonlySet<string>
   viewport?: PlotView
   onViewport?: (value: PlotView) => void
@@ -219,7 +224,7 @@ function Rifle() {
 }
 
 export function Plot({
-  encounters, points, center, all, local, map, agent, portrait, manual, choose, viewport, onViewport, timingFocus,
+  encounters, points, center, all, local, map, agent, portrait, manual, choose, viewport, onViewport, timingFocus, heat, teammates,
 }: Props) {
   const [showGuide, toggleGuide] = useState(false)
   const [precise, setPrecise] = useState(false)
@@ -294,16 +299,25 @@ export function Plot({
     const [x, y] = view(xy)
     return x >= left && x <= left + vb[2] && y >= top && y <= top + vb[3]
   })
+  // Badges must also clear out-of-band casts and the diagram's painted labels.
+  const primary = useMemo(() => {
+    if (!teammates) return []
+    const pinned = points.map(p => toScreen(p.xy, local))
+    if (!local) for (const [x, y] of areas(map, all)) {
+      for (const step of [-3, 0, 3]) pinned.push([map === 'Basin' ? 100 - x + step : x + step, map === 'Forge' ? 64 - y : y])
+    }
+    return pinned
+  }, [!!teammates, points, local, all, map])
   const entry = visible.find((p) => p.round.key === focusedKey) ?? visible[0]
   const focus = focusState !== 'none' && entry?.round.key === focusedKey ? entry : null
-  const hover = pointer && visible.includes(pointer) ? pointer : focusState !== 'quiet' ? focus : null
+  const hover = heat ? null : pointer && visible.includes(pointer) ? pointer : focusState !== 'quiet' ? focus : null
   const shot = !local && hover ? encounters?.find(event => event.round.key === hover.round.key) : undefined
   const aimMarker = hover ?? focus
   // Only demo markers may show a player handle. Local artwork keys refer to agents.
   const member = local ? undefined : teams.flatMap((team) => team.players).find((p) => p.agent === agent)
   const face = (local ? portrait : member?.portrait) ?? -1
   const size = (3.25 * u) / zoom
-  const pins = !precise && face >= 0 ? groupPins(visible, size * 2.55, timingFocus) : null
+  const pins = !heat && !precise && face >= 0 ? groupPins(visible, size * 2.55, timingFocus) : null
   const group = hover && pins?.get(hover)
   const { anchor, preview } = useCastPreview(pins && zoom === 1 ? hover : null)
   const plot = (
@@ -357,6 +371,7 @@ export function Plot({
           ) : (
             <Arena name={map} all={all} />
           )}
+          {heat ? <HeatCells heat={heat} local={local} bounds={[left, top, vb[2], vb[3]]} /> : <>
           {/* Keep the gradients static. Only the data points below handle input. */}
           <g pointerEvents="none" aria-hidden="true">
             {visible.map((p) => {
@@ -384,6 +399,8 @@ export function Plot({
               <path d="M-6 0H-4.5M6 0H4.5M0 -6V-4.5M0 6V4.5" />
             </g>
           )}
+          {teammates && <Teammates {...teammates} primary={primary} agent={agent} local={local} map={map}
+            scale={u / zoom} bounds={[left, top, vb[2], vb[3]]} />}
           <g className="castLayer">{visible.map((p, index) => {
             const [x, y] = view(p.xy)
             const cluster = pins?.get(p)
@@ -442,7 +459,7 @@ export function Plot({
                   else if (e.key === 'End') next = count - 1
                   else return
                   e.preventDefault()
-                  e.currentTarget.ownerSVGElement?.querySelectorAll<SVGGElement>('g[tabindex]')[next]?.focus()
+                  e.currentTarget.ownerSVGElement?.querySelectorAll<SVGGElement>('.castTarget[tabindex]')[next]?.focus()
                 }}
                 onClick={(e) => {
                   // A touchscreen has no hover state. Preview the cluster before
@@ -506,9 +523,10 @@ export function Plot({
               <path d="M-1.54 0h.4 M1.54 0h-.4 M0 -1.54v.4 M0 1.54v-.4" stroke="currentColor" strokeWidth=".11" />
             </g>
           )}
+          </>}
         </g>
       </svg>
-      {!visible.length && (
+      {!heat && !teammates && !visible.length && (
         <span className="emptyMap" id={id + 'hint'}>
           {points.length ? 'No casts in view. Fit map to see all.' : 'No qualifying casts'}
         </span>
@@ -522,20 +540,20 @@ export function Plot({
         <div className="mapLegend">
           <div className="plotTag">
             <LocateFixed size={15} />
-            <span>{manual ? 'Manual area' : center ? '5 m radius' : 'Distribution'}</span>
+            <span>{heat ? '10 m cells' : manual ? 'Manual area' : center ? '5 m radius' : 'Distribution'}</span>
             {manual && choose && (
               <button aria-label="Restore automatic area" title="Restore automatic area" onClick={() => { setPan([0, 0]); choose(null) }}>
                 <RotateCcw size={14} />
               </button>
             )}
           </div>
-          {local && <span className="scaleLabel">10 m grid</span>}
+          {local && !heat && <span className="scaleLabel">10 m grid</span>}
         </div>
         {points.length > 0 && (
           <div className="mapGuide">
             {visible.length > 0 && (
               <span id={id + 'hint'} className={choose && !showGuide ? 'mapHint srOnly' : 'mapHint'}>
-                {zoom > 1 ? 'Drag the map or browse casts with arrow keys.' : 'Use arrow keys to browse casts.'}
+                {heat ? 'Use arrow keys to browse cells.' : zoom > 1 ? 'Drag the map or browse casts with arrow keys.' : 'Use arrow keys to browse casts.'}
               </span>
             )}
             {hover && (
@@ -560,7 +578,8 @@ export function Plot({
             {choose && (
               <span role="status" aria-label="Map visibility" aria-live="polite" aria-atomic="true">
                 {focusState === 'touch' && focus && pins && center && 'Tap again to centre. '}
-                {visible.length} of {points.length} {points.length === 1 ? 'cast' : 'casts'} in view
+                {heat ? heat.cells.length + ' occupied cells in selection'
+                  : visible.length + ' of ' + points.length + (points.length === 1 ? ' cast' : ' casts') + ' in view'}
               </span>
             )}
           </div>
@@ -593,7 +612,7 @@ export function Plot({
             <button aria-label="Fit map" title="Fit map" disabled={!points.length} onClick={() => setZoom(1)}>
               <Scan />
             </button>
-            {face >= 0 && (
+            {!heat && face >= 0 && (
               <button
                 aria-label="Agent portraits"
                 aria-pressed={!precise}
