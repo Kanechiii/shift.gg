@@ -108,6 +108,7 @@ web/src/analyze.test.ts
 web/src/analyze.ts
 web/src/atlas.webp
 web/src/brief.css
+web/src/brief.test.ts
 web/src/cards.css
 web/src/coaching.css
 web/src/coaching.test.ts

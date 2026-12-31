@@ -1,7 +1,51 @@
 import { expect, test } from 'vitest'
-import type { Evidence } from './analyze'
+import { analyze, defaults, type Evidence } from './analyze'
+import { testGrid } from './floor.fixture'
+import { matchReview } from './fictional'
 import { topicDecks, topics } from './questions'
-import { arrange, byGame, nextPage } from './Rounds'
+import { arrange, byGame, nextPage, operatorRound, operatorStatus } from './Rounds'
+
+test('Operator evidence follows the shooter, even when the utility cast is absent or elsewhere', () => {
+  const s = analyze(matchReview, defaults(matchReview))
+  const uncast = s.rows.find(({ round }) => round.date === '2026-11-12' && round.number === 11)!
+  const other = s.rows.find(({ round }) => round.date === '2026-11-16' && round.number === 15)!
+  expect(uncast.cast).toBeUndefined()
+  expect(other.cast?.second).toBe(9.6)
+  expect(operatorRound(uncast.round, false).shots).toMatchObject([
+    { agent: 'Vesper', place: 'Site A', point: uncast.round.shots![0].point, time: '3.6 s after buy' },
+  ])
+  expect(operatorRound(other.round, false).shots).toMatchObject([
+    { agent: 'Vesper', place: 'Site A', point: other.round.shots![0].point, time: '31.3 s after buy' },
+  ])
+})
+
+test('Operator evidence keeps buy-end possession separate from multiple eliminations and unknowns', () => {
+  const r = { ...matchReview.rounds[0], issue: '', inventory: 'with' as const, holders: ['Reef'] }
+  const unlocated = { agent: 'Vesper', second: 17, point: null }
+  const mixed = { ...r, shots: [unlocated, { agent: 'Orbit', second: 23, point: testGrid(-2, 4) }] }
+  expect(operatorRound(mixed, true)).toMatchObject({
+    possession: 'Reef',
+    shots: [
+      { agent: 'Vesper', place: 'Position missing', time: '17.0 s after buy', point: null },
+      { agent: 'Orbit', place: 'X −10 m, Y 20 m', time: '23.0 s after buy', point: testGrid(-2, 4) },
+    ],
+  })
+  expect(operatorStatus(mixed)).toBe('Located')
+  expect(operatorStatus({ ...r, shots: [unlocated] })).toBe('Position missing')
+  expect(operatorStatus({ ...r, shots: [] })).toBe('No recorded eliminations')
+  expect(operatorStatus({ ...r, shots: null })).toBe('Weapon unreadable')
+  expect(operatorStatus({ ...r, shots: undefined })).toBe('Weapon unreadable')
+  expect(operatorRound({ ...mixed, issue: 'Missing buy boundary' }, true)).toMatchObject({
+    status: 'Excluded', shots: [], possession: 'Unknown',
+  })
+})
+
+test('rounding elimination times never moves a displayed shot into another time band', () => {
+  const shots = [19.96, 20, 39.96, 40].map((second) => ({ agent: 'Reef', second, point: null }))
+  expect(operatorRound({ ...matchReview.rounds[0], shots }, true).shots.map(s => s.time)).toEqual([
+    '<20.0 s after buy', '20.0 s after buy', '<40.0 s after buy', '40.0 s after buy',
+  ])
+})
 
 const row = (match: string, number: number, loadout?: number, x?: number) => ({
   round: { key: match + number, match, game: 1, number, loadout },

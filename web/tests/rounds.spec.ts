@@ -1,7 +1,88 @@
 import { expect, test } from '@playwright/test'
 import { ask } from './ask'
+import { testGrid } from '../src/floor.fixture'
+import demo from '../src/demo.json' with { type: 'json' }
 
 const count = 'evidence-count'
+
+test('Operator rounds preview the shooter when a cast is missing or came from elsewhere', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Operator', exact: true }).click()
+  const strip = page.getByRole('group', { name: 'Rounds by game' })
+  const pane = page.locator('.roundPane')
+  for (const [date, n, second, x] of [['Nov 12', 11, '3.6', 24], ['Nov 16', 15, '31.3', 25]] as const) {
+    await strip.getByRole('button', { name: new RegExp(date) }).click()
+    const round = page.locator('.roundCard').filter({ has: page.getByLabel('Mark round ' + n + ' ') })
+    await expect(round).toContainText('Site A')
+    await expect(round).toContainText('Vesper')
+    await expect(round).toContainText(second + ' s after buy')
+    await expect(round.getByRole('checkbox')).toHaveAccessibleName(/Operator.*Site A/)
+    await round.locator('.roundFace').click()
+    await expect(pane).toContainText('Site A')
+    await expect(pane).toContainText(second + ' s after buy')
+    await expect(pane).not.toContainText(/Cast origin|No matching event|Site C|9\.6 s/)
+    const marker = pane.locator('.roundShot')
+    await expect(marker).toHaveAttribute('cx', String(x))
+    await expect(marker).toHaveAttribute('cy', '20')
+    await expect(pane.locator('.castMap svg')).toHaveAttribute('viewBox',
+      (await page.locator('.operatorUse .castMap svg').getAttribute('viewBox'))!)
+  }
+})
+
+test('Operator details preserve multiple shooters, unknown positions, unreadable weapons and empty rounds', async ({ page }) => {
+  const shots = [
+    { agent: 'Vesper', point: testGrid(-2, 4), second: 19.96 },
+    { agent: 'Orbit', point: null, second: 29 },
+    { agent: 'Vesper', point: testGrid(7, -11), second: 48 },
+  ]
+  const rounds = [shots, null, [], [shots[1]]].map((list, i) => ({
+    ...demo.rounds[0], key: 'sample-' + i, number: i + 1, shots: list, holders: ['Reef'],
+  }))
+  await page.route('**/review.json', (r) => r.fulfill({ json: { ...demo, source: 'local', rounds } }))
+  await page.route('**/', async (r) => {
+    const response = await r.fetch()
+    await r.fulfill({ response, body: (await response.text()).replace('<head>',
+      '<head><meta name="shift-gg-source" content="local">') })
+  })
+  await page.setViewportSize({ width: 320, height: 740 })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Operator', exact: true }).click()
+  await expect(page.getByTestId(count)).toHaveText('4 rounds')
+  const face = page.locator('.roundFace').first()
+  await expect(face).toContainText(/Vesper.*<20\.0 s after buy.*Orbit.*29\.0 s after buy.*Vesper.*48\.0 s after buy/)
+  await expect(face).toContainText('Buy end, Reef')
+  expect(await face.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  await face.click()
+  const pane = page.getByRole('dialog', { name: 'Round details' })
+  const markers = pane.locator('.roundShot')
+  await expect(markers).toHaveCount(2)
+  const numbers = pane.locator('.shotNumber')
+  await expect(numbers).toHaveText(['1', '3'])
+  const fill = await markers.first().evaluate(el => getComputedStyle(el).fill)
+  await expect(numbers.first()).not.toHaveCSS('fill', fill)
+  await expect(markers.first()).not.toHaveCSS('stroke', 'none')
+  await expect(markers.first()).toHaveAttribute('cx', '20')
+  await expect(markers.first()).toHaveAttribute('cy', '10')
+  await expect(markers.last()).toHaveAttribute('cx', '-55')
+  await expect(markers.last()).toHaveAttribute('cy', '-35')
+  await expect(pane.locator('.castMap svg')).toHaveAttribute('viewBox',
+    (await page.locator('.operatorUse .castMap svg').getAttribute('viewBox'))!)
+  await expect(pane.getByRole('listitem')).toHaveCount(3)
+  await expect(pane.getByRole('listitem').nth(1)).toContainText(/Orbit.*29\.0 s after buy.*Position missing/)
+  await expect(pane).toContainText(/Operator at buy end.*Reef/)
+  expect(await pane.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true)
+  for (const label of ['Weapon unreadable', 'No recorded eliminations', 'Position missing']) {
+    await pane.getByRole('button', { name: 'Next round' }).click()
+    await expect(pane).toContainText(label)
+    await expect(markers).toHaveCount(0)
+  }
+  await expect(pane).toContainText('29.0 s after buy')
+  await pane.getByRole('button', { name: 'Close round' }).click()
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await page.getByRole('button', { name: 'Utility', exact: true }).click()
+  await face.click()
+  await expect(pane).toContainText('<20.0 s after buy')
+})
 
 test('game cards preview the filters and stay in step with the rest of the review', async ({ page }) => {
   await page.goto('/')

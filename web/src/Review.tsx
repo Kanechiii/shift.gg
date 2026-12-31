@@ -39,7 +39,7 @@ import {
 import { abilities, analyze, defaults, gameKey, perspective, pool, selected, uniq } from './analyze'
 import type { Filters, Match } from './analyze'
 import { OperatorSpots } from './OperatorUse'
-import { operatorUse } from './operator'
+import { operatorIssue, operatorUse } from './operator'
 import { Compare, Operator, Utility, date, title } from './Panels'
 import { periodLabels, splitGames, type Period } from './periods'
 import { contrast, practice } from './contrast'
@@ -52,7 +52,7 @@ import { BriefRounds, BriefSummary } from './Brief'
 import { TeamOverview } from './Overview'
 import { Habits, type HabitView } from './Habits'
 import { findHabits } from './patterns'
-import { arrange, GameStrip, inventoryLabels, nextPage, orders, RoundDeck, type Order } from './Rounds'
+import { arrange, GameStrip, inventoryLabels, nextPage, operatorStatus, orders, RoundDeck, type Order } from './Rounds'
 import { JumpMenu } from './JumpMenu'
 
 const viewIcons = { Team: ChartNoAxesCombined, Habits: Repeat2, Utility: Layers3, Operator: Crosshair, Compare: GitCompareArrows }
@@ -212,10 +212,13 @@ export function ReviewPage({
   const warningText = uniq(review.warnings).join(', ').replaceAll(' · ', ', ')
   const [pinned, setPinned] = useState(false)
   const [mode, setMode] = useState<Mode>('Utility')
+  const operator = mode === 'Operator'
   const [dialog, setDialog] = useState<'' | 'help' | 'brief' | 'matches'>('')
   const [selectedKeys, mark] = useState<string[]>([])
   const [note, setNote] = useState('')
-  const drafts = useRef(new Map<string, { keys: string[]; note: string }>())
+  // Record the reason at marking time. Later tab or filter changes cannot rewrite it.
+  const [reasons, setReasons] = useState<Record<string, string>>({})
+  const drafts = useRef(new Map<string, { keys: string[]; note: string; reasons: Record<string, string> }>())
   const [previous, setPrevious] = useState<Filters | null>(null)
   const [state, setState] = useState('All'),
     [inv, setInv] = useState('All'),
@@ -337,9 +340,10 @@ export function ReviewPage({
     const nextKey = draftKey(next)
     if (currentKey !== nextKey) {
       const hasDraft = !!(selectedKeys.length || note)
-      if (hasDraft) drafts.current.set(currentKey, { keys: selectedKeys, note })
+      if (hasDraft) drafts.current.set(currentKey, { keys: selectedKeys, note, reasons })
       else drafts.current.delete(currentKey)
       const saved = drafts.current.get(nextKey)
+      setReasons(saved?.reasons ?? {})
       mark(saved?.keys ?? [])
       setNote(saved?.note ?? '')
       if (saved) setPrevious(null)
@@ -361,10 +365,10 @@ export function ReviewPage({
   const offered = visible.filter(
     ({ round: r, state: what }) =>
       (!markedOnly || selectedKeys.includes(r.key)) &&
-      (state === 'All' || state === what) &&
+      (state === 'All' || state === (operator ? operatorStatus(r) : what)) &&
       (inv === 'All' || r.inventory === inv),
   )
-  const sorting = order === 'distance' && !s.center ? 'date' : order
+  const sorting = order === 'distance' && (operator || !s.center) ? 'date' : order
   const filtered = arrange(game ? offered.filter((e) => gameKey(e.round) === game) : offered, sorting, s.center)
   // Zero means the first page. The first page depends on the games left after filtering.
   const visibleRounds = limit || nextPage(filtered, sorting, 0, pageSize())
@@ -372,14 +376,25 @@ export function ReviewPage({
   function toggle(key: string) {
     const removing = selectedKeys.includes(key)
     if (removing && selectedKeys.length === 1) setMarkedOnly(false)
+    if (operator || Object.hasOwn(reasons, key)) {
+      const next = { ...reasons }
+      if (removing) delete next[key]
+      else {
+        const groupReason = local && group?.label.startsWith('Operator near ') ? 'Operator · 5 m circle' : group?.label
+        next[key] = groupReason ?? (inv !== 'All' ? labels[inv as Round['inventory']] :
+          state !== 'All' ? 'Operator · ' + state : 'Operator review')
+      }
+      setReasons(next)
+    }
     mark(removing ? selectedKeys.filter((k) => k !== key) : [...selectedKeys, key])
   }
   // Print and the editor share this analysis. Switching a visible layer, marking a row or
   // typing a note should not rebuild it.
+  const operatorBrief = operator || (marked.length > 0 && marked.every(e => Object.hasOwn(reasons, e.round.key)))
   const briefSummary = useMemo(() => (
     <BriefSummary s={s} f={f} team={team} event={event} local={local} span={range} focus={focus}
-      periods={periods} topic={topic} finding={findings[topic]} warnings={warningText} />
-  ), [s, f, team, event, local, range, focus, periods, topic, findings, warningText, places])
+      operator={operatorBrief ? spots : undefined} periods={periods} topic={topic} finding={findings[topic]} warnings={warningText} />
+  ), [s, f, team, event, local, range, focus, periods, topic, findings, warningText, places, operatorBrief, spots])
   function removeMark(key: string, button: HTMLButtonElement, index: number) {
     const body = button.closest('dialog')
     toggle(key)
@@ -392,7 +407,8 @@ export function ReviewPage({
   const props = { s, f, inspect, local, looks }
   const excluded = Object.entries(
     scope.rows.reduce<Record<string, number>>((out, e) => {
-      if (e.state === 'Excluded') out[e.reason] = (out[e.reason] ?? 0) + 1
+      const reason = operator ? operatorIssue(e.round) : e.state === 'Excluded' ? e.reason : ''
+      if (reason) out[reason] = (out[reason] ?? 0) + 1
       return out
     }, {}),
   )
@@ -572,15 +588,13 @@ export function ReviewPage({
               </button>
             )}
             <Select
-              name="Evidence type"
+              name={operator ? 'Elimination status' : 'Evidence type'}
               value={state}
               options={[
-                ['All', 'All origins'],
-                ...uniq(
-                  visible
-                    .map((e) => e.state)
-                    .concat(state === 'All' ? [] : [state as (typeof s.rows)[number]['state']]),
-                ).map((x) => [x, x === 'Inside area' ? 'Within 5 m' : x === 'Elsewhere' ? 'Beyond 5 m' : x] as [string, string]),
+                ['All', operator ? 'All weapon records' : 'All origins'],
+                ...uniq([...visible.map(e => operator ? operatorStatus(e.round) : e.state),
+                  ...(state === 'All' ? [] : [state])]).map((x) =>
+                  [x, x === 'Inside area' ? 'Within 5 m' : x === 'Elsewhere' ? 'Beyond 5 m' : x] as [string, string]),
               ]}
               onChange={(v) => {
                 setState(v)
@@ -600,7 +614,7 @@ export function ReviewPage({
             <Select
               name="Sort rounds"
               value={sorting}
-              options={orders.filter(([key]) => key !== 'distance' || s.center)}
+              options={orders.filter(([key]) => key !== 'distance' || (!operator && s.center))}
               onChange={(v) => {
                 setOrder(v as Order)
                 setLimit(0)
@@ -625,14 +639,16 @@ export function ReviewPage({
             )}
           </div>
         </div>
-        <GameStrip s={s} shown={offered} game={game} choose={(key) => { setGame(key); setLimit(0) }} />
+        <GameStrip operator={operator} s={s} shown={offered} game={game} choose={(key) => { setGame(key); setLimit(0) }} />
         {excluded.length > 0 && (
           <div className="exclusions">
             Excluded from coverage, {excluded.map(([k, v]) => k.replaceAll(' · ', ', ') + ' (' + v + ')').join(', ')}
           </div>
         )}
         <RoundDeck
-          key={JSON.stringify([game, state, inv, period, group?.label, timeBand, sorting, markedOnly, f.map, f.side, f.agent])}
+          key={JSON.stringify([operator, game, state, inv, period, group?.label, timeBand, sorting, markedOnly, f.map, f.side, f.agent])}
+          operator={operator}
+          use={spots}
           rows={filtered}
           s={s}
           local={local}
@@ -1057,11 +1073,13 @@ export function ReviewPage({
           ) : (
             <>
               {briefSummary}
-              <BriefRounds local={local} marked={marked} plan={plan} remove={removeMark} />
+              <BriefRounds operator={operatorBrief} reasons={reasons} local={local} marked={marked} plan={plan} remove={removeMark} />
               <label className="note">
                 Coach note
                 <textarea
                   maxLength={700}
+                  spellCheck={false}
+                  autoComplete="off"
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   placeholder="What should the team review?"
@@ -1078,7 +1096,7 @@ export function ReviewPage({
       <article data-testid="print">
         <h1>shift.gg review brief</h1>
         {briefSummary}
-        <BriefRounds local={local} marked={marked} plan={plan} />
+        <BriefRounds operator={operatorBrief} reasons={reasons} local={local} marked={marked} plan={plan} />
         {note && (
           <section className="briefNote">
             <h3>Coach note</h3>
