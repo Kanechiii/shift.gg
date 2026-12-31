@@ -55,6 +55,7 @@ import { TeamOverview } from './Overview'
 import { Habits, type HabitView } from './Habits'
 import { findHabits } from './patterns'
 import { arrange, GameStrip, inventoryLabels, nextPage, operatorStatus, orders, RoundDeck, type Order } from './Rounds'
+import { TacticalLinks } from './TacticalLinks'
 import { JumpMenu } from './JumpMenu'
 
 const viewIcons = { Team: ChartNoAxesCombined, Habits: Repeat2, Utility: Layers3, Operator: Crosshair, Compare: GitCompareArrows }
@@ -662,6 +663,9 @@ export function ReviewPage({
         </>
       )}
       {(mode === 'Utility' || mode === 'Compare') && (
+        <TacticalLinks key={draftKey(f)} s={s} f={f} periods={periods} team={team} local={local} open={inspectGroup} />
+      )}
+      {(mode === 'Utility' || mode === 'Compare') && (
         <ReviewQuestions
           topic={topic}
           choose={setTopic}
@@ -913,6 +917,9 @@ export function ReviewPage({
                   go: () => jump('#reviewDetails'),
                 },
               ]),
+              ...(mode === 'Utility' || mode === 'Compare' ? [
+                { label: 'Tactical connections', icon: GitCompareArrows, go: () => jump('#tacticalLinks') },
+              ] : []),
               ...modes.map((name, i) => ({
                 label: headings[name],
                 icon: viewIcons[name],

@@ -94,6 +94,7 @@ web/src/Heatmap.tsx
 web/src/Insights.tsx
 web/src/JumpMenu.tsx
 web/src/Lineups.tsx
+web/src/LinkedRounds.tsx
 web/src/Loading.tsx
 web/src/OperatorUse.tsx
 web/src/Overview.tsx
@@ -102,6 +103,8 @@ web/src/Plot.tsx
 web/src/Review.tsx
 web/src/Rounds.tsx
 web/src/Samples.tsx
+web/src/SelfScout.tsx
+web/src/TacticalLinks.tsx
 web/src/TeammateLayer.tsx
 web/src/ThemeToggle.tsx
 web/src/WinChart.tsx
@@ -114,6 +117,9 @@ web/src/brief.test.ts
 web/src/cards.css
 web/src/coaching.css
 web/src/coaching.test.ts
+web/src/connections.css
+web/src/connections.test.ts
+web/src/connections.ts
 web/src/contrast.test.ts
 web/src/contrast.ts
 web/src/cover.webp
@@ -135,6 +141,9 @@ web/src/glass.css
 web/src/ground.css
 web/src/habits.css
 web/src/heatmap.css
+web/src/linkedEvents.test.ts
+web/src/linkedEvents.ts
+web/src/linkedRounds.css
 web/src/loading.css
 web/src/local.ts
 web/src/main.tsx
@@ -153,6 +162,8 @@ web/src/places.test.ts
 web/src/places.ts
 web/src/players.webp
 web/src/portraits.webp
+web/src/predictability.test.ts
+web/src/predictability.ts
 web/src/questions.ts
 web/src/reference.test.ts
 web/src/reflow.ts
@@ -162,6 +173,7 @@ web/src/schema.test.ts
 web/src/scouting.css
 web/src/scouting.test.ts
 web/src/scouting.ts
+web/src/selfScout.css
 web/src/style.css
 web/src/tactical.css
 web/src/teammates.css
@@ -174,6 +186,7 @@ web/src/zones.ts
 web/tests/access.spec.ts
 web/tests/ask.ts
 web/tests/coaching.spec.ts
+web/tests/connections.spec.ts
 web/tests/density.spec.ts
 web/tests/design.spec.ts
 web/tests/details.spec.ts
@@ -196,6 +209,7 @@ web/tests/rendering.spec.ts
 web/tests/review.spec.ts
 web/tests/rounds.spec.ts
 web/tests/scouting.spec.ts
+web/tests/self-scout.spec.ts
 web/tests/shell.spec.ts
 web/tests/tactical.spec.ts
 web/tests/teammates.spec.ts

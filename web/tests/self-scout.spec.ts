@@ -1,0 +1,51 @@
+import { expect, test } from '@playwright/test'
+
+test('self-scout keeps its fixed area while opening earlier repeats and latest exceptions', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Self-scout', exact: true }).click()
+  const scout = page.getByRole('region', { name: 'Self-scout evidence' })
+  await expect(scout).toContainText('near Site A')
+  await expect(scout).toContainText('21 of 30')
+  await expect(scout).toContainText('3 of 10')
+  await expect(scout).toContainText('−40 pp')
+  await expect(scout).toContainText('below the earlier range of 60–80%')
+  await expect(scout).toContainText('3 of 3 earlier games')
+  await expect(scout).toContainText('65–75%')
+  await expect(scout.locator('.scoutRounds i')).toHaveCount(44)
+  await scout.getByRole('button', { name: 'Earlier, 21 repeats' }).press('Enter')
+  const count = page.getByTestId('evidence-count')
+  await expect(count).toHaveText('21 rounds')
+  await expect(page.getByLabel(/Mark round .*Cast origin Inside area/)).toHaveCount(21)
+  await scout.getByRole('button', { name: 'Latest, 7 exceptions' }).click()
+  await expect(count).toHaveText('7 rounds')
+  for (const n of [15, 16, 17, 18, 19, 20, 21]) {
+    await expect(page.getByLabel('Mark round ' + n + ' 2026-11-16')).toBeVisible()
+  }
+  await expect(scout).toContainText('21 of 30')
+  await scout.getByRole('button', { name: /Review Nov 6, 2026/ }).click()
+  await expect(count).toHaveText('11 rounds')
+  await expect(page.getByLabel(/Mark round .*2026-11-06/)).toHaveCount(11)
+})
+
+test('phone comparison explains unavailable origins and suppresses a manual area finding', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 780 })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Compare', exact: true }).click()
+  const tab = page.getByRole('button', { name: 'Self-scout', exact: true })
+  await tab.click()
+  const scout = page.getByRole('region', { name: 'Self-scout evidence' })
+  await scout.getByText('How to read this', { exact: true }).click()
+  await expect(scout).toContainText('40 of 44 rounds')
+  await expect(scout).toContainText('earlier games set the centre')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
+  expect(await page.locator('.connections').evaluate(el => {
+    const box = el.getBoundingClientRect()
+    return el.scrollWidth <= el.clientWidth && box.left >= 0 && box.right <= innerWidth
+  })).toBe(true)
+  await page.getByRole('button', { name: 'Utility', exact: true }).click()
+  await page.locator('.arena .castTarget').first().press('Enter')
+  await tab.click()
+  await expect(scout).toContainText('Restore the automatic area')
+  await expect(scout).not.toContainText('%')
+  await expect(scout.getByRole('button')).toHaveCount(0)
+})

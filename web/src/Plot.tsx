@@ -320,6 +320,43 @@ export function Plot({
   const pins = !heat && !precise && face >= 0 ? groupPins(visible, size * 2.55, timingFocus) : null
   const group = hover && pins?.get(hover)
   const { anchor, preview } = useCastPreview(pins && zoom === 1 ? hover : null)
+  // A keyboard preview can add several lines below the map. On pointerdown,
+  // blur would remove those lines before the intended button receives its click.
+  useLayoutEffect(() => {
+    const root = frame.current
+    if (!root) return
+    let held: HTMLElement | null = null
+    let timer = 0
+    function release() {
+      window.clearTimeout(timer)
+      held?.style.removeProperty('min-height')
+      held = null
+    }
+    function hold(event: globalThis.PointerEvent) {
+      if (!event.isPrimary) return
+      release()
+      const tip = root?.querySelector('.mapGuide .tooltip:not([data-floating])')
+      const bar = tip?.closest<HTMLElement>('.mapBar')
+      if (bar && event.target instanceof Node && !root?.contains(event.target)) {
+        held = bar
+        bar.style.minHeight = bar.getBoundingClientRect().height + 'px'
+      }
+    }
+    function finish(event: globalThis.PointerEvent) {
+      if (event.isPrimary && held) timer = window.setTimeout(release, 0)
+    }
+    document.addEventListener('pointerdown', hold, true)
+    document.addEventListener('pointerup', finish, true)
+    document.addEventListener('pointercancel', release, true)
+    window.addEventListener('blur', release)
+    return () => {
+      release()
+      document.removeEventListener('pointerdown', hold, true)
+      document.removeEventListener('pointerup', finish, true)
+      document.removeEventListener('pointercancel', release, true)
+      window.removeEventListener('blur', release)
+    }
+  }, [])
   const plot = (
     <div className={local ? 'plot metricGrid' : 'plot'}>
       <svg
