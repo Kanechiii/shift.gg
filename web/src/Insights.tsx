@@ -1,4 +1,4 @@
-import { useId, useRef, useState, type CSSProperties } from 'react'
+import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { flushSync } from 'react-dom'
 import { Fold } from './Fold'
 import { glide } from './reflow'
@@ -147,6 +147,15 @@ export function ReviewQuestions({
   const id = useId()
   const deck = useRef<HTMLDivElement>(null)
   const [label, cards] = topicDecks.find(([, list]) => list.includes(topic))!
+  // Reveal a restored card in a horizontal phone deck without scrolling the page.
+  useLayoutEffect(() => {
+    const row = deck.current
+    if (!row || row.scrollWidth <= row.clientWidth) return
+    const card = row.querySelector<HTMLElement>('[data-open]')
+    if (!card) return
+    row.scrollLeft = card.getBoundingClientRect().left - row.getBoundingClientRect().left
+      + row.scrollLeft - (row.clientWidth - card.offsetWidth) / 2
+  }, [label])
   function turn(key: Topic, show: boolean) {
     // The pressed side turns away. Move the keyboard to the side that faces the reader
     // within this event, since a late frame could take focus from the reader's next step.

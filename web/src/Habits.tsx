@@ -16,6 +16,7 @@ import { circleLabel, usePlaces } from './places'
 // Eight rows match the height of the open habit. A phone shows five so the detail stays close.
 const firstHabits = () => (matchMedia('(max-width: 900px)').matches ? 5 : 8)
 export type HabitView = { side: Side; map: string; key: string; all: boolean }
+type OpenHabit = (f: Filters, rounds: boolean, latestState?: 'Inside area' | 'Elsewhere') => void
 
 function Portrait({ f, looks }: { f: Filters; looks?: Map<string, number> }) {
   const look = looks?.get(f.agent)
@@ -67,7 +68,7 @@ export function Habits({ review, base, looks, view, setView, chooseTeam, open }:
   view: HabitView
   setView: (view: HabitView) => void
   chooseTeam: (team: string) => void
-  open: (f: Filters, rounds: boolean) => void
+  open: OpenHabit
 }) {
   const local = review.source === 'local'
   const places = usePlaces()
@@ -171,11 +172,14 @@ export function Habits({ review, base, looks, view, setView, chooseTeam, open }:
 function HabitDetail({ h, local, open, panel }: {
   h: Habit
   local: boolean
-  open: (f: Filters, rounds: boolean) => void
+  open: OpenHabit
   panel: RefObject<HTMLElement | null>
 }) {
   const { s, f, window: main, change, periods } = h
   const { facing, running } = advice(h)
+  const latestState = change === 'below' ? 'Elsewhere' : 'Inside area'
+  const latestCount = change && periods
+    ? periods.latest.rows.filter(e => e.state === latestState).length : 0
   return (
     <section className="card habitDetail" aria-label="Selected habit" ref={panel}>
       <div className="habitText">
@@ -218,8 +222,14 @@ function HabitDetail({ h, local, open, panel }: {
         <div><h3>If it is your team</h3><p>{running}</p></div>
       </div>
       <div className="habitActions">
-        <button className="action" onClick={() => open(f, true)}>
-          <ScanSearch size={16} />Watch the {s.hits} {s.hits === 1 ? 'round' : 'rounds'}
+        {latestCount > 0 && (
+          <button className="action" onClick={() => open(f, true, latestState)}>
+            <ScanSearch size={16} />Latest game, {latestCount} {latestCount === 1 ? 'round' : 'rounds'}{' '}
+            {latestState === 'Elsewhere' ? 'outside' : 'within'} 5 m
+          </button>
+        )}
+        <button className={latestCount ? 'matches' : 'action'} onClick={() => open(f, true)}>
+          <ScanSearch size={16} />Watch the {s.hits} {s.hits === 1 ? 'round' : 'rounds'} within 5 m
         </button>
         <button className="matches" onClick={() => open(f, false)}>
           <Layers3 size={16} />Open in Utility
