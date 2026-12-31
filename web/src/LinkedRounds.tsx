@@ -23,7 +23,7 @@ function Track({ event, map, local, max, ability }: {
   const crossesBand = Math.floor(Number(second.toFixed(3)) / 10) > Math.floor(second / 10)
   return (
     <span className="linkedTrack" data-clock={cast ? 'round' : 'buy'}>
-      <span>{title(agent)} · {cast ? title(ability) : 'Operator'} · {place}</span>
+      <span>{title(agent)} {cast ? title(ability) : 'Operator'}, {place}</span>
       <span><b>{crossesBand && '<'}{seconds.format(second)} s</b> from {cast ? 'round start' : 'buy end'}</span>
       <span className="linkedAxis" aria-hidden="true"><i style={{ width: second / max * 100 + '%' }} /></span>
     </span>
@@ -50,7 +50,7 @@ export function LinkedRounds({ rows, local, open }: {
           <button aria-label="Previous linked rounds" disabled={!current} onClick={() => setIndex(current - 1)}>
             <ChevronLeft size={16} />
           </button>
-          <span aria-live="polite">{current + 1} / {pages}</span>
+          <span aria-live="polite">{current + 1} of {pages}</span>
           <button aria-label="Next linked rounds" disabled={current === pages - 1} onClick={() => setIndex(current + 1)}>
             <ChevronRight size={16} />
           </button>
@@ -63,12 +63,12 @@ export function LinkedRounds({ rows, local, open }: {
         </> : 'No readable weapon data.'} Separate clocks, 0–{max} s.</p>
         {events.slice(start, start + pageSize).map(({ row, cast, shots }) => {
           const { round, suffix } = row
-          const label = 'Round ' + round.number + ' · ' + date(round.date, true) + suffix
+          const label = 'Round ' + round.number + ', ' + date(round.date, true) + suffix
           return (
             <button key={round.key} className="linkedRound" onClick={() => open({ label, rows: [row] })}>
               <span className="linkedRoundHead">
                 <strong><span className="srOnly">Review linked round </span><span aria-hidden="true">R</span>{round.number}
-                  {' · '}{date(round.date)}{suffix}</strong>
+                  {', '}{date(round.date)}{suffix}</strong>
                 <span>{inventory[round.inventory]} at buy end</span>
                 <ChevronRight size={15} aria-hidden="true" />
               </span>

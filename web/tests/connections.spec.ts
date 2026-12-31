@@ -48,6 +48,7 @@ test('the same connection is available in Compare and stays readable at phone wi
 
 test('connection timeline links each observed event and uses separate timing origins', async ({ page }) => {
   await page.goto('/')
+  await page.getByRole('button', { name: /^Jump to/ }).focus()
   await page.keyboard.press('Control+k')
   await page.getByRole('combobox', { name: 'Find a destination' }).fill('connections')
   await page.keyboard.press('Enter')

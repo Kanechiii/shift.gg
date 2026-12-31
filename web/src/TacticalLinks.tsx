@@ -26,7 +26,7 @@ function SplitChart({ area, span, slice, open }: {
   const reference = slice.without.located.length
   const diff = sample && reference
     ? 100 * (slice.with.hits.length / sample - slice.without.hits.length / reference) : null
-  const link = (label: string, rows: Evidence[]) => () => open({ label: time[span] + ' · ' + label, rows })
+  const link = (label: string, rows: Evidence[]) => () => open({ label: time[span] + ', ' + label, rows })
   const unknown = slice.unknown.located
   return (
     <section className="linkPeriod" role="group" aria-label={time[span] + ' split'}>
@@ -41,13 +41,13 @@ function SplitChart({ area, span, slice, open }: {
         const share = located.length ? Number((hits.length * 100 / located.length).toFixed(1)) + '%' : '—'
         return (
           <div className="linkSample" data-stock={key} key={key}>
-            <button className="linkShare" disabled={!hits.length} onClick={link(label + ' Operator · ' + area, hits)}
+            <button className="linkShare" disabled={!hits.length} onClick={link(label + ' Operator, ' + area, hits)}
               aria-label={label + ' inventory, ' + fraction + ' at ' + area}>
               <span>{label}</span><strong>{share}</strong>
               <span className="linkBar"><i style={{ width: located.length ? share : 0 }} /></span>
               <b>{located.length ? fraction : 'No sample'}</b>
             </button>
-            <button className="linkOther" disabled={!misses.length} onClick={link(label + ' Operator · Outside ' + area, misses)}
+            <button className="linkOther" disabled={!misses.length} onClick={link(label + ' Operator, Outside ' + area, misses)}
               aria-label={label + ' inventory, ' + misses.length + ' elsewhere'}>
               {misses.length} elsewhere
             </button>
@@ -55,7 +55,7 @@ function SplitChart({ area, span, slice, open }: {
         )
       })}
       <div className="linkCoverage">
-        {Math.min(sample, reference) < 10 && <b>Small sample · under 10 casts</b>}
+        {Math.min(sample, reference) < 10 && <b>Small sample (under 10 casts)</b>}
         {unknown.length > 0 && <button onClick={link('Unknown inventory', unknown)}>
           {unknown.length === 1 ? '1 unknown inventory' : unknown.length + ' unknown inventories'}
         </button>}
@@ -127,7 +127,7 @@ export function TacticalLinks(props: Context) {
       <div className="connectionHead">
         <div>
           <h2 tabIndex={-1} id="tacticalLinks"><Network size={18} />Tactical connections</h2>
-          <p>{team} · {title(f.map)} · {sideNames[f.side]} · {title(f.agent)} {title(f.ability)} · Patch {f.patch} · All selected games</p>
+          <p><b>{team}</b> on {title(f.map)} ({sideNames[f.side]}), {title(f.agent)} {title(f.ability)}. All selected games on patch {f.patch}.</p>
         </div>
         <button className="ghost" aria-expanded={expanded} aria-controls="connectionsBody"
           aria-label={(expanded ? 'Collapse' : 'Expand') + ' connections'} onClick={() => setExpanded(!expanded)}>

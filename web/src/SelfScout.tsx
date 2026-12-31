@@ -43,7 +43,7 @@ export function SelfScout({ s, f, periods, team, local, open }: Props) {
                 const text = count(rows.length, kind === 'repeats' ? 'repeat' : 'exception')
                 return (
                   <button key={kind} disabled={!rows.length} aria-label={label + ', ' + text}
-                    onClick={() => open({ label: label + ' · ' + text, rows })}>
+                    onClick={() => open({ label: label + ', ' + text, rows })}>
                     <i className="scoutKey" data-state={kind === 'repeats' ? 'Inside area' : 'Elsewhere'} />
                     {text}
                   </button>
@@ -52,7 +52,7 @@ export function SelfScout({ s, f, periods, team, local, open }: Props) {
             </div>
           ))}
         </div>
-        <p><strong>{changeLabel(periods.change)}</strong> · The latest share is {range
+        <p><strong>{changeLabel(periods.change)}</strong>. The latest share is {range
           ? range.position + ' the earlier range of ' + rangeLabel(range)
           : 'compared with one earlier game with located casts'}.</p>
         {warning && <p className="scoutWarning">{warning.reason}</p>}
@@ -65,13 +65,13 @@ export function SelfScout({ s, f, periods, team, local, open }: Props) {
             const name = gameLabel(match)
             const missing = rows.length - located
             return (
-              <button key={gameKey(match)} onClick={() => open({ label: 'Self-scout · ' + name, rows })}
+              <button key={gameKey(match)} onClick={() => open({ label: 'Self-scout, ' + name, rows })}
                 aria-label={'Review ' + name + ', ' + repeats.length + ' repeats in ' + located + ' located casts, ' + missing + ' unavailable'}>
                 <span>{date(match.date)}{match.suffix}</span>
                 <span className="scoutRounds" aria-hidden="true">
                   {rows.map(row => <i key={row.round.key} data-state={row.state} />)}
                 </span>
-                <b>{located ? repeats.length + ' / ' + located : '—'}</b>
+                <b>{located ? repeats.length + ' of ' + located : '—'}</b>
               </button>
             )
           })}
