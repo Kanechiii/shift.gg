@@ -1,0 +1,96 @@
+.pairMaps {
+  --pair-a: #65f0d5;
+  --pair-b: #ebc1ff;
+  --pair-ink: #0c192c;
+  margin-block: var(--sg-space-3);
+  font-size: var(--sg-type-evidence);
+}
+.pairTools, .pairTools > div, .pairLegend {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sg-space-2);
+}
+.pairTools { justify-content: space-between; margin-bottom: var(--sg-space-2); }
+.pairTools > div { gap: 4px; }
+.pairTools > div span { min-width: 4ch; text-align: center; font-variant-numeric: tabular-nums; }
+.pairMaps button {
+  min-width: 44px;
+  min-height: 44px;
+  padding-inline: 10px;
+  border: 1px solid var(--sg-border-strong);
+  border-radius: var(--sg-radius-control);
+  background: var(--sg-surface-2);
+  color: var(--sg-text);
+  font-weight: 640;
+}
+.pairMaps button:enabled:hover { border-color: var(--sg-interactive); }
+.pairTools button[aria-pressed=true] {
+  background: var(--sg-interactive);
+  color: var(--sg-on-interactive);
+}
+.pairFrames {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sg-space-3);
+}
+.pairFrames figure {
+  background: var(--pair-ink);
+  color: #fff;
+  margin: 0;
+  overflow: hidden;
+  border-radius: var(--sg-radius-control);
+}
+.pairFrames figcaption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 650;
+  border-bottom: 1px solid #2b4059;
+  padding: 8px 12px;
+}
+.pairFrames figcaption b {
+  background: var(--pair-a);
+  color: var(--pair-ink);
+  border-radius: 50%;
+  width: 23px;
+  height: 23px;
+  display: grid;
+  place-items: center;
+}
+.pairFrames figure + figure b { background: var(--pair-b); border-radius: 4px; }
+.pairFrames figcaption span { margin-left: auto; font-variant-numeric: tabular-nums; }
+.pairMaps svg.pairMap {
+  display: block;
+  width: 100%;
+  aspect-ratio: 100 / 62;
+  background: radial-gradient(ellipse at center, #254161, #0b1829);
+}
+.pairMap .ground path { fill: #213852; stroke: #7390b3; }
+.pairMap .ground .spotName { fill: #fff; stroke: #0a1c32ed; }
+.pairArea {
+  fill: #fff2;
+  stroke: white;
+  stroke-width: 2;
+  stroke-dasharray: 4 3;
+  filter: drop-shadow(0 1px 1px #000);
+}
+.pairMap [data-origin] {
+  color: var(--pair-a);
+  fill: currentColor;
+  filter: drop-shadow(0 2px 2px #071220);
+}
+.pairMap [data-origin=B] { color: var(--pair-b); }
+.pairMap [data-origin] :is(circle, rect) {
+  stroke: var(--pair-ink);
+  stroke-width: 1.7;
+  vector-effect: non-scaling-stroke;
+}
+.pairMap [data-origin] text { fill: var(--pair-ink); font-weight: 800; }
+.pairLegend { margin-top: 8px; color: var(--sg-text-secondary); }
+.pairLegend button { color: var(--sg-warning-text); background: var(--sg-warning-surface); }
+@media (max-width: 660px) {
+  .pairFrames { grid-template-columns: minmax(0, 1fr); gap: var(--sg-space-2); }
+  .pairTools > div, .pairTools > button { flex: 1 1 auto; }
+  .pairTools > div button:last-child { flex: 1 1 auto; }
+}
