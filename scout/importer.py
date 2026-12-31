@@ -230,21 +230,27 @@ class Kill:
     at: float
     operator: bool | None
     point: list[float] | None
+    victim_point: list[float] | None
+
+
+def _position(entity) -> list[float] | None:
+    state = entity.get('state')
+    game = state.get('game') if isinstance(state, dict) else None
+    return metres(game.get('position')) if isinstance(game, dict) else None
 
 
 def _kill(actor, target, at) -> Kill:
     """Read the weapon from this event's own change. Holding an Operator never proves a shot."""
-    delta, state = actor.get('stateDelta'), actor.get('state')
+    delta = actor.get('stateDelta')
     weapons = set()
     for scope in delta.values() if isinstance(delta, dict) else ():
         counts = scope.get('weaponKills') if isinstance(scope, dict) else None
         if isinstance(counts, dict):
             # More than one weapon in a single elimination is inconclusive.
             weapons.add(next(iter(counts)) if len(counts) == 1 else None)
-    game = state.get('game') if isinstance(state, dict) else None
-    point = metres(game.get('position')) if isinstance(game, dict) else None
     known = len(weapons) == 1 and None not in weapons
-    return Kill(actor.get('id'), target.get('id'), at, weapons == {'operator'} if known else None, point)
+    return Kill(actor.get('id'), target.get('id'), at, weapons == {'operator'} if known else None,
+                _position(actor), _position(target))
 
 
 def _operator_kills(kills, roster, start, end) -> list[dict] | None:
@@ -302,6 +308,28 @@ def _actors(team):
     if not isinstance(players, list):
         return set()
     return {p['id'] for p in players if isinstance(p, dict) and isinstance(p.get('id'), str) and p['id'].strip()}
+
+
+def _freeze_ground(team):
+    """Collect a complete lineup's squares without linking a player to a location."""
+    actors = _actors(team)
+    ground = Tracks()
+    if len(actors) == 5 and len(team['players']) == 5:
+        for player in team['players']:
+            if player.get('alive', True) is True:
+                ground.add(metres(player.get('position')))
+    return actors, ground
+
+
+def _round_ground(tracks, times, tid, roster, opponent):
+    actors, ground = times['ground'][tid]
+    if actors == roster.keys():
+        tracks.include(ground)
+    for kill in times['kills']:
+        if (kill.shooter in roster and kill.victim in opponent
+                and times['freeze'] <= kill.at <= times['end']):
+            tracks.add(kill.point)
+            tracks.add(kill.victim_point)
 
 
 def _roster(team):
@@ -364,12 +392,11 @@ def team_results(teams, rounds, selected):
 
 
 class Session:
-    def __init__(self, entry: Entry, number: int, supplement, tracks: Tracks):
+    def __init__(self, entry: Entry, number: int, supplement):
         self.entry = entry
         self.number = number
         self.games = {gid: name for (n, gid), name in entry.games.items() if n == number}
         self.supplement = supplement
-        self.tracks = tracks
         # An incomplete event can omit either ID. It must still end the previous active window.
         self.active: tuple[str | None, str | None] | None = None
         self.valid = False
@@ -383,6 +410,10 @@ class Session:
     def team_ids(self, gid):
         return {self.entry.team_id, self.entry.opponents[self.number, gid]}
 
+    def _matches_index(self, gid, game):
+        return (self.games[gid] == (game.get('map') or {}).get('name')
+                and self.entry.patch == (game.get('titleVersion') or {}).get('name'))
+
     def add(self, e, at):
         self.started = True
         if not self.games:
@@ -391,7 +422,6 @@ class Session:
             if e['id'] in self.event_ids:
                 raise ValueError('Duplicate event in session')
             self.event_ids.add(e['id'])
-        self.tracks.event(self.active[0] if self.active else None, e)
         kind = e['type']
         actor = (e.get('actor') or {}).get('id')
         target = (e.get('target') or {}).get('id')
@@ -418,6 +448,7 @@ class Session:
                 window.pop('inventory', None)
                 window.pop('loadouts', None)
                 window.pop('holders', None)
+                window.pop('ground', None)
         if kind in ('game-started-round', 'game-ended-round', 'game-!started-round', 'game-!ended-round'):
             key = actor, target
             if kind == 'game-!started-round':
@@ -467,6 +498,7 @@ class Session:
                 self.finals[gid] = game
             elif (self.valid and kind == 'round-ended-freezetime' and self.active == (gid, actor)
                   and game.get('started') is True and game.get('finished') is False
+                  and self._matches_index(gid, game)
                   and _team_pair(game.get('teams'), self.team_ids(gid))
                   and _live_round(game.get('segments'), actor)):
                 window = self.times[gid, actor]
@@ -474,6 +506,7 @@ class Session:
                 if window.setdefault('freeze', at) != at:
                     window['freeze'] = None
                 for team in game['teams']:
+                    window.setdefault('ground', {})[team['id']] = _freeze_ground(team)
                     observed = window.setdefault('inventory', {}).setdefault(team['id'], set())
                     observed.add(status(team))
                     window.setdefault('holders', {}).setdefault(team['id'], set()).add(carriers(team))
@@ -489,9 +522,7 @@ class Session:
         series = entry.series
         for gid, g in self.finals.items():
             expected_map = self.games[gid]
-            if (gid in self.rolled or gid in self.unfinished
-                    or expected_map != (g.get('map') or {}).get('name')
-                    or entry.patch != (g.get('titleVersion') or {}).get('name')):
+            if gid in self.rolled or gid in self.unfinished or not self._matches_index(gid, g):
                 continue
             rounds = _completed_rounds(g, self.team_ids(gid), review)
             if not rounds:
@@ -509,11 +540,15 @@ class Session:
             # Resolve both perspectives from this exact final state, in the same streaming pass.
             left, right = g['teams']
             ambiguous = _actors(left) & _actors(right)
+            # Reused game IDs in other sessions must never contribute to this game.
+            tracks = Tracks()
+            rosters = {t['id']: {} if ambiguous else _roster(t) for t in g['teams']}
             for t in g['teams']:
                 tid = t['id']
                 primary = tid == entry.team_id
                 team_name = entry.team if primary else entry.opponent_names[session, gid]
-                roster = {} if ambiguous else _roster(t)
+                roster = rosters[tid]
+                opponent = rosters[right['id'] if t is left else left['id']]
                 agents = list(roster.values())
                 results = team_results(g['teams'], rounds, t)
                 mapped = False
@@ -549,6 +584,7 @@ class Session:
                         review.warn(Diagnostic.SHOTS)
                     seen = []
                     if valid and roster:
+                        _round_ground(tracks, times, tid, roster, opponent)
                         for cast in times['casts']:
                             _, actor, ability, at = cast
                             if (actor not in roster or not isinstance(ability, str) or not ability
@@ -557,6 +593,7 @@ class Session:
                             origin = _joined(self.supplement, gid, cast)
                             mapped |= origin is not None
                             point = origin.point if origin is not None else None
+                            tracks.add(point)
                             seen.append(dict(agent=roster[actor], ability=ability, second=at - times['start'],
                                              quality='ok' if point is not None else None, point=point))
                     casts = points(seen)
@@ -575,12 +612,11 @@ class Session:
                     for row in game_rows:
                         row['issue'] = row['issue'] or SUPPLEMENT
                 (review.rounds if primary else review.opponents).extend(game_rows)
-                if primary and game_rows:
-                    merge(review.floors, expected_map, self.tracks, gid)
+            merge(review.floors, expected_map, tracks)
 
 
-def _sessions(path, entry, supplement, tracks):
-    session = Session(entry, 1, supplement, tracks)
+def _sessions(path, entry, supplement):
+    session = Session(entry, 1, supplement)
     last = 0
     for envelope in stream(path, event_feed=True):
         if str(envelope['seriesId']) != entry.series:
@@ -596,12 +632,12 @@ def _sessions(path, entry, supplement, tracks):
         for e in events:
             if e['type'] == 'grid-started-feed' and session.started:
                 yield session
-                session = Session(entry, session.number + 1, supplement, tracks)
+                session = Session(entry, session.number + 1, supplement)
             session.add(e, at)
     yield session
 
 
-def _read_supplement(root, entry, tracks):
+def _read_supplement(root, entry):
     supplement = {}
     if not entry.supplement:
         return supplement
@@ -609,7 +645,6 @@ def _read_supplement(root, entry, tracks):
     if extra.exists():
         games = {gid for _, gid in entry.games}
         for row in stream(extra):
-            tracks.cast(row)
             if row.get('in_grid') is True and row.get('grid_event_id') and row.get('game_id') in games:
                 origin = _origin(row)
                 if origin is not None:
@@ -618,14 +653,14 @@ def _read_supplement(root, entry, tracks):
     return supplement
 
 
-def _resolve_sessions(path, entry, supplement, tracks):
+def _resolve_sessions(path, entry, supplement):
     # The supplement has no session number. Only defer sessions sharing a game
     # ID so a single observation cannot be credited to two identical casts.
     counts = Counter(gid for _, gid in entry.games)
     repeated = {gid for gid, count in counts.items() if count > 1}
     pending = []
     seen = set()
-    for session in _sessions(path, entry, supplement, tracks):
+    for session in _sessions(path, entry, supplement):
         if not session.valid or not supplement or repeated.isdisjoint(session.games):
             yield session
             continue
@@ -649,11 +684,10 @@ def _load_selected(root: Path, entries: list[Entry]) -> Review:
         require_period()
         try:
             path = data_path(root, f'val/events_{entry.series}_grid.jsonl.zst')
-            tracks = Tracks()
-            supplement = _read_supplement(root, entry, tracks)
+            supplement = _read_supplement(root, entry)
             first = len(review.rounds)
             found = False
-            for session in _resolve_sessions(path, entry, supplement, tracks):
+            for session in _resolve_sessions(path, entry, supplement):
                 if session.games:
                     found |= session.valid
                     session.finish(review)

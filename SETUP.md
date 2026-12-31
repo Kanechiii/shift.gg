@@ -183,9 +183,9 @@ Only registered team members with their own copy of the organizer's data can use
 
 Choose **File → Open match data…** and select the folder that contains `val` and `meta`. Pick the matches as usual. **File → Fictional example** goes back. The app asks before it discards marks or a note, and it forgets the folder when it closes.
 
-Match maps show an outline drawn from where players of both teams were recorded. It uses no Riot map art. One game gives a rough shape and more games fill the gaps. A gap means nobody was recorded there. Choose **Name this spot** under the map to name the marked area once. Habits, Operator, Round evidence and the printed brief then use that name in every later match on the map.
+The optional outline uses observations from both teams in the selected games. It estimates coverage only. Orientation is unverified and gaps can reflect missing observations. No game artwork is included.
 
-Names stay in one file on your computer, and never in the match folder or this repository: `%APPDATA%\shift.gg\places.json` on Windows, `~/Library/Application Support/shift.gg/places.json` on macOS and `~/.config/shift.gg/places.json` on Linux. The file holds the map, the name and a position rounded to a metre. Delete it to remove every name.
+Choose **Name this spot** to label an area for this review. The closest label within 8 m can describe a location. The 5 m evidence circle still uses its own centre. Names stay in browser memory and disappear when you reload, close the review or load another sample. Keep all local output private.
 
 This access ends on February 3, 2027 at 23:00 UTC, the cutoff in [period.py](scout/period.py). After that the app explains that match data is closed. The fictional example keeps working.
 
@@ -213,6 +213,25 @@ The **Desktop packages** workflow does the same on Windows, both Mac types and L
 2. Open each package on a real computer. Automated checks do not cover security warnings or printing to paper.
 3. Decide on signing. Windows needs a code signing certificate. macOS needs an Apple Developer account for [signing and notarization](https://developer.apple.com/developer-id/).
 4. Finish [the release review](#before-public-release) and get approval before sharing a download.
+
+## Browser demo
+
+The browser demo is the same fictional page as **shift.gg Demo**, on GitHub Pages. Nobody has to install anything. It has no import, holds no match data and cannot send or request anything. Marks and notes disappear when the tab closes.
+
+To check it first, build the page and prepare the hosted copy. This publishes nothing.
+
+```sh
+npm --prefix web run build
+python -m tools.web_demo
+```
+
+Open `build/site/index.html` in a browser. To put it online after [the release review](#before-public-release):
+
+1. In the repository on GitHub, open **Settings → Pages**. Under **Build and deployment**, set **Source** to **GitHub Actions**. This is needed once.
+2. Open **Actions → Browser demo → Run workflow** on `main`. It runs every fictional check, then publishes. It never starts by itself.
+3. Open the address shown on the finished run in a private window. Confirm **Fictional data** and try **Pair examples**.
+
+Run the workflow again to update the page. To take it down, open **Settings → Pages** and choose **Unpublish site**. Keep it online until judging ends, on February 3, 2027 at 3:00 pm Pacific.
 
 ## Before public release
 
@@ -252,7 +271,7 @@ Additional offline Chromium checks at 320 and 390 px verified keyboard navigatio
 
 ## Still to check
 
-- Operator carriers, elimination positions and weapons are tested on generated files only. An authorized teammate must run `tools/verify.py --reference` once. Its last private check covers them and reports only pass or fail.
+- Operator carriers, elimination positions and weapons are tested on generated files only. An authorized teammate must run `tools/verify.py --reference` once. Separate private checks cover those events and map outlines. Each reports only pass or fail.
 - Partial snapshots leave inventory unknown in the fictional test. Coverage on licensed feeds remains unverified for this revision.
 - Interactive PyCharm startup on Windows, physical phones, screen readers, Firefox and Safari still need hands-on checks.
 - Give a teammate the standalone fictional build and ask them to find a change in Meridian defense without guidance. Have them explain the counterexample, unknown inventory and small sample, then print a brief with two marked rounds and a note. Record the build, device, browser and any step that required help.

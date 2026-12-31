@@ -5,33 +5,38 @@ import type { XY } from './model'
 export type Footprint = { map: string; games: number; positions: number; cells: number[] }
 export type Outline = { path: string; area: number; steps: XY[] }
 
-// The game measures X forwards and Y to the right, seen from above. Drawing X up and Y to the
-// right keeps the map from appearing mirrored. The fictional diagrams already use screen axes.
+// All local layers share this convention. Its alignment with game maps remains unverified.
 export const toScreen = ([x, y]: XY, local: boolean): XY => (local ? [y, 0 - x] : [x, y])
+
+// scout/floor.py floors positions strictly between -500 m and +500 m.
+const limit = 500
+export const isCellAxis = (v: unknown): v is number =>
+  typeof v === 'number' && Number.isInteger(v) && v >= -limit && v < limit
 
 const step = 0.5
 const pad = 8
+// Keep work on the UI thread bounded. Each raster buffer uses at most 4 MiB.
+const maxCells = 32_768
+const maxSamples = 1_048_576
 // Less ground than this is a few footprints, not a map.
 export const minimumArea = 600
 
-// Distance to the third nearest square. Busy ground needs small discs, so walls stay open.
-// A square with nothing around it is a stray reading and gets no disc.
-function reaches(cells: XY[]) {
-  const buckets = new Map<string, XY[]>()
-  const key = (x: number, y: number) => Math.floor(x / 6) + ',' + Math.floor(y / 6)
-  for (const cell of cells) {
-    const k = key(...cell)
-    const list = buckets.get(k)
-    if (list) list.push(cell)
-    else buckets.set(k, [cell])
+// Whole-metre squares share one ordered neighbourhood. Pad each column so a lookup
+// beyond one edge cannot wrap to the other. Stop searching at the third distinct hit.
+const radius = 6
+const cellId = (x: number, y: number) => x * (2 * limit + 2 * radius) + y
+const neighbours: { offset: number; distance: number }[] = []
+for (let x = -radius; x <= radius; x++) for (let y = -radius; y <= radius; y++) {
+  const distance = Math.hypot(x, y)
+  if (distance > 0 && distance <= radius) neighbours.push({ offset: cellId(x, y), distance })
+}
+neighbours.sort((a, b) => a.distance - b.distance)
+function reachAt(id: number, cells: Map<number, XY>) {
+  let hits = 0
+  for (const { offset, distance } of neighbours) {
+    if (cells.has(id + offset) && ++hits === 3) return Math.min(3, Math.max(1.3, distance * 0.75))
   }
-  return cells.map(([x, y]) => {
-    const near: number[] = []
-    for (const dx of [-6, 0, 6]) for (const dy of [-6, 0, 6])
-      for (const [a, b] of buckets.get(key(x + dx, y + dy)) ?? []) near.push(Math.hypot(a - x, b - y))
-    const third = near.sort((a, b) => a - b)[3]
-    return third === undefined || third > 6 ? 0 : Math.min(3, Math.max(1.3, third * 0.75))
-  })
+  return 0
 }
 
 function blur(field: Float32Array, columns: number, rows: number) {
@@ -60,8 +65,10 @@ function rings(field: Float32Array, columns: number, rows: number) {
   }
   for (let r = 0; r < rows - 1; r++) {
     for (let c = 0; c < columns - 1; c++) {
-      const inside = [at(c, r), at(c + 1, r), at(c + 1, r + 1), at(c, r + 1)].map((v) => v >= 0.5)
-      if (inside.every((v) => v === inside[0])) continue
+      const a = at(c, r) >= 0.5, b = at(c + 1, r) >= 0.5
+      const d = at(c, r + 1) >= 0.5, e = at(c + 1, r + 1) >= 0.5
+      if (a === b && a === d && a === e) continue
+      const inside = [a, b, e, d]
       const edges = [() => across(c, r), () => down(c + 1, r), () => across(c, r + 1), () => down(c, r)]
       // Leaving covered ground on one side always pairs with entering it on the next crossing.
       for (let i = 0; i < 4; i++) {
@@ -106,10 +113,15 @@ export function outline(footprint: Footprint | undefined): Outline | null {
 }
 
 function draw(footprint: Footprint): Outline | null {
-  const cells: XY[] = []
-  for (let i = 0; i + 1 < footprint.cells.length; i += 2)
-    cells.push(toScreen([footprint.cells[i] + 0.5, footprint.cells[i + 1] + 0.5], true))
-  const reach = reaches(cells)
+  if (footprint.cells.length > 2 * maxCells || footprint.cells.length % 2) return null
+  const squares = new Map<number, XY>()
+  for (let i = 0; i < footprint.cells.length; i += 2) {
+    const x = footprint.cells[i], y = footprint.cells[i + 1]
+    if (!isCellAxis(x) || !isCellAxis(y)) return null
+    squares.set(cellId(x, y), toScreen([x + 0.5, y + 0.5], true))
+  }
+  const cells = [...squares.values()]
+  const reach = Array.from(squares.keys(), (id) => reachAt(id, squares))
   const steps = cells.filter((_, i) => reach[i])
   if (!steps.length) return null
   let [left, top, right, bottom] = [Infinity, Infinity, -Infinity, -Infinity]
@@ -123,6 +135,7 @@ function draw(footprint: Footprint): Outline | null {
   top -= pad
   const columns = Math.ceil((right + pad - left) / step) + 1
   const rows = Math.ceil((bottom + pad - top) / step) + 1
+  if (columns * rows > maxSamples) return null
   const field = new Float32Array(columns * rows)
   cells.forEach(([x, y], i) => {
     const r = reach[i]
@@ -145,5 +158,13 @@ function draw(footprint: Footprint): Outline | null {
   const path = kept
     .map(({ loop }) => 'M' + loop.filter((_, i) => i % 2 === 0).map((p) => p.map((v) => v.toFixed(1)).join(' ')).join('L') + 'Z')
     .join('')
-  return { path, area, steps }
+  // Frame only retained edges. Cache two corners so pointer moves never rescan the paths.
+  const low: XY = [Infinity, Infinity], high: XY = [-Infinity, -Infinity]
+  for (const { loop } of kept) for (const [x, y] of loop) {
+    low[0] = Math.min(low[0], x)
+    low[1] = Math.min(low[1], y)
+    high[0] = Math.max(high[0], x)
+    high[1] = Math.max(high[1], y)
+  }
+  return { path, area, steps: [low, high] }
 }

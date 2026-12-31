@@ -1,9 +1,13 @@
 import { afterEach, expect, test } from 'vitest'
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { Footprints, GroundNote } from './Ground'
 import { outline, toScreen } from './floor'
 import { rooms, walkable, wander } from './floor.fixture'
 import { advice, findHabits } from './patterns'
 import { defaults } from './analyze'
 import { matchReview } from './fictional'
+import { isLocalReview } from './local'
 import { isPlaces, nameProblem, namedHere, placeName, renamed, setPlaces, spotsOn, zoneCounts } from './places'
 import { mapFrame } from './zones'
 import type { Review, XY } from './model'
@@ -55,11 +59,66 @@ test('a few positions never pass for a map and stray readings do not stretch it'
   expect(mapFrame([], true, outline(stray))).toEqual(mapFrame([], true, outline(clean)))
 })
 
-test('game axes turn into an unmirrored drawing while fictional maps keep theirs', () => {
-  // Forwards is up and right stays right, seen from above.
+test('local metre squares respect the importer bounds including negative rounding', () => {
+  const row = matchReview.rounds[0]
+  const accepts = (cells: number[]) => isLocalReview({
+    source: 'local', warnings: [], rounds: [row], floors: [{ map: row.map, games: 1, positions: 1, cells }],
+  })
+  expect(accepts([-500, 499])).toBe(true)
+  for (const cells of [[-501, 0], [0, 500], [0, 1.5], [0], [0, Number.MAX_SAFE_INTEGER]]) {
+    expect(accepts(cells)).toBe(false)
+  }
+})
+
+test('distant clusters and oversized cell lists fall back to the grid without dropping events', () => {
+  const sample = wander('north', 880)
+  const distant = { ...sample, cells: [
+    ...sample.cells.map((v) => v - 450), ...sample.cells.map((v) => v + 400),
+  ] }
+  const dense = { ...sample, cells: Array.from({ length: 200 * 200 }, (_, i) => [i % 200, Math.floor(i / 200)]).flat() }
+  for (const footprint of [distant, dense]) {
+    const shape = outline(footprint)
+    expect(shape === null).toBe(true)
+    expect(mapFrame([{ xy: [3, 8] }], true, shape).mid).toEqual([8, -3])
+  }
+})
+
+test('duplicate squares cannot inflate coverage or change which neighbours contribute', () => {
+  const clean = wander('north', 880)
+  const repeated = { ...clean, cells: [...clean.cells, ...clean.cells] }
+  expect(outline(repeated)?.area).toEqual(outline(clean)?.area)
+})
+
+test('a discarded island cannot shrink the useful ground in the viewport', () => {
+  const clean = wander('north', 880)
+  const island = { ...clean, cells: [...clean.cells, 400, 400, 400, 401, 401, 400, 401, 401] }
+  const expected = mapFrame([], true, outline(clean))
+  const actual = mapFrame([], true, outline(island))
+  expect(actual.width).toBeCloseTo(expected.width)
+  expect(actual.mid[0]).toBeCloseTo(expected.mid[0])
+  expect(actual.mid[1]).toBeCloseTo(expected.mid[1])
+})
+
+test('local axes draw +X up and +Y right while fictional maps keep their screen coordinates', () => {
   expect(toScreen([10, 0], true)).toEqual([0, -10])
   expect(toScreen([0, 10], true)).toEqual([10, 0])
   expect(toScreen([10, 4], false)).toEqual([10, 4])
+})
+
+test('the map discloses exploratory coverage and unverified axes even for several games', () => {
+  const note = (positions: number, games: number) => renderToStaticMarkup(
+    createElement(Footprints.Provider, { value: [wander('north', positions, games)] },
+      createElement(GroundNote, { map: 'north' })),
+  )
+  const coverage = note(3520, 4)
+  expect(coverage).toContain('Exploratory outline')
+  expect(coverage).toContain('4 games')
+  expect(coverage).toContain('3,520 positions')
+  expect(coverage).toContain('Orientation unverified')
+  const grid = note(40, 1)
+  expect(grid).toContain('Grid only')
+  expect(grid).toContain('Orientation unverified')
+  expect(grid).not.toContain('Exploratory outline')
 })
 
 const local: Review = { ...matchReview, source: 'local' }

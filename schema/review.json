@@ -174,7 +174,7 @@
           "map": { "type": "string", "minLength": 1 },
           "games": { "type": "integer", "minimum": 1 },
           "positions": { "type": "integer", "minimum": 1 },
-          "cells": { "type": "array", "minItems": 2, "items": { "type": "integer" } }
+          "cells": { "type": "array", "minItems": 2, "items": { "type": "integer", "minimum": -500, "maximum": 499 } }
         },
         "required": ["map", "games", "positions", "cells"]
       }

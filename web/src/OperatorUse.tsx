@@ -1,4 +1,5 @@
 import { Clock3, ScanSearch, UsersRound } from 'lucide-react'
+import { circleLabel } from './places'
 import { Deck } from './Deck'
 import { insideRows, operatorAdvice, type OperatorGroup, type OperatorUse } from './operator'
 import type { EvidenceGroup } from './scouting'
@@ -6,7 +7,7 @@ import { pct, sideNames, title } from './Panels'
 import type { Side } from './model'
 import { floorTransform, mapFrame } from './zones'
 import { toScreen } from './floor'
-import { Ground, NamePlace, useOutline } from './Ground'
+import { Ground, GroundNote, NamePlace, useOutline } from './Ground'
 
 function ShotMap({ use, map, local }: { use: OperatorUse; map: string; local: boolean }) {
   const { mid, width } = mapFrame(use.located.map((shot) => ({ xy: shot.point! })), local, useOutline(map, local))
@@ -15,7 +16,7 @@ function ShotMap({ use, map, local }: { use: OperatorUse; map: string; local: bo
   const hits = use.located.filter((shot) => shot.inside).length
   return (
     <div className="castMap habitMap" role="img" aria-label={use.center
-      ? `${hits} of ${use.located.length} Operator eliminations from within 5 m of ${use.place ?? 'one spot'}`
+      ? `${hits} of ${use.located.length} Operator eliminations ${circleLabel(use.place, local)}`
       : `${use.located.length} located Operator eliminations`}>
       <svg viewBox={[mid[0] - width / 2, mid[1] - height / 2, width, height].join(' ')}>
         {local ? <Ground map={map} width={width} /> : <g transform={floorTransform(map)}><Deck name={map} /></g>}
@@ -68,7 +69,7 @@ export function OperatorSpots({ use, map, side, local, open }: {
       <div className="habitText">
         <h2>
           {!shots.length ? `No Operator eliminations recorded on ${where}`
-            : repeats ? `${hits} of ${located.length} Operator eliminations came from ${use.place ?? 'one spot'}`
+            : repeats ? `${hits} of ${located.length} Operator eliminations came from ${local && use.place ? 'a 5 m circle near ' + use.place : use.place ?? 'one spot'}`
               : 'Operator eliminations come from different spots'}
         </h2>
         <p>
@@ -106,6 +107,7 @@ export function OperatorSpots({ use, map, side, local, open }: {
           {local && use.center && <NamePlace map={map} xy={use.center} />}
         </div>
       )}
+      {local && <GroundNote map={map} />}
       <p className="habitNote">
         Dots show where the shooter stood for an elimination. Shots that missed are not recorded.
         {shots.length > located.length && ` ${shots.length - located.length} without a position.`}

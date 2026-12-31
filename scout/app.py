@@ -6,7 +6,6 @@ from threading import Thread
 
 from .catalog import Catalog
 from .period import in_period
-from .places import Places, default_path
 from .serve import INPUT_ERRORS, make_server
 
 # Exit codes shared with desktop/main.cjs.
@@ -24,7 +23,7 @@ def main(argv=None):
         root = Path(folders[0])
         if not root.is_absolute():
             return UNREADABLE
-        server = make_server(None, port=0, catalog=Catalog(root), places=Places(default_path()))
+        server = make_server(None, port=0, catalog=Catalog(root))
     except INPUT_ERRORS + (RuntimeError,):
         # Never pass on details. They can include local paths or records.
         return UNREADABLE

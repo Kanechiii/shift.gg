@@ -10,8 +10,8 @@ import { glide } from './reflow'
 import type { Count } from './scouting'
 import { floorTransform, mapFrame } from './zones'
 import { toScreen } from './floor'
-import { Ground, NamePlace, useOutline } from './Ground'
-import { usePlaces } from './places'
+import { Ground, GroundNote, NamePlace, useOutline } from './Ground'
+import { circleLabel, usePlaces } from './places'
 
 // Eight rows match the height of the open habit. A phone shows five so the detail stays close.
 const firstHabits = () => (matchMedia('(max-width: 900px)').matches ? 5 : 8)
@@ -42,7 +42,7 @@ function HabitMap({ h, local }: { h: Habit; local: boolean }) {
   const [x, y] = toScreen(h.s.center!, local)
   return (
     <div className="castMap habitMap" role="img"
-      aria-label={`${h.s.hits} of ${h.s.points.length} casts within 5 m of ${h.place ?? 'one spot'}`}>
+      aria-label={`${h.s.hits} of ${h.s.points.length} casts ${circleLabel(h.place, local)}`}>
       <svg viewBox={[mid[0] - width / 2, mid[1] - height / 2, width, height].join(' ')}>
         {local ? <Ground map={h.f.map} width={width} /> : <g transform={floorTransform(h.f.map)}><Deck name={h.f.map} /></g>}
         <circle className="castArea" cx={x} cy={y} r="5" strokeWidth={0.005 * width} />
@@ -225,6 +225,7 @@ function HabitDetail({ h, local, open, panel }: {
           <Layers3 size={16} />Open in Utility
         </button>
         {local && <NamePlace map={f.map} xy={s.center!} />}
+        {local && <GroundNote map={f.map} />}
       </div>
       <p className="habitNote">Dots show where the caster stood. Results do not show cause.</p>
     </section>

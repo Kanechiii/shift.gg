@@ -824,3 +824,12 @@ def test_conflicting_operator_evidence_is_rejected(tmp_path, changes):
     review.rounds[0].update(changes)
     with pytest.raises(ValueError, match='Operator holders|elimination evidence'):
         encode_review(review)
+
+
+@pytest.mark.parametrize('cells', [[-501, 1], [10, 500], [1], [1, 2.5]])
+def test_outline_axes_rejected_without_echoing_coordinates(cells):
+    review = Review(rounds=[example()], floors=[dict(map='North', games=1, positions=1, cells=cells)])
+    with pytest.raises(ValueError, match=r'^Invalid (review structure|map outline)\.$'):
+        encode_review(review)
+    review.floors[0]['cells'] = [-500, 499]
+    assert json.loads(encode_review(review))['floors'] == review.floors

@@ -1,5 +1,5 @@
 """Collect where players stood, so the page can draw its own map outline. Never keeps who or when."""
-from collections import defaultdict
+from dataclasses import dataclass, field
 from typing import TypedDict
 
 MAX_SAFE_INTEGER = 2**53 - 1  # JSON integers must survive the browser round trip.
@@ -26,54 +26,28 @@ def metres(position: object) -> list[float] | None:
     return None if x is None or y is None else [x, y]
 
 
-def _rows(value: object, name: str) -> list[dict]:
-    rows = value.get(name) if isinstance(value, dict) else None
-    return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
-
-
+@dataclass(slots=True)
 class Tracks:
-    """Metre squares by game. A game counts only after its rounds pass the importer's own checks."""
+    """Anonymous metre squares for a single observation or accepted game."""
 
-    def __init__(self):
-        self.squares: dict[str, set[tuple[int, int]]] = defaultdict(set)
-        self.positions: dict[str, int] = defaultdict(int)
+    squares: set[tuple[int, int]] = field(default_factory=set)
+    positions: int = 0
 
-    def add(self, gid: str, point: list[float] | None):
+    def add(self, point: list[float] | None):
         # An unset position reads as exactly zero on both axes.
         if point is None or not any(point) or any(abs(axis) >= MAX_METRES for axis in point):
             return
-        self.squares[gid].add((int(point[0] // 1), int(point[1] // 1)))
-        self.positions[gid] += 1
+        self.squares.add((int(point[0] // 1), int(point[1] // 1)))
+        self.positions += 1
 
-    def cast(self, row: dict):
-        """Any well-timed cast shows walkable ground, even one missing from the main feed."""
-        estimate = row.get('interpolated')
-        if row.get('quality') == 'ok' and isinstance(row.get('game_id'), str) and isinstance(estimate, dict):
-            self.add(row['game_id'], metres(estimate.get('position')))
-
-    def event(self, gid: str | None, event: dict):
-        if gid is not None:
-            for role in ('actor', 'target'):
-                entity = event.get(role)
-                state = entity.get('state') if isinstance(entity, dict) else None
-                game = state.get('game') if isinstance(state, dict) else None
-                if isinstance(game, dict):
-                    self.add(gid, metres(game.get('position')))
-        # Partial states repeat fields the event did not touch. Read complete snapshots only.
-        snapshot = event.get('seriesState') if event.get('includesFullState') is True else None
-        for game in _rows(snapshot, 'games'):
-            # Finished games repeat their last positions in every later snapshot.
-            if game.get('finished') is True or not isinstance(game.get('id'), str):
-                continue
-            for team in _rows(game, 'teams'):
-                for player in _rows(team, 'players'):
-                    if player.get('alive') is not False:
-                        self.add(game['id'], metres(player.get('position')))
+    def include(self, observation: 'Tracks'):
+        self.squares.update(observation.squares)
+        self.positions += observation.positions
 
 
-def merge(floors: list[Floor], name: str, tracks: Tracks, gid: str):
+def merge(floors: list[Floor], name: str, tracks: Tracks):
     """Add one accepted game to its map. Squares are whole metres, sorted, with no player or time."""
-    squares = set(tracks.squares.get(gid, ()))
+    squares = tracks.squares.copy()
     if not squares:
         return
     floor = next((f for f in floors if f['map'] == name), None)
@@ -83,5 +57,5 @@ def merge(floors: list[Floor], name: str, tracks: Tracks, gid: str):
     cells = floor['cells']
     squares.update((cells[i], cells[i + 1]) for i in range(0, len(cells), 2))
     floor['games'] += 1
-    floor['positions'] += tracks.positions[gid]
+    floor['positions'] += tracks.positions
     floor['cells'] = [axis for square in sorted(squares) for axis in square]

@@ -86,7 +86,7 @@ async function openFolder() {
 function about() {
   return dialog.showMessageBox(win, {
     type: 'info', message: 'shift.gg ' + app.getVersion(), buttons: ['OK'],
-    detail: 'Runs on this computer and makes no internet requests. Marks and notes disappear when you close it. Place names you type stay on this computer.\n\n' +
+    detail: 'Runs on this computer and makes no internet requests. Place names, marks and notes disappear when you close the review.\n\n' +
       "shift.gg isn't endorsed by Riot Games and doesn't reflect the views or opinions of Riot Games or anyone " +
       'officially involved in producing or managing Riot Games properties. Riot Games, and all associated ' +
       'properties are trademarks or registered trademarks of Riot Games, Inc.\n\n' +

@@ -1,5 +1,5 @@
 import { gameKey } from './analyze'
-import type { Footprint } from './floor'
+import { isCellAxis, type Footprint } from './floor'
 import type { Cast, Review, Round, Shot } from './model'
 
 export type Entry = {
@@ -92,7 +92,7 @@ function round(v: unknown): v is Round {
 
 function footprint(v: unknown): v is Footprint {
   return record(v) && text(v.map) && positive(v.games) && positive(v.positions) &&
-    Array.isArray(v.cells) && v.cells.length > 0 && v.cells.length % 2 === 0 && v.cells.every(Number.isSafeInteger)
+    Array.isArray(v.cells) && v.cells.length > 0 && v.cells.length % 2 === 0 && v.cells.every(isCellAxis)
 }
 
 // A response is atomic. Never splice a different game or roster into a mounted review.

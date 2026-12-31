@@ -133,7 +133,7 @@ export function BriefSummary({
       <p>{check || finding.advice}</p>
       <p className="briefLimits">
         {s.center && !s.manual && (zone
-          ? `The 5 m circle centred at ${zone} covers the most earlier casts. `
+          ? `The 5 m circle ${local ? 'near' : 'centred at'} ${zone} covers the most earlier casts. `
           : 'The usual area is the 5 m circle with the most earlier casts. ')}
         {s.eligible > 0 && `${s.points.length} of ${s.eligible} rounds have a located cast. `}
         Cast times are seconds from round start. Locations refer to the caster.

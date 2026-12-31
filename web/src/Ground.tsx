@@ -11,7 +11,7 @@ export function useFootprint(map: string, local: boolean) {
 }
 export const useOutline = (map: string, local: boolean) => outline(useFootprint(map, local))
 
-// The ground a team has walked on, with the names a coach gave it. Never game artwork.
+// Estimated coverage from all observed positions on this map, with the coach's labels.
 export function Ground({ map, width }: { map: string; width: number }) {
   const shape = useOutline(map, true)
   usePlaces()
@@ -32,11 +32,15 @@ export function Ground({ map, width }: { map: string; width: number }) {
 export function GroundNote({ map }: { map: string }) {
   const footprint = useFootprint(map, true)
   const shape = outline(footprint)
-  if (!footprint || !shape) return <span className="groundNote">Too few positions for an outline. Load more games.</span>
-  const games = footprint.games
   return (
-    <span className="groundNote">
-      {games === 1 ? 'Rough outline from 1 game. Load more to fill gaps.' : `Outline from player positions in ${games} games`}
+    <span className="groundNote" role="note" aria-label="Map coverage">
+      <strong>{shape ? 'Exploratory outline' : 'Grid only'}</strong>
+      {footprint && (
+        <> · {footprint.positions.toLocaleString('en-US')} {footprint.positions === 1 ? 'position' : 'positions'} across{' '}
+          {footprint.games} {footprint.games === 1 ? 'game' : 'games'}</>
+      )}
+      <span>{shape ? 'Coverage across this sample.' : 'Insufficient coverage or drawing limit reached.'}{' '}
+        +X up, +Y right. Orientation unverified.</span>
     </span>
   )
 }
@@ -47,7 +51,6 @@ export function NamePlace({ map, xy }: { map: string; xy: XY }) {
   const [open, setOpen] = useState(false)
   const [text, setText] = useState('')
   const [problem, setProblem] = useState('')
-  const [busy, setBusy] = useState(false)
   const field = useRef<HTMLInputElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   // Closing the form hands focus back. Moving the area does not take it.
@@ -64,17 +67,13 @@ export function NamePlace({ map, xy }: { map: string; xy: XY }) {
     closed.current = true
     setOpen(false)
   }
-  async function save(name: string) {
-    if (busy) return
-    setBusy(true)
+  function save(name: string) {
     setProblem('')
     try {
-      await savePlaces(map, renamed(map, xy, name, current))
+      savePlaces(map, renamed(map, xy, name, current))
       close()
     } catch {
       setProblem('The name was not saved. Try again.')
-    } finally {
-      setBusy(false)
     }
   }
   if (!open) return (
@@ -92,20 +91,21 @@ export function NamePlace({ map, xy }: { map: string; xy: XY }) {
       const name = text.trim().replace(/\s+/g, ' ')
       const wrong = nameProblem(map, name, current)
       setProblem(wrong ?? '')
-      if (!wrong) void save(name)
+      if (!wrong) save(name)
     }} onKeyDown={(e) => {
       if (e.key !== 'Escape') return
       e.stopPropagation()
       close()
     }}>
       <label htmlFor={id}>Name for the marked spot</label>
-      <input id={id} ref={field} autoFocus autoComplete="off" maxLength={maxName} value={text} placeholder="For example, A main"
-        aria-invalid={!!problem} aria-describedby={problem ? id + 'problem' : undefined}
+      <input id={id} ref={field} autoFocus spellCheck={false} autoComplete="off" maxLength={maxName} value={text} placeholder="For example, A main"
+        aria-invalid={!!problem} aria-describedby={id + 'scope' + (problem ? ' ' + id + 'problem' : '')}
         onChange={(e) => setText(e.currentTarget.value)} />
-      <button type="submit" className="saveName" disabled={busy}>Save</button>
-      {current && <button type="button" disabled={busy} onClick={() => save('')}>Remove</button>}
+      <button type="submit" className="saveName">Save</button>
+      {current && <button type="button" onClick={() => save('')}>Remove</button>}
       <button type="button" onClick={close}>Cancel</button>
       {problem && <p id={id + 'problem'} role="alert">{problem}</p>}
+      <p id={id + 'scope'}>Names last for this review session only. Closing, reloading or opening another review clears them.</p>
     </form>
   )
 }

@@ -2,7 +2,7 @@ import { ThemeToggle } from './ThemeToggle'
 import { ControlHint, Detail } from './Detail'
 import { glide, useReflow } from './reflow'
 import { Footprints } from './Ground'
-import { loadPlaces, placeName, usePlaces } from './places'
+import { setPlaces, placeName, usePlaces } from './places'
 import { teams } from './fictional'
 import { Crest, illustrations, Lineups } from './Lineups'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
@@ -203,11 +203,10 @@ export function ReviewPage({
   const [f, setF] = useState(() => defaults(input))
   const review = useMemo(() => perspective(input, f.focused?.game), [input, f.focused?.game])
   const looks = useMemo(() => illustrations(input), [input])
-  // Only a local review has names to load. The example keeps its painted ones.
   const places = usePlaces()
-  useEffect(() => {
-    if (input.source === 'local') void loadPlaces()
-  }, [input.source])
+  useLayoutEffect(() => {
+    if (input.source === 'local') return () => setPlaces({})
+  }, [input])
   const local = review.source === 'local',
     source = local ? 'Local data' : 'Fictional data'
   const warningText = uniq(review.warnings).join(', ').replaceAll(' · ', ', ')
@@ -227,6 +226,11 @@ export function ReviewPage({
   const [timeBand, setTimeBand] = useState<number | null>(null)
   const [group, setGroup] = useState<EvidenceGroup | null>(null)
   const [limit, setLimit] = useState(0)
+  // A renamed area must never leave a stale selection under the previous name.
+  useLayoutEffect(() => {
+    setGroup(null)
+    setLimit(0)
+  }, [places])
   const [markedOnly, setMarkedOnly] = useState(false)
   const [order, setOrder] = useState<Order>('date')
   const workspace = useRef<HTMLElement>(null)
@@ -1046,7 +1050,7 @@ export function ReviewPage({
                 memory. Return to that selection to restore them. Loading a new sample or reloading the page
                 clears all drafts.{' '}
                 {local
-                  ? 'Keep authorized records local. Portraits are illustrative keys for agents, never player identities. Select an agent to review one game. The outline is drawn from where players of both teams were recorded, on a 10 m grid. A gap means nobody was recorded there, not that a wall is there. Names are the ones you type. They stay in one file on this computer and return with every later match on that map.'
+                  ? 'Keep authorized records local. Portraits are illustrative keys for agents, never player identities. Select an agent to review one game. The outline estimates observed ground. Orientation is unverified. Gaps can reflect missing observations. The nearest name within 8 m labels a position. The evidence circle stays at 5 m. Names are cleared when you reload, close the review or open another sample.'
                   : 'All teams, maps and events in this demo are fictional. Player and agent portraits are original illustrations.'}
               </p>
             </>

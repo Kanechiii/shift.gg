@@ -6,7 +6,6 @@ from threading import Thread
 
 from scout.catalog import Catalog
 from scout.period import in_period
-from scout.places import Places
 from scout.serve import make_server
 from tools.profile_backend import prepare_fictional
 
@@ -23,7 +22,7 @@ def main():
         catalog = Catalog(root)
         oldest = root / 'val' / f'events_{ids[0]}_grid.jsonl.zst'
         missing = oldest.rename(root / 'unavailable')
-        with make_server(None, port=0, catalog=catalog, places=Places(root / 'names' / 'places.json')) as server:
+        with make_server(None, port=0, catalog=catalog) as server:
             worker = Thread(target=server.serve_forever, args=(0.05,), daemon=True)
             worker.start()
             try:
