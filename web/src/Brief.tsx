@@ -297,6 +297,7 @@ function PairedShots({ rows, local }: { rows: Evidence[]; local: boolean }) {
 export function BriefRounds({
   local,
   marked,
+  pair,
   plan,
   remove,
   reasons,
@@ -304,6 +305,7 @@ export function BriefRounds({
 }: {
   local: boolean
   marked: Evidence[]
+  pair?: [Evidence, Evidence] | null
   plan: Practice | null
   remove?: (key: string, button: HTMLButtonElement, index: number) => void
   reasons?: Record<string, string>
@@ -369,7 +371,7 @@ export function BriefRounds({
           </tbody>
         </table>
       ))}
-      {own && !rows.some(e => reasons && Object.hasOwn(reasons, e.round.key)) && <PairedShots rows={rows} local={local} />}
+      {pair && !pair.some(e => reasons && Object.hasOwn(reasons, e.round.key)) && <PairedShots rows={pair} local={local} />}
       {hint}
     </section>
   )

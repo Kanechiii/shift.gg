@@ -17,7 +17,7 @@ test.beforeEach(async ({ page }) => {
 })
 
 test('the Operator view leads with where, when and who', async ({ page }) => {
-  await expect(card(page).getByRole('heading', { level: 2 })).toHaveText('10 of 14 Operator eliminations came from Site A')
+  await expect(card(page).getByRole('heading', { level: 2 })).toHaveText('10 of 14 Operator eliminations came from a 5 m circle near Site A')
   await expect(card(page)).toContainText('9 of those 10 came in the first 20 s after buying ended.')
   await expect(card(page)).toContainText('14 of 44 readable rounds')
   const coverage = card(page).getByRole('button', { name: /14 of 44 readable rounds/ })
@@ -30,6 +30,24 @@ test('the Operator view leads with where, when and who', async ({ page }) => {
   await expect(card(page).locator('.habitDot[data-inside]')).toHaveCount(10)
   await expect(card(page).getByRole('group', { name: 'Operator carriers' }).getByRole('button').first())
     .toHaveAccessibleName(/Vesper\s*12 of 14 rounds/)
+})
+
+test('Meridian attack separates the 5 m circle from the wider Site B in the map, rounds and brief', async ({ page }) => {
+  await page.getByLabel('Side', { exact: true }).selectOption('attacker')
+  await page.getByRole('button', { name: /4 matches/ }).click()
+  for (const day of [6, 12]) await page.getByRole('checkbox', { name: new RegExp('Nov ' + day + ',') }).uncheck()
+  await page.getByRole('button', { name: 'Done', exact: true }).click()
+  const panel = card(page)
+  const headline = '2 of 5 Operator eliminations came from a 5 m circle near Site B'
+  await expect(panel.getByRole('heading', { level: 2 })).toHaveText(headline)
+  await expect(panel.getByRole('img', { name: /2 of 5 located Operator eliminations in a 5 m circle near Site B/ })).toBeVisible()
+  await panel.getByRole('button', { name: 'Location and timing by agent' }).click()
+  await expect(panel.getByRole('rowheader', { name: /Site B/ })).toContainText('3 of 5')
+  await panel.getByRole('button', { name: 'Watch the 2 rounds' }).click()
+  await expect(count(page)).toHaveText('2 rounds')
+  await expect(page.getByRole('button', { name: /Clear evidence group, Operator in the 5 m circle/ })).toBeVisible()
+  await page.getByRole('button', { name: /Review brief/ }).click()
+  for (const view of [page.getByRole('dialog'), page.getByTestId('print')]) await expect(view).toContainText(headline)
 })
 
 test('the map key opens rounds inside and outside the marked spot separately', async ({ page }) => {

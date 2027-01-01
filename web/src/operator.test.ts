@@ -23,11 +23,20 @@ test('the opening selection names one spot, its time and its carrier', () => {
   expect(insideRows(use)).toHaveLength(10)
   expect(operatorAdvice(use).facing).toContain('4 of 14 came from elsewhere')
   const finding = operatorFinding(use, false)
-  expect(finding.headline).toBe('10 of 14 Operator eliminations came from Site A')
+  expect(finding.headline).toBe('10 of 14 Operator eliminations came from a 5 m circle near Site A')
   expect(finding.timing).toContain('9 of those 10 came in the first 20 s after buying ended.')
   expect(finding.timing).toContain('10 rounds at this spot')
   expect(finding.timing).toContain('14 of 44')
   expect(operatorAdvice(use).running).toContain('12 of 14')
+})
+
+test('the repeated circle and the whole site have different counts on Meridian attack', () => {
+  const use = readOperator(matchReview, { ...start, side: 'attacker', matches: ['S1', 'S4'] })
+  expect(operatorFinding(use, false).headline).toBe('2 of 5 Operator eliminations came from a 5 m circle near Site B')
+  expect(insideRows(use)).toHaveLength(2)
+  expect(operatorMatrix(use, false)).toMatchObject({
+    count: 5, areas: expect.arrayContaining([expect.objectContaining({ label: 'Site B', count: 3 })]),
+  })
 })
 
 test('one elimination has a location and a time, with no claim that it repeats', () => {

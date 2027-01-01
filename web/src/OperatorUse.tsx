@@ -1,9 +1,8 @@
 import { useEffect, useId, useImperativeHandle, useMemo, useState, type Ref } from 'react'
 import { ChevronDown, ChevronRight, Clock3, Crosshair, Grid2X2, Info, ScanSearch, UsersRound } from 'lucide-react'
-import { circleLabel } from './places'
 import { Detail } from './Detail'
 import { Deck } from './Deck'
-import { bandLabels, operatorBand, carrierCoverage, insideRows, operatorAdvice, operatorFinding, operatorMatrix, tiedRows, timeGroups, type OperatorGroup, type OperatorUse } from './operator'
+import { bandLabels, operatorBand, carrierCoverage, insideRows, operatorAdvice, operatorCircle, operatorFinding, operatorMatrix, tiedRows, timeGroups, type OperatorGroup, type OperatorUse } from './operator'
 import { uniq } from './analyze'
 import type { EvidenceGroup } from './scouting'
 import { pct, sideNames, title } from './Panels'
@@ -30,7 +29,7 @@ function ShotMap({ use, map, local, preview }: {
     <div className="castMap habitMap">
       <svg viewBox={[mid[0] - width / 2, mid[1] - height / 2, width, height].join(' ')}
         role="img" aria-label={use.center
-      ? `${hits} of ${use.located.length} located Operator eliminations ${circleLabel(use.place, local)}`
+      ? `${hits} of ${use.located.length} located Operator eliminations in ${operatorCircle(use.place)}`
       : use.located.length === 1 ? '1 located Operator elimination' : `${use.located.length} located Operator eliminations`}>
         {local ? <Ground map={map} width={width} /> : <g transform={floorTransform(map)}><Deck name={map} /></g>}
         {center && <circle className="castArea" cx={center[0]} cy={center[1]} r="5" strokeWidth={0.005 * width} />}
@@ -189,7 +188,12 @@ function MatrixTable({ use, local, open }: MatrixProps) {
           <thead><tr><th scope="col">From buy end</th>{bandLabels.map((label) => <th key={label} scope="col">{label}</th>)}</tr></thead>
           <tbody>{data.areas.map((area) => (
             <tr key={area.label}>
-              <th scope="row">{area.label}<small>{roundsText(area.rounds)}</small>{area.small && <small className="opSample">Small sample</small>}</th>
+              <th scope="row">
+                {area.label}
+                <small>{area.count} of {data.count}<span className="srOnly"> eliminations</span></small>
+                <small>{roundsText(area.rounds)}</small>
+                {area.small && <small className="opSample">Small sample</small>}
+              </th>
               {area.cells.map((cell) => {
                 const share = pct(cell.count, area.count)
                 const rounds = roundsText(cell.rows.length)
@@ -254,7 +258,7 @@ export function OperatorSpots({ use, map, side, local, open, reveal }: {
   const advice = operatorAdvice(use)
   const spots = use.center ? insideRows(use) : uniq(shots.map((shot) => shot.row))
   const tied = tiedRows(use)
-  const label = use.center ? 'Operator near ' + (use.place ?? 'the marked spot') : 'Operator eliminations'
+  const label = use.center ? 'Operator in the 5 m circle' : 'Operator eliminations'
   return (
     <section className="card operatorUse" aria-label="Operator position and timing">
       <div className="habitText">

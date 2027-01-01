@@ -54,7 +54,7 @@ import { TeamOverview } from './Overview'
 import { Habits, type HabitView } from './Habits'
 import { findHabits } from './patterns'
 import { arrange, GameStrip, inventoryLabels, nextPage, operatorStatus, orders, RoundDeck, type Order } from './Rounds'
-import { RoundComparison, selectedPair, type PairChoice } from './RoundComparison'
+import { RoundComparison, PairPickers, selectedPair, type PairChoice } from './RoundComparison'
 import { ReviewPlaylist } from './ReviewPlaylist'
 import { forgetRound, queueStart, sequence, type Playlist } from './playlist'
 import { Rehearsal } from './Rehearsal'
@@ -254,6 +254,7 @@ export function ReviewPage({
   const revealPair = useRef<() => void>(null)
   const revealMatrix = useRef<() => void>(null)
   const [selectedKeys, mark] = useState<string[]>([])
+  const [briefPair, setBriefPair] = useState<PairChoice['keys'] | null>(null)
   const [playlist, setPlaylist] = useState<Playlist>(queueStart)
   const [note, setNote] = useState('')
   // Record the reason at marking time. Later tab or filter changes cannot rewrite it.
@@ -264,7 +265,7 @@ export function ReviewPage({
   const [layer, setLayer] = useState<Layer>('origins')
   const [viewport, setViewport] = useState<PlotView>(fitMap)
   const drafts = useRef(new Map<string, {
-    keys: string[]; note: string; playlist: Playlist; reasons: Record<string, string>; view: Investigation
+    keys: string[]; briefPair: PairChoice['keys'] | null; note: string; playlist: Playlist; reasons: Record<string, string>; view: Investigation
   }>())
   const [previous, setPrevious] = useState<Filters | null>(null)
   const [state, setState] = useState('All'),
@@ -331,7 +332,8 @@ export function ReviewPage({
   const plan = useMemo(() => practice(s, periods), [s, periods])
   const drillPlan = useMemo(() => rehearsal(s, periods), [s, periods])
   const pair = useMemo(() => (s.manual ? null : contrast(s, periods)), [s, periods])
-  const addPair = (rows: NonNullable<typeof pair>) => {
+  const addPair = (rows: NonNullable<typeof pair>, active = false) => {
+    if (active) setBriefPair(selectedPair(rows, 'marked').keys)
     mark((prev) => uniq([...prev, ...rows.map((e) => e.round.key)]))
     setDialog('brief')
   }
@@ -407,11 +409,12 @@ export function ReviewPage({
     if (currentKey !== nextKey) {
       const hasDraft = !!(selectedKeys.length || note)
       if (hasDraft) drafts.current.set(currentKey, {
-        keys: selectedKeys, note, reasons, playlist,
+        keys: selectedKeys, briefPair, note, reasons, playlist,
         view: { mode, state, inv, outcome, game, period, timeBand, group, order, markedOnly, picked, layer, drill, viewport, comparison, topicsByView },
       })
       else drafts.current.delete(currentKey)
       const saved = drafts.current.get(nextKey)
+      setBriefPair(saved?.briefPair ?? null)
       setPlaylist(saved?.playlist ?? queueStart)
       setReasons(saved?.reasons ?? {})
       mark(saved?.keys ?? [])
@@ -500,20 +503,26 @@ export function ReviewPage({
     const keys = new Set(selectedKeys)
     return sequence(s.rows.filter(e => keys.has(e.round.key)), playlist.order)
   }, [s, selectedKeys, playlist.order])
-  const compareMarks = useMemo(() => {
-    const located = marked.filter(e => e.cast?.point && e.state !== 'Excluded' && e.state !== 'Unreliable position')
-    return located.length === 2 ? [located[0], located[1]] as NonNullable<typeof pair> : null
-  }, [marked])
+  const locatedMarks = useMemo(() => marked.filter(e => e.cast?.point && e.state !== 'Excluded' &&
+    e.state !== 'Unreliable position'), [marked])
+  const compareMarks = useMemo((): typeof pair => {
+    // Resolve only current marks. Adding an earlier example must not displace the active pair.
+    const byKey = new Map(locatedMarks.map(e => [e.round.key, e]))
+    const keys = briefPair ?? selectedKeys.filter(key => byKey.has(key))
+    const a = byKey.get(keys[0])
+    const b = byKey.get(keys[1])
+    return a && b ? [a, b] : null
+  }, [locatedMarks, selectedKeys, briefPair])
   function toggle(key: string) {
     const removing = selectedKeys.includes(key)
+    if (removing && briefPair?.includes(key)) setBriefPair(null)
     if (removing) setPlaylist(selectedKeys.length === 1 ? queueStart : forgetRound(playlist, key))
     if (removing && selectedKeys.length === 1) setMarkedOnly(false)
     if (operator || Object.hasOwn(reasons, key)) {
       const next = { ...reasons }
       if (removing) delete next[key]
       else {
-        const groupReason = local && group?.label.startsWith('Operator near ') ? 'Operator in the 5 m circle' : group?.label
-        next[key] = groupReason ?? (inv !== 'All' ? labels[inv as Round['inventory']] :
+        next[key] = group?.label ?? (inv !== 'All' ? labels[inv as Round['inventory']] :
           state !== 'All' ? 'Operator, ' + state : 'Operator review')
       }
       setReasons(next)
@@ -713,7 +722,7 @@ export function ReviewPage({
       )}
       {(mode === 'Utility' || mode === 'Compare') && (
         <RoundComparison reveal={revealPair} s={s} local={local} area={pair} timing={plan?.rows} marked={compareMarks}
-          choice={comparison} select={setComparison} open={inspectGroup} add={addPair} />
+          choice={comparison} select={setComparison} open={inspectGroup} add={rows => addPair(rows, true)} />
       )}
       <section className="card evidence" aria-labelledby="roundEvidence">
         <div className="evTitle">
@@ -1260,8 +1269,12 @@ export function ReviewPage({
               {!!marked.length && (
                 <ReviewPlaylist startOpen={dialog === 'playlist'} rows={marked} local={local} reasons={reasons} list={playlist} edit={setPlaylist} />
               )}
-              <BriefRounds operator={operatorBrief} reasons={reasons} local={local} marked={marked} plan={plan} remove={removeMark} />
-              {compareMarks && (mode === 'Utility' || mode === 'Compare') && (
+              <BriefRounds pair={compareMarks} operator={operatorBrief} reasons={reasons} local={local} marked={marked} plan={plan} remove={removeMark} />
+              {compareMarks && (mode === 'Utility' || mode === 'Compare') && <>
+                {locatedMarks.length > 2 && (
+                  <PairPickers rows={locatedMarks} pair={compareMarks} label="Marked round"
+                    change={rows => setBriefPair(selectedPair(rows, 'marked').keys)} />
+                )}
                 <button className="matches" onClick={() => {
                   setDialog('')
                   setComparison(selectedPair(compareMarks, 'marked'))
@@ -1269,7 +1282,7 @@ export function ReviewPage({
                 }}>
                   <GitCompareArrows size={16} />Compare marked rounds
                 </button>
-              )}
+              </>}
               <label className="note">
                 Coach note
                 <textarea
@@ -1292,7 +1305,7 @@ export function ReviewPage({
       <article data-testid="print">
         <h1>shift.gg review brief</h1>
         {briefSummary}
-        <BriefRounds operator={operatorBrief} reasons={reasons} local={local} marked={marked} plan={plan} />
+        <BriefRounds pair={compareMarks} operator={operatorBrief} reasons={reasons} local={local} marked={marked} plan={plan} />
         {note && (
           <section className="briefNote">
             <h3>Coach note</h3>
