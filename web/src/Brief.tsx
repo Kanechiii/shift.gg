@@ -1,10 +1,11 @@
-import { X } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { ArrowRight, Pin, X } from 'lucide-react'
 import { date, pct, sideNames, takeaway, title } from './Panels'
 import { gameKey, type Evidence, type Filters, type Summary } from './analyze'
 import type { Practice } from './contrast'
 import type { Periods } from './periods'
 import { topics, type Finding, type reviewFocus, type Topic } from './questions'
-import { roundFacts } from './scouting'
+import { roundFacts, type EvidenceGroup } from './scouting'
 import { placeName } from './places'
 import { operatorIssue, operatorFinding, type OperatorUse } from './operator'
 import { operatorRound, observedPlace } from './Rounds'
@@ -155,6 +156,40 @@ function OperatorSummary({ use, s, local, warnings }: {
   )
 }
 
+export function FindingCard({ group, open, unpin }: {
+  group: EvidenceGroup
+  open?: () => void
+  unpin?: () => void
+}) {
+  if (!group.finding) return null
+  const { kind, hits, total, unit, context, small } = group.finding
+  const rounds = new Set(group.rows.map(e => e.round.key)).size
+  const games = new Set(group.rows.map(e => gameKey(e.round))).size
+  const count = rounds + (rounds === 1 ? ' round' : ' rounds')
+  const share = kind === 'Utility' && total ? Number((100 * hits / total).toFixed(1)) + '%' : pct(hits, total)
+  return (
+    <section className="briefPin" aria-label="Pinned finding">
+      <div className="pinLine">
+        <h3><Pin aria-hidden="true" />Pinned finding</h3>
+        {small && <b className="pinCaution">Small sample</b>}
+      </div>
+      <strong>{context}</strong>
+      <div className="pinLine">
+        <b className="pinShare">{share}</b>
+        <b>{hits} of {total} {total === 1 ? unit.slice(0, -1) : unit}</b>
+        <span>{count} across {games} {games === 1 ? 'game' : 'games'}</span>
+      </div>
+      {(open || unpin) && <div className="pinLine">
+        {open && <button className="action" onClick={open}>Open {count}<ArrowRight size={16} aria-hidden="true" /></button>}
+        {unpin && <button className="ghost" onClick={event => {
+          event.currentTarget.closest('dialog')?.querySelector<HTMLButtonElement>('.dialogHead .close')?.focus()
+          unpin()
+        }}>Unpin finding</button>}
+      </div>}
+    </section>
+  )
+}
+
 export function BriefSummary({
   s,
   f,
@@ -168,6 +203,7 @@ export function BriefSummary({
   finding,
   warnings,
   operator,
+  pin,
 }: {
   s: Summary
   f: Filters
@@ -181,6 +217,7 @@ export function BriefSummary({
   finding: Finding
   warnings: string
   operator?: OperatorUse
+  pin?: ReactNode
 }) {
   const heading = (
     <div className="briefTop">
@@ -200,6 +237,7 @@ export function BriefSummary({
   if (operator) return (
     <>
       {heading}
+      {pin}
       <OperatorSummary use={operator} s={s} local={local} warnings={warnings} />
     </>
   )
@@ -210,6 +248,7 @@ export function BriefSummary({
   return (
     <>
       {heading}
+      {pin}
       <div className="briefClaim">
         <strong>{claim}</strong>
         <p>{support}</p>

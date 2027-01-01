@@ -5,7 +5,7 @@ import { connections, type Coverage, type Slice } from './connections'
 import { changeLabel, type Periods } from './periods'
 import { sideNames, title } from './Panels'
 import { usePlaces } from './places'
-import type { EvidenceGroup } from './scouting'
+import { evidenceArea, type EvidenceGroup } from './scouting'
 import { Detail } from './Detail'
 import { LinkedRounds } from './LinkedRounds'
 import { linkedEvents, nearbyContrast } from './linkedEvents'
@@ -38,14 +38,14 @@ export function CoverageLinks({ coverage, span, open }: {
   </>
 }
 
-function SplitChart({ area, span, slice, current, open }: {
-  area: string; span: Span; slice: Slice; current: Span; open: (span: Span, group: EvidenceGroup) => void
+function SplitChart({ area, local, ability, span, slice, current, open }: {
+  area: string; local: boolean; ability: string; span: Span; slice: Slice; current: Span
+  open: (span: Span, group: EvidenceGroup) => void
 }) {
   const sample = slice.with.located.length
   const reference = slice.without.located.length
   const diff = sample && reference
     ? 100 * (slice.with.hits.length / sample - slice.without.hits.length / reference) : null
-  const link = (label: string, rows: Evidence[]) => () => open(span, { label: time[span] + ', ' + label, rows })
   const count = (key: typeof inventory[number]) => {
     const { hits, located } = slice[key]
     return located.length ? hits.length + ' of ' + located.length : 'No sample'
@@ -69,6 +69,17 @@ function SplitChart({ area, span, slice, current, open }: {
       {inventory.map(key => {
         const { hits, located, misses } = slice[key]
         const label = key === 'with' ? 'With' : 'Without'
+        const link = (outside: boolean) => () => {
+          const rows = outside ? misses : hits
+          const location = (outside ? 'Outside ' : '') + evidenceArea(area, local)
+          open(span, {
+            label: [time[span], label + ' Operator', location].join(', '), rows,
+            finding: {
+              kind: 'Utility', hits: rows.length, total: located.length, unit: 'located first casts', small: located.length < 10,
+              context: [time[span], label + ' Operator at buy end', location, ability].join(', '),
+            },
+          })
+        }
         const fraction = count(key)
         const share = located.length ? Number((hits.length * 100 / located.length).toFixed(1)) + '%' : '—'
         return (
@@ -80,11 +91,11 @@ function SplitChart({ area, span, slice, current, open }: {
                 {located.map(row => <i key={row.round.key} data-in-area={hits.includes(row)} />)}
               </span>
             )}
-            <button className="linkShare" disabled={!hits.length} onClick={link(label + ' Operator, ' + area, hits)}
+            <button className="linkShare" disabled={!hits.length} onClick={link(false)}
               aria-label={label + ' inventory, ' + fraction + ' at ' + area}>
               {fraction}<ChevronRight size={15} aria-hidden="true" />
             </button>
-            <button className="linkOther" disabled={!misses.length} onClick={link(label + ' Operator, Outside ' + area, misses)}
+            <button className="linkOther" disabled={!misses.length} onClick={link(true)}
               aria-label={label + ' inventory, ' + misses.length + ' elsewhere'}>
               {misses.length} elsewhere<ChevronRight size={15} aria-hidden="true" />
             </button>
@@ -105,7 +116,7 @@ function Pairing({ s, f, local, periods, open, compare }: Context) {
   const [target, setTarget] = useState('')
   const [prior, setPrior] = useState(false)
   const area = areas.find(a => a.label === target) ?? areas[0]
-  const span = !hasPeriods ? 'all' : prior ? 'earlier' : 'latest'
+  const span: Span = !hasPeriods ? 'all' : prior ? 'earlier' : 'latest'
   const chosen = area?.[span]
   function inspect(period: Span, group: EvidenceGroup) {
     setPrior(period === 'earlier')
@@ -121,6 +132,9 @@ function Pairing({ s, f, local, periods, open, compare }: Context) {
     <p className="linkCaveat">{needsArea ? 'Select comparable games or name a location to compare cast origins.' : 'No located first casts.'}</p>
     <div className="linkCoverage"><CoverageLinks coverage={coverage} span="all" open={inspect} /></div>
   </>
+  const split = {
+    area: area.label, local, ability: title(f.agent) + ' ' + title(f.ability), current: span, open: inspect,
+  }
   return (
     <div className="connectionBody">
       <div className="connectionStudy">
@@ -140,8 +154,8 @@ function Pairing({ s, f, local, periods, open, compare }: Context) {
           </label>
         </div>
         <div className="linkCharts" key={area.label}>
-          {area.earlier && <SplitChart span="earlier" slice={area.earlier} area={area.label} current={span} open={inspect} />}
-          <SplitChart span={hasPeriods ? 'latest' : 'all'} slice={area.latest} area={area.label} current={span} open={inspect} />
+          {area.earlier && <SplitChart span="earlier" slice={area.earlier} {...split} />}
+          <SplitChart span={hasPeriods ? 'latest' : 'all'} slice={area.latest} {...split} />
         </div>
         {example && <div className="linkExample">
           <div>
