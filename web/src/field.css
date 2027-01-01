@@ -305,12 +305,21 @@
   padding: 4px 8px;
 }
 .leadFinding button:hover { background: var(--sg-hover); }
-.reviewSkeleton .leadFinding { min-height: 46px; }
+.reviewSkeleton .leadFinding {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 132px;
+  min-height: 50px;
+}
+.reviewSkeleton .leadFinding .short { width: 116px; }
 @media (max-width: 640px) {
   .leadFinding { padding: 10px 12px 6px; font-size: 15px; flex-wrap: wrap; gap: 2px; }
   .leadFinding button { padding-inline: 0; min-height: 44px; }
-  .reviewSkeleton .leadFinding { min-height: 66px; }
+  /* Reserve the wrapped finding and its separate review action before the data arrives. */
+  .reviewSkeleton .leadFinding { grid-template-columns: 1fr; grid-template-rows: 2lh 44px; }
   .actionsSkeleton { height: 44px; }
+}
+@media (max-width: 440px) {
+  .reviewSkeleton .leadFinding { grid-template-rows: 3lh 44px; }
 }
 .workspace .flowCard { min-width: 0; margin: 0; grid-template-columns: minmax(0, 1fr); }
 .workspace .flowCard .flowFoot { grid-column: 1; }

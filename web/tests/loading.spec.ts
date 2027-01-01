@@ -27,7 +27,7 @@ function gate() {
 
 test('the direct review reserves a responsive map and summary until data arrives', async ({ page }) => {
   const pending = gate()
-  const widths = [320, 390, 721, 960, 1440]
+  const widths = [320, 390, 440, 480, 640, 641, 721, 960, 1440]
   const positions = new Map<number, number[]>()
   const layoutTops = () => page.locator('.reviewCover, .toolbar, .workspace')
     .evaluateAll((nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().top)))
