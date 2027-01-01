@@ -102,6 +102,7 @@ web/src/PairFacts.tsx
 web/src/PairMaps.tsx
 web/src/Panels.tsx
 web/src/Plot.tsx
+web/src/RadiusStudy.tsx
 web/src/Rehearsal.tsx
 web/src/Review.tsx
 web/src/ReviewPlaylist.tsx
@@ -178,6 +179,9 @@ web/src/portraits.webp
 web/src/predictability.test.ts
 web/src/predictability.ts
 web/src/questions.ts
+web/src/radiusCheck.test.ts
+web/src/radiusCheck.ts
+web/src/radiusStudy.css
 web/src/reference.test.ts
 web/src/reflow.ts
 web/src/rehearsal.css

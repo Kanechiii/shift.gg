@@ -32,7 +32,7 @@ npm.cmd --prefix web exec -- playwright install chromium
 
 The verifier builds the app and runs fictional tests on port 4261. It checks the index, full Git history and active hooks. Five symlink tests can skip on Windows accounts lacking that permission. Set `$root` and `$py` again in each new terminal.
 
-Select the [existing interpreter](https://www.jetbrains.com/help/pycharm/configuring-python-interpreter.html) at `.venv\Scripts\python.exe`. In the run selector, **shift.gg Verify** runs the same fictional checks (module `tools.verify`, no parameters). Then run **shift.gg Demo**. Confirm **Demo** and try **Pair examples**. After editing the frontend, run `npm.cmd --prefix web run build`.
+Select the [existing interpreter](https://www.jetbrains.com/help/pycharm/configuring-python-interpreter.html) at `.venv\Scripts\python.exe`. In the run selector, **shift.gg Verify** runs the same fictional checks (module `tools.verify`, no parameters). Then run **shift.gg Demo**. Choose **Pair examples** and confirm **Fictional data** in the brief. After editing the frontend, run `npm.cmd --prefix web run build`.
 
 The demo launcher compares the built page with the offline fixtures and artwork before opening it. A stale page needs a rebuild. The synthetic supplement in `web/src/duel.json` comes from `python -m scout.demo`. Regeneration is for changes to the synthetic scenario only. Review the complete diff and the exact file digest before updating a pin. This workflow accepts no match files or input paths.
 
@@ -48,7 +48,7 @@ Open the **repository root** in each development IDE so it can discover the shar
 | PyCharm | shift.gg DataGrip | Validates the pinned fictional example and prints one read-only SQLite query |
 | WebStorm | shift.gg Web Tests | Runs Vitest once and excludes the private reference file |
 | WebStorm | shift.gg Web Build | Type-checks the app and builds the offline page |
-| WebStorm | shift.gg Review Checks | Builds the page and runs six focused Chromium checks on the fictional example |
+| WebStorm | shift.gg Review Checks | Builds the page and runs seven focused Chromium checks on the fictional example |
 
 ### Reproduce the coaching check in PyCharm
 
@@ -88,7 +88,7 @@ A missing engine, unavailable image, failed run or invalid report is an incomple
 
 Select Node.js 24 and npm for this project. Run `npm.cmd --prefix web ci` once in PowerShell, or use `npm` on macOS and Linux. Use **shift.gg Web Tests** after an edit, then **shift.gg Web Build**. Open `web/dist/index.html` and confirm the fictional label. The standalone test run skips the Python integration check without an interpreter. **shift.gg Verify** supplies it.
 
-For **shift.gg Review Checks**, install Chromium once with `npm --prefix web exec -- playwright install chromium`. Run the preset or `npm --prefix web run review`. Playwright runs the six cases tagged `@review` covering the marked pair, missing positions, tied timing bands, selection color and label size at two widths. These cases also run in the full suite.
+For **shift.gg Review Checks**, install Chromium once with `npm --prefix web exec -- playwright install chromium`. Run the preset or `npm --prefix web run review`. Playwright runs the seven cases tagged `@review` covering the marked pair, missing positions, tied timing bands, selection color, label size at two widths and the fixed-centre radius comparison. These cases also run in the full suite.
 
 If WebStorm does not discover the [npm configurations](https://www.jetbrains.com/help/webstorm/run-debug-configuration-npm.html), run `npm --prefix web run test -- --run --exclude src/reference.test.ts` and `npm --prefix web run build` from the project root. Keep personal configuration changes local. The source guard checks the exact contents of the three WebStorm presets and the Review Lab, DataGrip and Qodana presets.
 
@@ -216,7 +216,7 @@ The **Desktop packages** workflow does the same on Windows, both Mac types and L
 
 ## Browser demo
 
-The browser demo is the same fictional page as **shift.gg Demo**, on GitHub Pages. Nobody has to install anything. It has no import, holds no match data and cannot send or request anything. Marks and notes disappear when the tab closes.
+The [published browser demo](https://kanechiii.github.io/shift.gg/) uses a separately prepared fictional build. Merging to `main` leaves that deployment unchanged. Nobody has to install anything. It has no import, holds no match data and cannot send or request anything. Marks, notes, discussion cues and review progress clear when the page reloads or the tab closes.
 
 To check it first, build the page and prepare the hosted copy. This publishes nothing.
 
@@ -225,11 +225,13 @@ npm --prefix web run build
 python -m tools.web_demo
 ```
 
-Open `build/site/index.html` in a browser. To put it online after [the release review](#before-public-release):
+Open `build/site/index.html` in a browser. Confirm **Fictional data**, then follow the [Category 1 walkthrough](README.md#category-1-walkthrough). Compare the radius table with **shift.gg Review Lab**. Ensure that the six changed rounds open at 3 m. In the brief, confirm a discussion cue stays off the printout and the coach note appears. The [hosted page checks](web/tests/web-demo.spec.ts) also exercise the offline page at two widths.
+
+After [the release review](#before-public-release) and explicit publication approval, update GitHub Pages as follows.
 
 1. In the repository on GitHub, open **Settings → Pages**. Under **Build and deployment**, set **Source** to **GitHub Actions**. This is needed once.
 2. Open **Actions → Browser demo → Run workflow** on `main`. It runs every fictional check, then publishes. It never starts by itself.
-3. Open the address shown on the finished run in a private window. Confirm **Fictional data** and try **Pair examples**.
+3. Open the address shown on the finished run in a private window. Confirm **Fictional data** and try **Pair examples**. Check **Self-scout** and **Open playlist** to distinguish the new build from an earlier deployment.
 
 Run the workflow again to update the page. To take it down, open **Settings → Pages** and choose **Unpublish site**. Keep it online until judging ends, on February 3, 2027 at 3:00 pm Pacific.
 

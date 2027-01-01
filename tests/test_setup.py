@@ -264,11 +264,23 @@ def test_shared_review_checks_stay_linked_to_fictional_browser_cases():
     import json
     package = json.loads((ROOT / 'web/package.json').read_text(encoding='utf-8'))
     assert package['scripts']['review'] == 'npm run build && playwright test --grep @review'
-    for name in ('plots', 'coaching', 'tokens', 'type', 'historical-review'):
+    for name in ('plots', 'coaching', 'tokens', 'type', 'historical-review', 'self-scout'):
         spec = (ROOT / f'web/tests/{name}.spec.ts').read_text(encoding='utf-8')
         assert "tag: '@review'" in spec, name
     assert '@review' not in (ROOT / 'web/tests/local.spec.ts').read_text(encoding='utf-8')
     assert 'npm --prefix web run review' in (ROOT / 'AGENTS.md').read_text(encoding='utf-8')
+
+
+def test_source_walkthrough_installs_the_launcher_and_links_the_fictional_check():
+    body = (ROOT / 'README.md').read_text(encoding='utf-8')
+    start = body.split('## RUN FROM SOURCE', 1)[1]
+    steps = ['python -m pip install -r requirements.txt', 'npm --prefix web ci',
+             'npm --prefix web run build', 'python -m scout.serve --demo']
+    positions = [start.index(step) for step in steps]
+    assert positions == sorted(positions)
+    assert 'web/dist/index.html' in body
+    assert '(web/tests/self-scout.spec.ts)' in body
+    assert '(AI_SHOWCASE.md)' in body
 
 
 def test_readme_has_visible_workflows_and_self_contained_diagrams():
