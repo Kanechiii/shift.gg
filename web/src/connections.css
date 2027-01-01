@@ -151,6 +151,33 @@
   background: var(--sg-warning-surface);
   padding: 3px 6px;
 }
+.linkChallenge { margin-top: var(--sg-space-2); }
+.linkChallenge button {
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: var(--sg-radius-compact);
+  color: var(--sg-interactive);
+  font-weight: 640;
+}
+.linkChallenge button:is(:hover, :focus-visible) { background: var(--sg-selected); }
+.linkChallenge [aria-expanded=true] svg { transform: rotate(-180deg); }
+.linkChallenge section {
+  padding: var(--sg-space-2) var(--sg-space-3);
+  border-inline-start: 3px solid var(--sg-border-strong);
+  background: var(--sg-surface-2);
+  border-radius: var(--sg-radius-compact);
+}
+.linkChallenge table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  text-align: end;
+}
+.linkChallenge :is(th, td) { padding: 4px 2px; }
+.linkChallenge th { font-weight: 620; }
+.linkChallenge th:first-child { text-align: start; }
+.linkChallenge thead { color: var(--sg-text-secondary); }
+.linkChallenge .linkCoverage { margin-top: var(--sg-space-1); row-gap: var(--sg-space-1); }
 .linkExample {
   margin-top: var(--sg-space-4);
   display: flex;
@@ -199,9 +226,9 @@
   .linkPeriod {
     transition: border-color var(--sg-duration-base) var(--sg-ease), background-color var(--sg-duration-base) var(--sg-ease);
   }
-  .connectionHead > .ghost svg, .linkSample button svg { transition: transform var(--sg-duration-base) var(--sg-ease-glide); }
+  .linkChallenge [aria-expanded] svg, .connectionHead > .ghost svg, .linkSample button svg { transition: transform var(--sg-duration-base) var(--sg-ease-glide); }
   .linkSample button:is(:hover, :focus-visible) svg { transform: translateX(2px); }
-  #connectionsBody:not([hidden]) > :not([hidden]), .linkCharts, .linkExample {
+  #connectionsBody:not([hidden]) > :not([hidden]), .linkCharts, .linkExample, .linkChallenge section:not([hidden]) {
     animation: sg-settle var(--sg-duration-glide) var(--sg-ease-glide);
   }
 }
