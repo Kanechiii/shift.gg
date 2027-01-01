@@ -2,7 +2,7 @@ import { testGrid } from './floor.fixture'
 import { expect, test } from 'vitest'
 import { analyze, defaults, gameKey } from './analyze'
 import { matchReview, teams } from './fictional'
-import { carrierCoverage, insideRows, operatorAdvice, operatorFinding, operatorMatrix, operatorUse, readOperator, tiedRows } from './operator'
+import { carrierCoverage, carrierHistory, insideRows, operatorAdvice, operatorFinding, operatorMatrix, operatorUse, readOperator, tiedRows } from './operator'
 import type { Review, Round, Shot } from './model'
 
 const start = defaults(matchReview)
@@ -250,4 +250,37 @@ test('the fictional Site A matrix opens the exact early and middle elimination s
   const area = matrix.areas.find((a) => a.label === 'Site A')!
   expect(area.cells.map((c) => c.count)).toEqual([9, 1, 0])
   expect(area.cells[1].rows.map((e) => e.round.number)).toEqual([15])
+})
+
+test('carrier history counts distinct rounds by game, independent of the shooter', () => {
+  const { rows } = analyze(matchReview, start)
+  const history = carrierHistory(rows)
+  expect(history.map(g => g.holders.map(h => [h.label, h.count]))).toEqual([
+    [['Vesper', 3]], [['Vesper', 2], ['Orbit', 1]], [['Vesper', 3], ['Wisp', 1]], [['Vesper', 4]],
+  ])
+  expect(history.map(g => g.unknownInventory.length)).toEqual([1, 0, 1, 0])
+  expect(history.map(g => g.leader)).toEqual(Array(4).fill('Vesper'))
+  expect(history[1].holders[1].rows[0].round.date).toBe('2026-11-06')
+  expect(history[2].holders[1].rows[0].round.date).toBe('2026-11-12')
+})
+
+test('carrier history keeps shared possession, ties, missing holders and inventory separate', () => {
+  const data = sample([[], [shot(4)], [], [], [], []])
+  data.rounds[0].holders = ['Orbit', 'Wisp']
+  data.rounds[1].holders = null
+  Object.assign(data.rounds[2], { inventory: 'unknown', holders: null })
+  Object.assign(data.rounds[3], { inventory: 'without', holders: [] })
+  data.rounds[4].issue = 'Missing buy boundary'
+  Object.assign(data.rounds[5], { session: 2, issue: 'Missing ability supplement' })
+  const { rows } = analyze(data, start)
+  const history = carrierHistory([...rows, rows[0]])
+  expect(history).toHaveLength(2)
+  const [a, b] = history
+  expect(a.leader).toBeNull()
+  expect([a.held, a.present]).toEqual([1, 2])
+  expect(a.holders.map(h => [h.label, h.count])).toEqual([['Orbit', 1], ['Wisp', 1]])
+  expect(a.holders[0].rows).toEqual(a.holders[1].rows)
+  expect(a.unknownCarrier.map(e => e.round.number)).toEqual([2])
+  expect(a.unknownInventory.map(e => e.round.number)).toEqual([3])
+  expect(b.holders[0].rows.map(e => e.round.number)).toEqual([6])
 })

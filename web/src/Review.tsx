@@ -56,6 +56,7 @@ import { Habits, type HabitView } from './Habits'
 import { findHabits } from './patterns'
 import { arrange, GameStrip, inventoryLabels, nextPage, operatorStatus, orders, RoundDeck, type Order } from './Rounds'
 import { RoundComparison, PairPickers, selectedPair, type PairChoice } from './RoundComparison'
+import { practiceKey, type PracticeLog } from './rehearse'
 import { ReviewPlaylist } from './ReviewPlaylist'
 import { forgetRound, queueStart, sequence, type Playlist } from './playlist'
 import { Rehearsal } from './Rehearsal'
@@ -257,8 +258,10 @@ export function ReviewPage({
   const [selectedKeys, mark] = useState<string[]>([])
   const [briefPair, setBriefPair] = useState<PairChoice['keys'] | null>(null)
   const [briefPin, setBriefPin] = useState<EvidenceGroup | null>(null)
+  const [practiceLog, editPractice] = useState<PracticeLog>({})
   const [playlist, setPlaylist] = useState<Playlist>(queueStart)
   const [note, setNote] = useState('')
+  const hasDraft = !!(selectedKeys.length || note || briefPin || Object.keys(practiceLog).length)
   // Record the reason at marking time. Later tab or filter changes cannot rewrite it.
   const [reasons, setReasons] = useState<Record<string, string>>({})
   const [outcome, setOutcome] = useState('all')
@@ -267,6 +270,7 @@ export function ReviewPage({
   const [layer, setLayer] = useState<Layer>('origins')
   const [viewport, setViewport] = useState<PlotView>(fitMap)
   const drafts = useRef(new Map<string, {
+    practiceLog: PracticeLog
     briefPin: EvidenceGroup | null
     keys: string[]; briefPair: PairChoice['keys'] | null; note: string; playlist: Playlist; reasons: Record<string, string>; view: Investigation
   }>())
@@ -304,11 +308,11 @@ export function ReviewPage({
   useEffect(() => {
     const warn = (event: Event) => {
       const parked = [...drafts.current.keys()].some((key) => key !== draftKey(f))
-      if (selectedKeys.length || note || briefPin || parked) event.preventDefault()
+      if (hasDraft || parked) event.preventDefault()
     }
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
-  }, [selectedKeys, note, briefPin, f])
+  }, [hasDraft, f])
   // Focus the rendered destination before paint. A later animation frame could
   // take focus back from a cast the coach has already selected.
   const [destination, setDestination] = useState<{ selector: string }>()
@@ -412,15 +416,15 @@ export function ReviewPage({
     const nextKey = draftKey(next)
     const view = restore ? drafts.current.get(nextKey)?.view : undefined
     if (currentKey !== nextKey) {
-      const hasDraft = !!(selectedKeys.length || note || briefPin)
       if (hasDraft) drafts.current.set(currentKey, {
-        keys: selectedKeys, briefPair, briefPin, note, reasons, playlist,
+        keys: selectedKeys, briefPair, briefPin, practiceLog, note, reasons, playlist,
         view: { mode, state, inv, outcome, game, period, timeBand, group, order, markedOnly, picked, layer, drill, viewport, comparison, topicsByView },
       })
       else drafts.current.delete(currentKey)
       const saved = drafts.current.get(nextKey)
       setBriefPair(saved?.briefPair ?? null)
       setBriefPin(saved?.briefPin ?? null)
+      editPractice(saved?.practiceLog ?? {})
       setPlaylist(saved?.playlist ?? queueStart)
       setReasons(saved?.reasons ?? {})
       mark(saved?.keys ?? [])
@@ -519,6 +523,15 @@ export function ReviewPage({
     const b = byKey.get(keys[1])
     return a && b ? [a, b] : null
   }, [locatedMarks, selectedKeys, briefPair])
+  const savedPractice = compareMarks && practiceLog[practiceKey(compareMarks)]
+  const briefPractice = compareMarks && savedPractice && (savedPractice.objective.trim() || savedPractice.reviewed) && (
+    <section className="briefPractice" aria-label="Practice objective">
+      <h3>Practice objective</h3>
+      <b>{compareMarks.map(({ round, suffix }) => date(round.date) + suffix + ', R' + round.number).join(' and ')}</b>
+      {savedPractice.objective.trim() && <p>{savedPractice.objective}</p>}
+      <span>{savedPractice.reviewed ? 'Footage reviewed' : 'Footage review pending'}</span>
+    </section>
+  )
   function toggle(key: string) {
     const removing = selectedKeys.includes(key)
     if (removing && briefPair?.includes(key)) setBriefPair(null)
@@ -705,7 +718,7 @@ export function ReviewPage({
           </Utility>
         ) : mode === 'Operator' ? (
           <>
-            <OperatorSpots key={draftKey(f)} reveal={revealMatrix} use={spots} map={f.map} side={f.side} local={local} open={inspectGroup} />
+            <OperatorSpots key={draftKey(f)} rows={s.rows} reveal={revealMatrix} use={spots} map={f.map} side={f.side} local={local} open={inspectGroup} />
             <Operator
               {...props}
               jump={(map, side) => {
@@ -740,6 +753,7 @@ export function ReviewPage({
       )}
       {(mode === 'Utility' || mode === 'Compare') && (
         <RoundComparison reveal={revealPair} s={s} local={local} area={pair} timing={plan?.rows} marked={compareMarks}
+          practice={practiceLog} editPractice={editPractice}
           choice={comparison} select={setComparison} open={inspectGroup} add={rows => addPair(rows, true)} />
       )}
       <section className="card evidence" aria-labelledby="roundEvidence">
@@ -975,10 +989,10 @@ export function ReviewPage({
                 <HelpCircle aria-hidden="true" /><span>Guide and Riot notice</span>
               </button>
             </div>
-            {previous && !selectedKeys.length && !note && !briefPin && (
+            {previous && !hasDraft && (
               <div data-hint="Return to saved selection">
                 <button className="ghost restore" aria-label="Return to saved selection"
-                  title="Restore notes and marks for the previous sample"
+                  title="Restore the previous review and its saved findings"
                   onClick={() => change({ focused: undefined, ...previous }, true)}>
                   <History size={18} />
                 </button>
@@ -1294,6 +1308,7 @@ export function ReviewPage({
                 <ReviewPlaylist startOpen={dialog === 'playlist'} rows={marked} local={local} reasons={reasons} list={playlist} edit={setPlaylist} />
               )}
               <BriefRounds pair={compareMarks} operator={operatorBrief} reasons={reasons} local={local} marked={marked} plan={plan} remove={removeMark} />
+              {briefPractice}
               {compareMarks && (mode === 'Utility' || mode === 'Compare') && <>
                 {locatedMarks.length > 2 && (
                   <PairPickers rows={locatedMarks} pair={compareMarks} label="Marked round"
@@ -1330,6 +1345,7 @@ export function ReviewPage({
         <h1>shift.gg review brief</h1>
         {briefSummary.print}
         <BriefRounds pair={compareMarks} operator={operatorBrief} reasons={reasons} local={local} marked={marked} plan={plan} />
+        {briefPractice}
         {note && (
           <section className="briefNote">
             <h3>Coach note</h3>

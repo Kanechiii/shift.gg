@@ -16,8 +16,8 @@ import './pairMaps.css'
 const letters = ['A', 'B']
 const steps = [1, 1.5, 2, 3, 4]
 
-export function PairMaps({ pair, s, local, showShots = false }: {
-  pair: [Evidence, Evidence]; s: Summary; local: boolean; showShots?: boolean
+export function PairMaps({ pair, s, local, showShots = false, masked = false }: {
+  pair: [Evidence, Evidence]; s: Summary; local: boolean; showShots?: boolean; masked?: boolean
 }) {
   const [level, setLevel] = useState(0)
   const [anchor, setAnchor] = useState<0 | 1>(0)
@@ -29,7 +29,7 @@ export function PairMaps({ pair, s, local, showShots = false }: {
   if (!pairStats(pair)) return null
 
   const shots = pair.map(({ round }) => firstShooter(round.shots))
-  const available = shots.every(shot => !!shot)
+  const available = !masked && shots.every(shot => !!shot)
   const extended = shooters && available
   const frame = mapFrame(extended ? [...s.points, ...shots.map(shot => ({ xy: shot!.point }))] : s.points, local, shape)
   const area = s.center && toScreen(s.center, local)

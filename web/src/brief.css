@@ -401,3 +401,19 @@ article {
     line-height: 1.35;
   }
 }
+
+.briefPractice {
+  display: grid;
+  gap: var(--sg-space-1);
+  margin-top: var(--sg-space-3);
+  font-size: var(--sg-type-body);
+  overflow-wrap: anywhere;
+  break-inside: avoid;
+}
+.briefPractice h3, .briefPractice p { margin: 0; }
+.briefPractice p { white-space: pre-wrap; }
+.briefPractice span { color: var(--sg-text-secondary); }
+@media print {
+  article .briefPractice { font-size: 10pt; }
+  article .briefPractice span { color: #111; }
+}

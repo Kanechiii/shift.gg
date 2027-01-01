@@ -1,4 +1,4 @@
-import { analyze, densest, near, uniq, type Evidence, type Filters, type Summary } from './analyze'
+import { analyze, compareGames, densest, gameKey, near, uniq, type Evidence, type Filters, type Summary } from './analyze'
 import { mainBand } from './patterns'
 import type { Review, Round, Shot, XY } from './model'
 import { placeName } from './places'
@@ -70,6 +70,46 @@ export function operatorMatrix(use: OperatorUse, local: boolean, agent = '', inv
   }
 }
 
+function carrierCounts(rows: Evidence[]) {
+  const present = rows.filter((e) => e.round.inventory === 'with')
+  const known = present.filter((e) => e.round.holders?.length)
+  const agents = uniq(known.flatMap((e) => e.round.holders!))
+  return {
+    present: present.length,
+    held: known.length,
+    holders: agents
+      .map((label) => {
+        const list = known.filter((e) => e.round.holders!.includes(label))
+        return { label, rows: list, count: list.length }
+      })
+      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)),
+  }
+}
+
+// Inventory at buy end stands on its own, even in rounds without an elimination.
+export function carrierHistory(rows: Evidence[]) {
+  const games = new Map<string, Evidence[]>()
+  const seen = new Set<string>()
+  for (const e of rows) {
+    if (operatorIssue(e.round) || seen.has(e.round.key)) continue
+    seen.add(e.round.key)
+    const key = gameKey(e.round)
+    if (!games.has(key)) games.set(key, [])
+    games.get(key)!.push(e)
+  }
+  return [...games].sort(([, a], [, b]) => compareGames(a[0].round, b[0].round)).map(([key, game]) => {
+    const { round, suffix } = game[0]
+    const counts = carrierCounts(game)
+    const [first, second] = counts.holders
+    return {
+      key, date: round.date, suffix, ...counts,
+      leader: first && first.count !== second?.count ? first.label : null,
+      unknownCarrier: game.filter(e => e.round.inventory === 'with' && !e.round.holders?.length),
+      unknownInventory: game.filter(e => e.round.inventory === 'unknown'),
+    }
+  })
+}
+
 // Uses every selected round on one map and side. The chosen ability never changes the answer.
 export function operatorUse(s: Summary, map: string, local: boolean): OperatorUse {
   const rows = s.rows.filter((e) => !operatorIssue(e.round))
@@ -83,9 +123,6 @@ export function operatorUse(s: Summary, map: string, local: boolean): OperatorUs
   const repeats = rowsOf(inside).length >= 2 && inside.length * 2 >= located.length
   const labelPoint = center ?? (located.length === 1 ? best : null)
   const timed = repeats ? inside : shots
-  const present = rows.filter((e) => e.round.inventory === 'with')
-  const known = present.filter((e) => e.round.holders?.length)
-  const agents = uniq(known.flatMap((e) => e.round.holders!))
   return {
     shots,
     located,
@@ -95,14 +132,7 @@ export function operatorUse(s: Summary, map: string, local: boolean): OperatorUs
     repeats,
     bands: timeGroups(shots),
     window: rowsOf(timed).length > 1 ? majority(timed) : null,
-    present: present.length,
-    held: known.length,
-    holders: agents
-      .map((label) => {
-        const list = known.filter((e) => e.round.holders!.includes(label))
-        return { label, rows: list, count: list.length }
-      })
-      .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label)),
+    ...carrierCounts(rows),
     unread: rows.filter((e) => e.round.shots == null).length,
     readable: rows.filter((e) => e.round.shots != null).length,
   }

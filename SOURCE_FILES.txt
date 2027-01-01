@@ -188,6 +188,8 @@ web/src/reflow.ts
 web/src/rehearsal.css
 web/src/rehearsal.test.ts
 web/src/rehearsalPlan.ts
+web/src/rehearse.test.ts
+web/src/rehearse.ts
 web/src/replay.test.ts
 web/src/replay.ts
 web/src/review.css
@@ -214,6 +216,7 @@ web/tests/ask.ts
 web/tests/coaching.spec.ts
 web/tests/connection-pins.spec.ts
 web/tests/connections.spec.ts
+web/tests/coverage-review.spec.ts
 web/tests/density.spec.ts
 web/tests/design.spec.ts
 web/tests/details.spec.ts
