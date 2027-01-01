@@ -1,28 +1,37 @@
 import { useId, useState } from 'react'
-import { Layers, Minus, Plus, Scan } from 'lucide-react'
+import { Crosshair, Layers, Minus, Plus, Scan } from 'lucide-react'
 import type { Evidence, Summary } from './analyze'
 import { Deck } from './Deck'
 import { toScreen } from './floor'
 import { Ground, useOutline } from './Ground'
+import { firstShooter } from './linkedEvents'
 import type { XY } from './model'
 import { pairFrame } from './pairGeometry'
 import { castTime, pairStats } from './pairStats'
+import { title } from './Panels'
+import { observedPlace } from './Rounds'
 import { floorTransform, mapFrame } from './zones'
 import './pairMaps.css'
 
 const letters = ['A', 'B']
 const steps = [1, 1.5, 2, 3, 4]
 
-export function PairMaps({ pair, s, local }: { pair: [Evidence, Evidence]; s: Summary; local: boolean }) {
+export function PairMaps({ pair, s, local, showShots = false }: {
+  pair: [Evidence, Evidence]; s: Summary; local: boolean; showShots?: boolean
+}) {
   const [level, setLevel] = useState(0)
   const [anchor, setAnchor] = useState<0 | 1>(0)
   const [overlay, setOverlay] = useState(false)
+  const [shooters, setShooters] = useState(showShots)
   const id = useId()
   const map = pair[0].round.map
   const shape = useOutline(map, local)
   if (!pairStats(pair)) return null
 
-  const frame = mapFrame(s.points, local, shape)
+  const shots = pair.map(({ round }) => firstShooter(round.shots))
+  const available = shots.every(shot => !!shot)
+  const extended = shooters && available
+  const frame = mapFrame(extended ? [...s.points, ...shots.map(shot => ({ xy: shot!.point }))] : s.points, local, shape)
   const area = s.center && toScreen(s.center, local)
   const points: [XY, XY] = [toScreen(pair[0].cast!.point!, local), toScreen(pair[1].cast!.point!, local)]
   const { box, visible } = pairFrame(frame, points, steps[level], anchor)
@@ -68,22 +77,32 @@ export function PairMaps({ pair, s, local }: { pair: [Evidence, Evidence]; s: Su
             <Scan size={17} />Fit both maps
           </button>
         </div>
-        <button type="button" aria-pressed={overlay} onClick={() => setOverlay(!overlay)}>
-          <Layers size={17} />Show differences
-        </button>
+        <div>
+          {available && <button type="button" aria-pressed={shooters}
+            onClick={() => { setShooters(!shooters); setLevel(0); setAnchor(0) }}>
+            <Crosshair size={17} />Operator eliminations
+          </button>}
+          <button type="button" aria-pressed={overlay} onClick={() => setOverlay(!overlay)}>
+            <Layers size={17} />Show differences
+          </button>
+        </div>
       </div>
       <div className="pairFrames">
         {pair.map(({ round, cast }, i) => {
           const grid = id + 'grid' + i
-          const title = letters[i] + ', Round ' + round.number + ' at ' + castTime(cast!.second)
+          const label = letters[i] + ', Round ' + round.number + ' at ' + castTime(cast!.second) + ' from round start'
+          const shot = extended && shots[i]
+          const xy = shot && toScreen(shot.point, local)
+          const inFrame = xy && xy[0] >= x && xy[0] <= x + width && xy[1] >= y && xy[1] <= y + height
           return (
             <figure key={round.key}>
               <figcaption>
                 <b>{letters[i]}</b>Round {round.number}
-                <span>{visible[i] ? castTime(cast!.second) : 'Out of view'}</span>
+                <span>{visible[i] ? 'Cast at ' + castTime(cast!.second) : 'Out of view'}</span>
               </figcaption>
               <svg className="pairMap" viewBox={box.join(' ')} role="img"
-                aria-label={title + (visible[i] ? ', first cast origin' : ', origin out of view')}>
+                aria-label={label + (visible[i] ? ', first cast origin' : ', origin out of view') +
+                  (shot ? (inFrame ? ', shooter at first Operator elimination' : ', shooter out of view') : '')}>
                 {local ? <>
                   <defs>
                     <pattern id={grid} width="10" height="10" patternUnits="userSpaceOnUse">
@@ -97,7 +116,17 @@ export function PairMaps({ pair, s, local }: { pair: [Evidence, Evidence]; s: Su
                   vectorEffect="non-scaling-stroke" />}
                 {overlay && visible[1 - i] && marker(1 - i)}
                 {visible[i] && marker(i)}
+                {inFrame && <g data-shooter={letters[i]}
+                  transform={'translate(' + xy.join(' ') + ') scale(' + width * 0.003 + ')'}>
+                  <circle r="8" />
+                  <path d="M-12 0h7M5 0h7M0 -12v7M0 5v7" />
+                </g>}
               </svg>
+              {shot && <div className="pairShot">
+                <Crosshair size={18} aria-hidden="true" />
+                <span>{title(shot.agent)}, {observedPlace(map, shot.point, local)}{!inFrame && ' (out of view)'}</span>
+                <span>{castTime(shot.second)} after buy end</span>
+              </div>}
             </figure>
           )
         })}
@@ -109,6 +138,8 @@ export function PairMaps({ pair, s, local }: { pair: [Evidence, Evidence]; s: Su
         <span role="status">
           <span className="srOnly">Map zoom {zoom}. {hidden !== -1 && letters[hidden] + ' is out of view. '}</span>
           {overlay ? 'Each map shows all origins in view.' : 'Dots mark first cast origins.'}
+          {' Cast times are measured from round start.'}
+          {extended && ' Each crosshair marks the shooter at the team’s first Operator elimination.'}
           {area && ' Dashed circle marks the 5 m area.'}
           {local && (shape ? ' Estimated coverage.' : ' Grid only.')}
           {local && ' +X up, +Y right. Orientation unverified.'}

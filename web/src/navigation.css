@@ -152,5 +152,5 @@
 }
 
 #selfScout, #practicePlan, #agentMatrix {
-  scroll-margin-top: 96px;
+  scroll-margin-top: max(96px, calc(var(--sg-header-h) + var(--sg-space-4)));
 }

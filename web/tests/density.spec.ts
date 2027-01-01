@@ -1,12 +1,31 @@
 import { expect, test } from '@playwright/test'
 
+test('site names stay clear of occupied cells on each illustrated floor', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/')
+  for (const map of ['Meridian', 'Basin', 'Forge']) {
+    await page.getByLabel('Map', { exact: true }).selectOption(map)
+    await page.getByRole('button', { name: 'Cast frequency' }).click()
+    const sites = page.locator('.arena .areaName[data-site]')
+    await expect(sites).toHaveCount(3)
+    const overlaps = await sites.evaluateAll(names => {
+      const rects = [...document.querySelectorAll('.arena .heatCell rect')].map(r => r.getBoundingClientRect())
+      return names.filter(name => {
+        const label = name.getBoundingClientRect()
+        return rects.some(r => label.left < r.right && label.right > r.left && label.top < r.bottom && label.bottom > r.top)
+      }).map(n => n.textContent)
+    })
+    expect(overlaps, map).toEqual([])
+  }
+})
+
 test('cast frequency maps one first origin per round with an exact evidence link', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Cast frequency' }).click()
   const legend = page.getByRole('region', { name: 'Cell evidence' })
   await expect(legend).toContainText('24 of 40')
   await expect(legend).toContainText('60%')
-  await expect(legend).toContainText('X 20–30 · Y 20–30 m')
+  await expect(legend).toContainText('X 20–30 m, Y 20–30 m')
   const cells = page.locator('.arena .heatCell')
   await expect(cells).toHaveCount(7)
   await cells.first().focus()
@@ -19,6 +38,30 @@ test('cast frequency maps one first origin per round with an exact evidence link
   await page.getByRole('button', { name: 'Clear evidence filters' }).click()
   await page.getByRole('button', { name: 'Cast origins' }).click()
   await expect(page.locator('.castTarget')).toHaveCount(40)
+})
+
+test('a coach can read both directions and open the exact period from the cell on a phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 800 })
+  await page.goto('/')
+  const layers = page.getByRole('group', { name: 'Map layer' })
+  const change = layers.getByRole('button', { name: 'Change by cell' })
+  await change.click()
+  await expect(change).toHaveAttribute('aria-pressed', 'true')
+  const legend = page.getByRole('region', { name: 'Cell evidence' })
+  await expect(legend).toContainText('Cell 1 of 7')
+  await expect(legend).toContainText('Less frequent')
+  await expect(legend.getByRole('button', { name: /Earlier/ })).toContainText('70%')
+  await expect(legend.getByRole('button', { name: /Latest/ })).toContainText('30%')
+  await expect(legend).toContainText('Device placement is unverified')
+  await legend.getByRole('button', { name: 'Next cell' }).click()
+  await expect(legend).toContainText('Cell 2 of 7')
+  await expect(legend).toContainText('More frequent')
+  await expect(legend).toContainText('+23.3 pp')
+  await expect(legend).toContainText('X 70–80 m, Y 20–30 m')
+  await expect(legend).not.toContainText(/[·•/]/)
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)
+  await legend.getByRole('button', { name: /Earlier/ }).click()
+  await expect(page.getByTestId('evidence-count')).toHaveText('2 rounds')
 })
 
 test('change by cell separates earlier from latest and never treats absent coverage as zero', async ({ page }) => {

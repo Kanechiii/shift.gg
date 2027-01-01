@@ -1,9 +1,56 @@
 /* Where, when and by whom the Operator is used. Shares the Habits building blocks. */
 .operatorUse { display: grid; gap: 18px; padding: 20px; margin-bottom: 16px; }
 .operatorUseGrid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; gap: 24px; }
-.operatorUseSide { display: grid; gap: 20px; }
-.operatorUseSide h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 14px; font-weight: 650; }
-.operatorUseSide p { color: var(--sg-text-secondary); font-size: 14px; }
+.operatorUseGrid h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 15px; font-weight: 650; }
+.operatorUseGrid h3 svg { flex-shrink: 0; color: var(--sg-interactive); }
+.opMapKey { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 208px), 1fr)); gap: 8px; margin-top: 8px; }
+.opMapKey button {
+  display: grid;
+  grid-template-columns: 12px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  min-height: 44px;
+  border: 1px solid var(--sg-border-strong);
+  border-radius: var(--sg-radius-control);
+  text-align: left;
+  font-weight: 650;
+  font-size: 14px;
+}
+.opMapKey button:is(:hover, :focus-visible) { background: var(--sg-hover); border-color: var(--sg-interactive); }
+.opMapKey small { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; color: var(--sg-text-secondary); }
+.opMapKey svg { color: var(--sg-interactive); }
+.opMapKey i { width: 11px; height: 11px; background: var(--sg-data-other); }
+.opMapKey [data-mark='inside'] i { border-radius: 50%; background: var(--sg-data-focus); }
+.opMapKey [data-mark='missing'] i { background: none; border: 1px dashed var(--sg-data-unknown); }
+.opPositions:has([data-mark='inside']:is(:hover, :focus-visible)) .habitDot:not([data-inside]),
+.opPositions:has([data-mark='other']:is(:hover, :focus-visible)) :is(.habitDot[data-inside], .castArea) { opacity: .22; }
+.operatorUseSide { display: grid; gap: 16px; }
+.operatorUseSide > div + div { padding-top: 16px; border-top: 1px solid var(--sg-border-deco); }
+.operatorUseSide p { color: var(--sg-text-secondary); font-size: 14px; line-height: 1.45; margin: 0 0 6px; }
+.opScope {
+  display: flex;
+  padding: 3px;
+  margin: 10px 0 8px;
+  background: var(--sg-surface-2);
+  border-radius: var(--sg-radius-control);
+  border: 1px solid var(--sg-border-deco);
+}
+.opScope button {
+  flex: 1 0 auto;
+  min-height: 44px;
+  padding-inline: 4px;
+  font-weight: 650;
+  font-size: var(--sg-type-evidence);
+  background: transparent;
+  color: var(--sg-text-secondary);
+  border-radius: var(--sg-radius-compact);
+}
+.opScope button:enabled:hover { text-decoration: underline; }
+.opScope button[aria-pressed=true] { background: var(--sg-interactive); color: var(--sg-on-interactive); }
+@media (max-width: 760px) {
+  .opScope button { font-size: 12px; }
+}
 .opBars { display: grid; gap: 2px; }
 .opBars button {
   display: grid;
@@ -25,6 +72,7 @@
 .opBars small { color: var(--sg-text-secondary); font-size: 13px; font-weight: 500; }
 .opBars .bar { display: block; height: 8px; border-radius: 4px; overflow: hidden; background: var(--sg-border-deco); }
 .opBars .bar i { display: block; height: 100%; border-radius: inherit; background: var(--sg-data-possession); }
+.operatorUseSide > div:first-child .bar i { background: var(--sg-data-other); }
 
 .opMatrix { min-width: 0; border-block: 1px solid var(--sg-border-deco); }
 .opMatrixToggle {
@@ -76,13 +124,14 @@
   border-radius: var(--sg-radius-compact);
   background: var(--sg-surface-inset);
 }
-.opMatrix td button:hover:enabled { border-color: var(--sg-interactive); background: var(--sg-hover); }
+.opMatrix td button:is(:hover, :focus-visible):enabled { border-color: var(--sg-interactive); background: var(--sg-hover); }
 .opMatrix td button:disabled { opacity: 1; background: none; border-color: transparent; }
 .opMatrix td strong { font-size: 16px; }
 .opMatrix td button:disabled strong { color: var(--sg-text-secondary); font-weight: 500; }
 .opMatrix small { display: block; font-size: 12px; color: var(--sg-text-secondary); font-weight: 500; }
+.opMatrix .opSample { margin-top: 3px; color: var(--sg-warning-text); }
 .opMatrix td span { height: 4px; margin-top: 3px; background: var(--sg-border-deco); border-radius: 2px; }
-.opMatrix td i { display: block; height: 100%; border-radius: inherit; background: var(--sg-data-possession); }
+.opMatrix td i { display: block; height: 100%; border-radius: inherit; background: var(--sg-data-other); }
 @media (max-width: 900px) {
   .operatorUseGrid { grid-template-columns: minmax(0, 1fr); }
 }
@@ -95,5 +144,5 @@
   .opMatrix td strong { font-size: 14px; }
 }
 @media (forced-colors: active) {
-  .opBars .bar i, .opMatrix td i { background: Highlight; }
+  .operatorUseSide > div .bar i, .opMatrix td i, .opMapKey i { background: Highlight; forced-color-adjust: none; }
 }

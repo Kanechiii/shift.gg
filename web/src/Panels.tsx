@@ -329,7 +329,7 @@ export function Utility({
         {heat && <HeatLegend heat={heat} map={f.map} local={local} />}
         {timingFocus && (
           <p className="mapTiming" role="status" aria-label="Timing on map">
-            <b>{timingFocus.size} of {scope.points.length} casts</b> · {timingLabel}{!heat && ' · Portraits count all casts'}
+            <b>{timingFocus.size} of {scope.points.length} casts</b>, {timingLabel}.{!heat && ' Portraits count all casts.'}
           </p>
         )}
         <div className="legend">

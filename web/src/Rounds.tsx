@@ -69,7 +69,7 @@ export function operatorStatus(r: Round) {
 }
 
 const metres = (v: number) => String(Number(v.toFixed(1))).replace('-', '−') + ' m'
-function shooterPlace(map: string, point: XY | null, local: boolean) {
+export function observedPlace(map: string, point: XY | null, local: boolean) {
   if (!point) return 'Position missing'
   const name = placeName(map, point, local)
   if (name) return local ? 'Near ' + name : name
@@ -87,7 +87,7 @@ export function operatorRound(r: Round, local: boolean, center: XY | null = null
   const possession = operatorIssue(r) ? 'Unknown' : r.holders?.length ? r.holders.map(title).join(', ')
     : { with: 'Holder unknown', without: 'None', unknown: 'Unknown' }[r.inventory]
   const shots = (operatorIssue(r) ? [] : r.shots ?? []).map(({ agent, point, second }) => ({
-    agent: title(agent), point, place: shooterPlace(r.map, point, local),
+    agent: title(agent), point, place: observedPlace(r.map, point, local),
     time: eliminationTime(second),
     tone: point && center && near(point, center) ? 'warm' : point ? 'cool' : 'neutral',
   }))

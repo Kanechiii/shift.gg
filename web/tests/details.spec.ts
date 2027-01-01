@@ -1,5 +1,27 @@
 import { expect, test } from '@playwright/test'
 
+test('the self-scout shortcut clears the phone navigation bar', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Review pattern' }).click()
+  await expect(page.locator('#selfScout')).toBeFocused()
+  const nav = (await page.locator('header').boundingBox())!
+  expect((await page.locator('#selfScout').boundingBox())!.y).toBeGreaterThanOrEqual(nav.y + nav.height)
+})
+
+test('the finding opens its self-scout evidence and filtered map labels read naturally', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('region', { name: 'Cast timing' }).getByRole('button', { name: /^Under 10 s/ }).click()
+  await expect(page.locator('.mapCard')).toContainText('Portraits count all casts')
+  expect(await page.locator('main').innerText()).not.toMatch(/[·•]|\w\s*\/\s*\w/)
+  await page.locator('.leadFinding').getByRole('button', { name: 'Review pattern' }).click()
+  await expect(page.locator('#selfScout')).toBeFocused()
+  await expect(page.locator('#selfScout')).toHaveAttribute('aria-pressed', 'true')
+  await page.locator('svg.arena g[aria-label]').first().press('Enter')
+  await expect(page.locator('.leadFinding button')).toHaveCount(0)
+})
+
 test('the default stays light and the dashboard uses readable labels in all views', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.goto('/')

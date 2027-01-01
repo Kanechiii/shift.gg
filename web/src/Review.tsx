@@ -506,9 +506,9 @@ export function ReviewPage({
       const next = { ...reasons }
       if (removing) delete next[key]
       else {
-        const groupReason = local && group?.label.startsWith('Operator near ') ? 'Operator · 5 m circle' : group?.label
+        const groupReason = local && group?.label.startsWith('Operator near ') ? 'Operator in the 5 m circle' : group?.label
         next[key] = groupReason ?? (inv !== 'All' ? labels[inv as Round['inventory']] :
-          state !== 'All' ? 'Operator · ' + state : 'Operator review')
+          state !== 'All' ? 'Operator, ' + state : 'Operator review')
       }
       setReasons(next)
     }
@@ -614,7 +614,13 @@ export function ReviewPage({
           </div>
         )}
         {mode === 'Utility' && f.agent && (
-          <p className="leadFinding" role="status" aria-label="Main finding">{focus.lead}</p>
+          <div className="leadFinding">
+            <span role="status" aria-label="Main finding">{focus.lead}</span>
+            {periods && s.heldOut && !s.manual && <button onClick={() => {
+              revealLinks.current?.(true)
+              jump('#selfScout')
+            }}><Repeat2 size={17} />Review pattern</button>}
+          </div>
         )}
         {mode === 'Utility' ? (
           <Utility
@@ -688,7 +694,11 @@ export function ReviewPage({
         </>
       )}
       {(mode === 'Utility' || mode === 'Compare') && (
-        <TacticalLinks reveal={revealLinks} key={draftKey(f)} s={s} f={f} periods={periods} team={team} local={local} open={inspectGroup} />
+        <TacticalLinks reveal={revealLinks} key={draftKey(f)} s={s} f={f} periods={periods} team={team} local={local}
+          open={inspectGroup} compare={rows => {
+            setComparison(selectedPair(rows, 'linked'))
+            jump('#pairReview')
+          }} />
       )}
       {(mode === 'Utility' || mode === 'Compare') && (
         <ReviewQuestions
@@ -813,7 +823,7 @@ export function ReviewPage({
         {hiddenMarks > 0 && (
           <button className="hiddenMarks" onClick={() => { inspect(); setMarkedOnly(true) }}>
             <Bookmark size={15} />
-            {hiddenMarks} hidden {hiddenMarks === 1 ? 'mark' : 'marks'} · Show all marks
+            {hiddenMarks} hidden {hiddenMarks === 1 ? 'mark' : 'marks'}. Show all marks
           </button>
         )}
         <GameStrip operator={operator} s={s} shown={offered} game={game} choose={(key) => { setGame(key); setLimit(0) }} />

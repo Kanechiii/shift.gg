@@ -17,11 +17,11 @@ const f = defaults(matchReview)
 const sample = analyze(matchReview, f)
 const plan = practice(sample)
 const text = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ')
-function summary(s: Summary) {
+function summary(s: Summary, local = false) {
   return text(renderToStaticMarkup(createElement(BriefSummary, {
-    s, f, team: 'North', span: 'Nov 2 – Nov 16, 2026', event: 'Autumn', local: false,
+    s, f, team: 'North', span: 'Nov 2 – Nov 16, 2026', event: 'Autumn', local,
     focus: reviewFocus(s), periods: null, topic: 'area', finding: { answer: 'Utility answer', advice: 'Utility advice' },
-    warnings: '', operator: operatorUse(s, f.map, false),
+    warnings: '', operator: operatorUse(s, f.map, local),
   })))
 }
 
@@ -36,16 +36,27 @@ test('the Operator brief shows its own sample and timing without a utility quest
   const result = summary(sample)
   expect(result).toContain('Meridian Defense, Operator')
   expect(result).toContain('Fictional data')
-  expect(result).toContain('Autumn · North')
+  expect(result).toContain('North at Autumn')
+  expect(result).toContain('Patch ' + f.patch)
+  expect(result).toContain('4 matches')
   expect(result).toContain('Nov 2 – Nov 16, 2026')
   expect(result).toContain('10 of 14 Operator eliminations')
   expect(result).toContain('9 of those 10')
   expect(result).toContain('after buying ended')
   expect(result).toContain('40 s or more')
+  expect(result).toContain('All recorded Operator eliminations after buying ended')
+  expect(result).toContain('across 4 games')
+  expect(result).not.toMatch(/[·•/]/)
   expect(result).not.toMatch(/Tripwire|cast|Utility|What changed/i)
   expect(plan).not.toBeNull()
   expect(rounds([], {})).toBe('')
   expect(rounds([], {}, false, false)).toContain('Suggested rounds to watch')
+})
+
+test('local briefs keep their privacy notice and do not use fictional sites', () => {
+  const result = summary(sample, true)
+  expect(result).toContain('Local data. Keep private')
+  expect(result).not.toMatch(/Fictional data|Site A|[·•/]/)
 })
 
 test('an unreadable weapon and unknown inventory stay separate from a known empty round', () => {
@@ -69,10 +80,10 @@ test('one marked round keeps every shooter, time, location and carrier without d
   expect(result.match(/data-testid="marked-round"/g)).toHaveLength(1)
   const line = text(result)
   expect(line).toContain('Operator, 40 s or more')
-  expect(line).toMatch(/Vesper.*0\.0 s after buy.*Site A/)
-  expect(line).toMatch(/Orbit.*40\.0 s after buy.*Position missing/)
-  expect(line).toContain('At buy end · Reef')
-  expect(line).not.toMatch(/Cast at|Inside|Outside|Origin/)
+  expect(line).toMatch(/Elimination by Vesper.*0\.0 s after buy.*Site A/)
+  expect(line).toMatch(/Elimination by Orbit.*40\.0 s after buy.*Position missing/)
+  expect(line).toContain('Carrier at buy end Reef')
+  expect(line).not.toMatch(/Cast time|Inside|Outside|origin|[·•/]/)
   const local = text(rounds([multi], { multi: 'Early timing' }, true))
   expect(local).toContain('X 22 m, Y 23 m')
   expect(local).not.toContain('Site A')
@@ -82,9 +93,19 @@ test('a mixed brief preserves the order and original utility cells for untagged 
   const utility = plan!.rows[0]
   const carrier = row('carrier', { inventory: 'with', holders: ['Echo'], shots: [] })
   const result = text(rounds([utility, carrier], { carrier: 'Echo with Operator' }, false, false))
-  expect(result).toMatch(/Cast at.*Origin.*14\.6 s.*Inside.*Site A.*Echo with Operator.*No Operator elimination recorded/)
+  expect(result).toMatch(/Cast time from round start.*Cast origin.*Operator at buy end.*14\.6 s.*Inside.*Site A.*Echo with Operator.*No Operator elimination recorded/)
   const reversed = text(rounds([carrier, utility], { carrier: 'Echo with Operator' }))
-  expect(reversed).toMatch(/Echo with Operator.*Cast at.*round start.*14\.6 s.*Inside/)
+  expect(reversed).toMatch(/Echo with Operator.*Cast time from round start.*14\.6 s.*Inside/)
+  expect(result + reversed).not.toMatch(/[·•/]/)
+})
+
+test('a mark keeps all carriers and the correct timing band when rounding near a boundary', () => {
+  const pair = row('pair', { inventory: 'with', holders: ['Reef', 'Echo'], shots: [
+    { agent: 'Vesper', second: 19.99, point: null },
+  ] })
+  const line = text(rounds([pair], { pair: 'Under 20 s' }))
+  expect(line).toMatch(/Elimination by Vesper.*&lt;20\.0 s after buy.*Position missing/)
+  expect(line).toContain('Carriers at buy end Reef, Echo')
 })
 
 test('an unidentified carrier stays distinct from missing inventory and excluded rounds', () => {
@@ -112,7 +133,8 @@ test('buy-end possession counts a round once and discloses unidentified or overl
   expect(result).toContain('Operator at buy end in 2 of 3 known rounds')
   expect(result).toContain('1 round with unknown inventory')
   expect(result).toContain('1 round with unidentified carriers')
-  expect(result).toContain('Reef 1, Vesper 1')
+  expect(result).toContain('Rounds by carrier Reef 1, Vesper 1')
+  expect(result).not.toMatch(/[·•/]/)
   expect(result).toContain('Carriers can share a round')
   expect(result).not.toContain('Orbit')
   const unknown = summary(analyze({ ...matchReview, rounds: [rounds[3]] }, f))

@@ -1,5 +1,43 @@
 import { expect, test } from '@playwright/test'
 
+test('similar casts open the two observed Operator positions without changing marks', async ({ page }) => {
+  await page.goto('/')
+  const links = page.getByRole('region', { name: 'Tactical connections' })
+  const compare = links.getByRole('button', { name: 'Compare rounds 18 and 21' })
+  await expect(compare).toBeVisible()
+  await expect(links).toContainText('0.9 m apart')
+  await links.getByRole('button', { name: 'Earlier timeline' }).click()
+  await expect(compare).toHaveCount(0)
+  await links.getByRole('button', { name: 'Latest timeline' }).click()
+  await links.getByLabel('Connection area').selectOption('Site A')
+  await expect(compare).toHaveCount(0)
+  await links.getByLabel('Connection area').selectOption('Site C')
+  await compare.press('Enter')
+  const section = page.getByRole('region', { name: 'Round comparison', exact: true })
+  await expect(section.locator('h2')).toBeFocused()
+  await expect(section.locator('figure').first()).toContainText(/Round 18.*Vesper.*Site A.*15\.5 s/s)
+  await expect(section.locator('figure').last()).toContainText(/Round 21.*Vesper.*East.*40\.7 s/s)
+  await expect(section.locator('[data-shooter]')).toHaveCount(2)
+  const layer = section.getByRole('button', { name: 'Operator eliminations' })
+  await layer.click()
+  await expect(section.locator('[data-shooter]')).toHaveCount(0)
+  await expect(section.locator('[data-origin]')).toHaveCount(2)
+  await layer.click()
+  await page.setViewportSize({ width: 320, height: 780 })
+  for (const el of [section, links]) expect(await el.evaluate(e => e.scrollWidth <= e.clientWidth)).toBe(true)
+  await expect(page.locator('header .brief b')).toHaveText('0')
+  await section.getByRole('button', { name: 'Add both to brief' }).click()
+  for (const view of [page.getByRole('dialog'), page.getByTestId('print')]) {
+    await expect(view.getByTestId('marked-round')).toHaveCount(2)
+    await expect(view.getByTestId('marked-round').first()).toContainText('Outside 5 m')
+    await expect(view).toContainText(/First Operator elimination.*Round 18.*Site A.*15\.5 s.*Round 21.*East.*40\.7 s/)
+  }
+  await page.keyboard.press('Escape')
+  await page.emulateMedia({ media: 'print' })
+  const pdf = await page.pdf({ format: 'A4' })
+  expect(pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)).toHaveLength(1)
+})
+
 test('a utility and inventory connection preserves its comparison while opening hits and exceptions', async ({ page }) => {
   await page.goto('/')
   const card = page.getByRole('region', { name: 'Tactical connections' })
