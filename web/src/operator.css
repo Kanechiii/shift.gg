@@ -1,5 +1,18 @@
 /* Where, when and by whom the Operator is used. Shares the Habits building blocks. */
 .operatorUse { display: grid; gap: 18px; padding: 20px; margin-bottom: 16px; }
+.opFinding {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 8px;
+  color: var(--sg-text-secondary);
+  font-size: var(--sg-type-body);
+  line-height: 1.45;
+}
+.opFinding > b { color: var(--sg-text); }
+.opFinding .opCoverage { min-height: 44px; background: var(--sg-selected); color: var(--sg-interactive); }
+.opFinding > strong { color: var(--sg-warning-text); }
 .operatorUseGrid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; gap: 24px; }
 .operatorUseGrid h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 15px; font-weight: 650; }
 .operatorUseGrid h3 svg { flex-shrink: 0; color: var(--sg-interactive); }
@@ -18,7 +31,7 @@
   font-size: 14px;
 }
 .opMapKey button:is(:hover, :focus-visible) { background: var(--sg-hover); border-color: var(--sg-interactive); }
-.opMapKey small { display: block; margin-top: 2px; font-size: 12px; font-weight: 500; color: var(--sg-text-secondary); }
+.opMapKey small { display: block; margin-top: 2px; font-size: var(--sg-type-body); font-weight: 500; color: var(--sg-text-secondary); }
 .opMapKey svg { color: var(--sg-interactive); }
 .opMapKey i { width: 11px; height: 11px; background: var(--sg-data-other); }
 .opMapKey [data-mark='inside'] i { border-radius: 50%; background: var(--sg-data-focus); }
@@ -41,16 +54,13 @@
   min-height: 44px;
   padding-inline: 4px;
   font-weight: 650;
-  font-size: var(--sg-type-evidence);
+  font-size: var(--sg-type-body);
   background: transparent;
   color: var(--sg-text-secondary);
   border-radius: var(--sg-radius-compact);
 }
 .opScope button:enabled:hover { text-decoration: underline; }
 .opScope button[aria-pressed=true] { background: var(--sg-interactive); color: var(--sg-on-interactive); }
-@media (max-width: 760px) {
-  .opScope button { font-size: 12px; }
-}
 .opBars { display: grid; gap: 2px; }
 .opBars button {
   display: grid;
@@ -69,7 +79,7 @@
 .opBars button:hover:enabled { background: var(--sg-hover); }
 .opBars button:disabled { color: var(--sg-text-secondary); }
 .opBars strong { font-size: 15px; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
-.opBars small { color: var(--sg-text-secondary); font-size: 13px; font-weight: 500; }
+.opBars small { color: var(--sg-text-secondary); font-size: var(--sg-type-body); font-weight: 500; }
 .opBars .bar { display: block; height: 8px; border-radius: 4px; overflow: hidden; background: var(--sg-border-deco); }
 .opBars .bar i { display: block; height: 100%; border-radius: inherit; background: var(--sg-data-possession); }
 .operatorUseSide > div:first-child .bar i { background: var(--sg-data-other); }
@@ -88,10 +98,18 @@
 .opMatrixToggle[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
 .opMatrixToggle:hover { background: var(--sg-hover); }
 .opMatrixContent { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding-block: 4px 14px; }
-.opMatrixContent p { margin: 0; color: var(--sg-text-secondary); font-size: 13px; }
+.opMatrixSummary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  color: var(--sg-text-secondary);
+  font-size: var(--sg-type-body);
+}
+.opMatrixSummary .matrixInfo { min-height: 44px; }
 .opMatrixContent strong { color: var(--sg-text); }
 .opMatrixFilters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.opMatrixFilters label { display: grid; gap: 5px; font-size: 13px; font-weight: 550; }
+.opMatrixFilters label { display: grid; gap: 5px; font-size: var(--sg-type-body); font-weight: 550; }
 .opMatrixFilters select {
   min-width: 0;
   width: 100%;
@@ -106,7 +124,7 @@
   table-layout: fixed;
   width: 100%;
   border-spacing: 0 5px;
-  font-size: 13px;
+  font-size: var(--sg-type-body);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;
 }
@@ -128,7 +146,7 @@
 .opMatrix td button:disabled { opacity: 1; background: none; border-color: transparent; }
 .opMatrix td strong { font-size: 16px; }
 .opMatrix td button:disabled strong { color: var(--sg-text-secondary); font-weight: 500; }
-.opMatrix small { display: block; font-size: 12px; color: var(--sg-text-secondary); font-weight: 500; }
+.opMatrix small { display: block; font-size: var(--sg-type-body); color: var(--sg-text-secondary); font-weight: 500; }
 .opMatrix .opSample { margin-top: 3px; color: var(--sg-warning-text); }
 .opMatrix td span { height: 4px; margin-top: 3px; background: var(--sg-border-deco); border-radius: 2px; }
 .opMatrix td i { display: block; height: 100%; border-radius: inherit; background: var(--sg-data-other); }
@@ -138,11 +156,35 @@
 @media (max-width: 560px) {
   .operatorUse { padding: 16px; }
   .opMatrixFilters { grid-template-columns: minmax(0, 1fr); }
-  .opMatrix table { font-size: 12px; }
+  .opMatrix table { hyphens: auto; }
   .opMatrix th, .opMatrix td { padding-inline: 2px; }
   .opMatrix td button { padding-inline: 2px; }
   .opMatrix td strong { font-size: 14px; }
 }
 @media (forced-colors: active) {
   .operatorUseSide > div .bar i, .opMatrix td i, .opMapKey i { background: Highlight; forced-color-adjust: none; }
+}
+
+.opPositions .opMapLabel {
+  font-size: var(--sg-type-heading);
+  font-weight: 650;
+  min-height: 44px;
+  text-align: left;
+  background: none;
+  padding-inline: 0 6px;
+}
+.opMapLabel :last-child { margin-left: auto; }
+.operatorUseSide .opPreview {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  color: var(--sg-interactive);
+  font-variant-numeric: tabular-nums;
+}
+.opPositions .habitDot[data-preview=other] { opacity: .18; }
+.opPositions .habitDot[data-preview=match] { stroke: white; }
+@media (prefers-reduced-motion: no-preference) {
+  .opPositions .habitDot { transition: opacity 180ms ease, stroke 180ms ease; }
+  .opPreview, .opMatrixContent { animation: sg-settle var(--sg-duration-base) var(--sg-ease-glide); }
+  .opMatrixToggle svg:last-child { transition: transform var(--sg-duration-base) var(--sg-ease); }
 }

@@ -137,10 +137,9 @@ export function PairMaps({ pair, s, local, showShots = false }: {
         </button>}
         <span role="status">
           <span className="srOnly">Map zoom {zoom}. {hidden !== -1 && letters[hidden] + ' is out of view. '}</span>
-          {overlay ? 'Each map shows all origins in view.' : 'Dots mark first cast origins.'}
-          {' Cast times are measured from round start.'}
-          {extended && ' Each crosshair marks the shooter at the team’s first Operator elimination.'}
-          {area && ' Dashed circle marks the 5 m area.'}
+          {overlay ? 'Both origins shown when in view.' : 'First casts from round start.'}
+          {extended && ' Crosshair at first Operator elimination.'}
+          {area && ' Dashed 5 m circle.'}
           {local && (shape ? ' Estimated coverage.' : ' Grid only.')}
           {local && ' +X up, +Y right. Orientation unverified.'}
         </span>

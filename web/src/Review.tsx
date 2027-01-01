@@ -26,7 +26,6 @@ import {
   History,
   Layers3,
   Map as MapIcon,
-  MessagesSquare,
   PanelLeftClose,
   PanelLeftOpen,
   Printer,
@@ -47,9 +46,9 @@ import { periodLabels, splitGames, type Period } from './periods'
 import { contrast, practice } from './contrast'
 import type { Review, Round, Side } from './model'
 import { overview, timing, profile, type EvidenceGroup } from './scouting'
-import { Loadouts, PracticeTopic } from './Coaching'
+import { Loadouts } from './Coaching'
 import { questions, reviewFocus, type Topic } from './questions'
-import { CastTiming, Possession, ReviewQuestions } from './Insights'
+import { CastTiming, Possession, BriefFocus } from './Insights'
 import { BriefRounds, BriefSummary } from './Brief'
 import { TeamOverview } from './Overview'
 import { Habits, type HabitView } from './Habits'
@@ -217,7 +216,7 @@ type Investigation = {
   drill: EvidenceGroup | null
   viewport: PlotView
   comparison: PairChoice | null
-  questionsByView: typeof initialTopics
+  topicsByView: typeof initialTopics
 }
 const fitMap: PlotView = { zoom: 1, pan: [0, 0] }
 const resultOf = (r: Round) => r.won == null ? 'unknown' : r.won ? 'won' : 'lost'
@@ -245,7 +244,13 @@ export function ReviewPage({
   const [mode, setMode] = useState<Mode>('Utility')
   const operator = mode === 'Operator'
   const [dialog, setDialog] = useState<'' | 'help' | 'brief' | 'playlist' | 'matches'>('')
+  const [guideTopic, setGuideTopic] = useState<'locations' | 'counts'>()
+  function showGuide(topic?: 'locations' | 'counts') {
+    setGuideTopic(topic)
+    setDialog('help')
+  }
   const revealLinks = useRef<(self: boolean) => void>(null)
+  const revealPractice = useRef<() => void>(null)
   const revealPair = useRef<() => void>(null)
   const revealMatrix = useRef<() => void>(null)
   const [selectedKeys, mark] = useState<string[]>([])
@@ -267,9 +272,9 @@ export function ReviewPage({
     [game, setGame] = useState('')
   const [habitView, setHabitView] = useState<HabitView>(() => ({ side: f.side, map: '', key: '', all: false }))
   const [comparison, setComparison] = useState<PairChoice | null>(null)
-  const [questionsByView, setQuestionsByView] = useState(initialTopics)
-  const questionView = mode === 'Compare' ? 'Compare' : 'Utility'
-  const topic = questionsByView[questionView]
+  const [topicsByView, setTopicsByView] = useState(initialTopics)
+  const topicView = mode === 'Compare' ? 'Compare' : 'Utility'
+  const topic = topicsByView[topicView]
   const [period, setPeriod] = useState<Period>('all')
   const [timeBand, setTimeBand] = useState<number | null>(null)
   const [group, setGroup] = useState<EvidenceGroup | null>(null)
@@ -307,6 +312,7 @@ export function ReviewPage({
   useLayoutEffect(() => {
     if (!destination) return
     const target = workspace.current?.querySelector<HTMLElement>(destination.selector)
+    if (target?.id === 'briefFocus') target.closest('details')!.open = true
     target?.focus({ preventScroll: true })
     target?.scrollIntoView({ block: 'start', behavior: glide() })
   }, [destination])
@@ -402,7 +408,7 @@ export function ReviewPage({
       const hasDraft = !!(selectedKeys.length || note)
       if (hasDraft) drafts.current.set(currentKey, {
         keys: selectedKeys, note, reasons, playlist,
-        view: { mode, state, inv, outcome, game, period, timeBand, group, order, markedOnly, picked, layer, drill, viewport, comparison, questionsByView },
+        view: { mode, state, inv, outcome, game, period, timeBand, group, order, markedOnly, picked, layer, drill, viewport, comparison, topicsByView },
       })
       else drafts.current.delete(currentKey)
       const saved = drafts.current.get(nextKey)
@@ -415,7 +421,7 @@ export function ReviewPage({
     }
     setF(next)
     setComparison(view?.comparison ?? null)
-    setQuestionsByView(view?.questionsByView ?? initialTopics)
+    setTopicsByView(view?.topicsByView ?? initialTopics)
     setPicked(view?.picked ?? (next.team === f.team && next.map === f.map && next.side === f.side &&
       onSide.some(r => r.key === picked) ? picked : ''))
     setLayer(view?.layer ?? 'origins')
@@ -540,9 +546,9 @@ export function ReviewPage({
   )
   const sectionLinks = (
     <div className="jumpLinks" role="group" aria-label="Jump to section">
-      <button onClick={() => jump('#reviewDetails')}>
-        {mode === 'Operator' ? <Crosshair size={15} /> : <MessagesSquare size={15} />}
-        {mode === 'Operator' ? 'Results' : 'Questions'}
+      <button onClick={() => jump(operator ? '#reviewDetails' : '#briefFocus')}>
+        {operator ? <Crosshair size={15} /> : <ClipboardList size={15} />}
+        {operator ? 'Results' : 'Brief focus'}
       </button>
       <button onClick={() => jump('#roundEvidence')}>
         <FileText size={15} /> Evidence <b>{filtered.length}</b>
@@ -647,14 +653,15 @@ export function ReviewPage({
               setPeriod('latest')
             } } : undefined}
             inspectZone={label => {
-              setDrill(null)
+              // Keep a practice pair or other evidence group as the parent of this map selection.
+              const rows = visible.filter(e => e.cast?.point && placeName(f.map, e.cast.point, local) === label)
+              setDrill({ label, rows })
               setLimit(0)
               jump('#roundEvidence')
-              setGroup({ label, rows: scope.rows.filter(e => e.cast?.point && placeName(f.map, e.cast.point, local) === label) })
             }}
             pair={pair ? () => addPair(pair) : undefined}
             choose={(manual) => change({ manual })}
-            help={() => setDialog('help')}
+            help={showGuide}
           >
             <CastTiming
               s={s}
@@ -671,7 +678,7 @@ export function ReviewPage({
           </Utility>
         ) : mode === 'Operator' ? (
           <>
-            <OperatorSpots reveal={revealMatrix} use={spots} map={f.map} side={f.side} local={local} open={inspectGroup} />
+            <OperatorSpots key={draftKey(f)} reveal={revealMatrix} use={spots} map={f.map} side={f.side} local={local} open={inspectGroup} />
             <Operator
               {...props}
               jump={(map, side) => {
@@ -700,22 +707,10 @@ export function ReviewPage({
             jump('#pairReview')
           }} />
       )}
-      {(mode === 'Utility' || mode === 'Compare') && (
-        <ReviewQuestions
-          key={JSON.stringify([questionView, draftKey(f)])}
-          topic={topic}
-          choose={next => setQuestionsByView(prev => ({ ...prev, [questionView]: next }))}
-          findings={findings}
-          open={({ game, state, band, group }) => {
-            if (group) return inspectGroup(group)
-            if (mode === 'Utility' && topic === 'variation') return inspectPeriod('latest', state, true)
-            inspect(game, state)
-            if (band != null) setTimeBand(band)
-          }}
-        />
+      {mode === 'Utility' && (
+        <Rehearsal reveal={revealPractice} pair={plan} local={local} plan={drillPlan} s={s} f={f}
+          periods={periods} open={inspectGroup} />
       )}
-      {mode === 'Utility' && plan && <PracticeTopic local={local} plan={plan} open={inspectGroup} />}
-      {mode === 'Utility' && <Rehearsal plan={drillPlan} s={s} f={f} periods={periods} open={inspectGroup} />}
       {(mode === 'Utility' || mode === 'Compare') && (
         <RoundComparison reveal={revealPair} s={s} local={local} area={pair} timing={plan?.rows} marked={compareMarks}
           choice={comparison} select={setComparison} open={inspectGroup} add={addPair} />
@@ -820,6 +815,19 @@ export function ReviewPage({
             )}
           </div>
         </div>
+        {(mode === 'Utility' || mode === 'Compare') && (
+          <BriefFocus
+            topic={topic}
+            choose={next => setTopicsByView(prev => ({ ...prev, [topicView]: next }))}
+            finding={findings[topic]}
+            open={({ game, state, band, group }) => {
+              if (group) return inspectGroup(group)
+              if (mode === 'Utility' && topic === 'variation') return inspectPeriod('latest', state, true)
+              inspect(game, state)
+              if (band != null) setTimeBand(band)
+            }}
+          />
+        )}
         {hiddenMarks > 0 && (
           <button className="hiddenMarks" onClick={() => { inspect(); setMarkedOnly(true) }}>
             <Bookmark size={15} />
@@ -930,9 +938,9 @@ export function ReviewPage({
             </nav>
           </div>
           <div className="reviewTools">
-            <div data-hint="Review guide">
-              <button className="ghost help" aria-label="Review guide" onClick={() => setDialog('help')}>
-                <HelpCircle />
+            <div data-hint="Review guide and Riot notice">
+              <button className="ghost help" aria-label="Review guide and Riot notice" onClick={() => showGuide()}>
+                <HelpCircle aria-hidden="true" /><span>Guide and Riot notice</span>
               </button>
             </div>
             {previous && !selectedKeys.length && !note && (
@@ -950,12 +958,13 @@ export function ReviewPage({
           </div>
           <JumpMenu
             items={[
+              { label: 'Review brief', icon: ClipboardList, go: () => setDialog('brief') },
               ...(mode === 'Team' || mode === 'Habits' ? [] : [
                 { label: 'Round evidence', icon: FileText, go: () => jump('#roundEvidence') },
                 {
-                  label: mode === 'Operator' ? 'Possession results' : 'Review questions',
-                  icon: mode === 'Operator' ? Crosshair : MessagesSquare,
-                  go: () => jump('#reviewDetails'),
+                  label: operator ? 'Possession results' : 'Brief focus',
+                  icon: operator ? Crosshair : ClipboardList,
+                  go: () => jump(operator ? '#reviewDetails' : '#briefFocus'),
                 },
               ]),
               ...(mode === 'Utility' || mode === 'Compare' ? [
@@ -972,8 +981,11 @@ export function ReviewPage({
                   jump('#pairReview')
                 } }] : []),
               ] : []),
-              ...(mode === 'Utility' && drillPlan ? [
-                { label: 'Practice plan', icon: ClipboardList, go: () => jump('#practicePlan') },
+              ...(mode === 'Utility' && (drillPlan || plan) ? [
+                { label: 'Practice plan', icon: ClipboardList, go: () => {
+                  revealPractice.current?.()
+                  jump('#practicePlan')
+                } },
               ] : []),
               ...(mode === 'Operator' && spots.shots.length ? [
                 { label: 'Location and timing by agent', icon: Crosshair, go: () => {
@@ -990,7 +1002,6 @@ export function ReviewPage({
                 },
               })),
               { label: 'Select matches', icon: CalendarDays, go: () => setDialog('matches') },
-              { label: 'Review brief', icon: ClipboardList, go: () => setDialog('brief') },
               ...(marked.length ? [
                 { label: 'Review playlist', icon: Bookmark, go: () => setDialog('playlist') },
               ] : []),
@@ -1114,7 +1125,6 @@ export function ReviewPage({
           />
         )}
         {detail}
-        <Disclaimer />
       </main>
       {dialog && (
         <Modal
@@ -1200,95 +1210,50 @@ export function ReviewPage({
               </p>
             </>
           ) : dialog === 'help' ? (
-            <>
-              <h3>Read the team overview</h3>
-              <p>
-                Team covers the selected matches across all maps. Wins and plants use known results. Loadout
-                value is the team total when buying ends. Select a map and side to review its rounds.
-              </p>
-              <h3>Start with a location</h3>
-              <p>
-                Markers estimate where a cast started. They do not show where an ability landed.
-                Tab to the map and use the arrow keys to browse casts. Home and End jump to the first and last.
-                Escape closes the preview.
-                {!local && ' Site counts use the painted rectangles. Lanes cover the remaining ground. The 5 m circle can cross boundaries.'}
-                {' '}Press Enter or Space, or click a cast to move the five-metre area.
-                {(!local || looks) && ' On touchscreens, tap a portrait to preview it and tap again to move the area.'}
-              </p>
-              {!local && (
-                <p>
-                  Open the map name for landmarks or the agent portrait for skills. Only the first skill has
-                  recorded casts. A cast preview shows a later Operator elimination when the same fictional
-                  round has one. The shooter can be on either team. Inventory alone never counts as a shot.
-                </p>
-              )}
-              <h3>Check what repeats</h3>
-              <p>
-                shift.gg selects the densest area from earlier games and checks it against the latest one.
-                Switch between earlier and latest to filter the map and evidence. The bars, timing groups,
-                questions and brief always cover all selected games. Same-day labels stay fixed across filters
-                within the loaded team review. Letters distinguish games when the order is unknown.
-              </p>
-              <p>
-                Cast coverage counts reliable positions among eligible rounds. The earlier range uses each
-                covered game separately. The range question compares rounded percentages. The change in
-                percentage points (pp) compares the unrounded latest share with all earlier casts pooled. The
-                median measures seconds from round start. Timing spread is the median absolute difference from
-                each period’s median cast time. It needs at least two casts. Both periods use the same centre.
-                Earlier casts helped place it, so a larger latest distance alone cannot establish a shift.
-              </p>
-              <h3>Read team habits</h3>
-              <p>
-                Habits runs the Utility comparison for every ability on every map. A supported change in the
-                latest game comes first. The rest follow the lower end of a 95% interval for the share, so a
-                small perfect sample cannot lead. The usual spot is the 5 m circle with the most earlier
-                casts, which makes its share look a little steadier than a fresh game would. The advice
-                restates the counts. It cannot tell you why the team chose a spot.
-              </p>
-              <h3>Read the Operator</h3>
-              <p>
-                The first card covers every selected round on one map and side. It shows who has the Operator
-                when buying ends, where its eliminations came from and how many seconds after buying ended.
-                The marked spot is the 5 m circle with the most eliminations. Missed shots and quiet rounds
-                leave no mark, so the map cannot show every angle the team held.
-              </p>
-              <h3>Review exceptions</h3>
-              <p>
-                The shortcut under Latest game needs an automatic area, at least two earlier games and ten reliable casts per
-                game. It pauses for unreliable origins or if moving one latest cast across the boundary could
-                change the range comparison. This is a sensitivity check on observed casts.
-              </p>
-              <p>
-                Practice compares the closest cast times up to two seconds apart. The earliest pair breaks
-                ties. It shows two repeats within the range, or a repeat and an exception outside it. Opening
-                the pair preserves your marks.
-              </p>
-              <h3>Compare fairly</h3>
-              <p>
-                Pair examples normally shows an earlier cast inside the area and a latest cast outside it.
-                When the latest share is clearly above the earlier range, it shows the reverse. The Operator table
-                counts possession when buying ends. Unknowns are separate. The snapshot can follow the cast.
-                Fewer than ten qualifying observations in either group is a small sample. The loadout split
-                uses the median of all observed team totals on the selected map and side. Ties go in the upper
-                group. Unknown loadouts stay separate.
-              </p>
-              <h3>Follow the evidence</h3>
-              <p>
-                Choose a game card to see its rounds, then open a round for its details. Turn a question card to
-                read its answer. Cast times start at the round boundary. Each question uses local calculations. Its button
-                opens the supporting rounds. The brief includes the selected question and your notes.
-              </p>
-              <h3>Prepare a review</h3>
-              <p>
-                Mark rounds and open the playlist to discuss each one. The printed brief uses your round order and coach note.
-                Discussion cues and review progress stay off the printout. Each selection keeps its own draft in
-                memory. Return to that selection to restore it. Loading a new sample or reloading the page
-                clears all drafts.{' '}
-                {local
-                  ? 'Keep authorized records local. Portraits are illustrative keys for agents, never player identities. Select an agent to review one game. The outline estimates observed ground. Orientation is unverified. Gaps can reflect missing observations. The nearest name within 8 m labels a position. The evidence circle stays at 5 m. Names are cleared when you reload, close the review or open another sample.'
-                  : 'All teams, maps and events in this demo are fictional. Player and agent portraits are original illustrations.'}
-              </p>
-            </>
+            <div className="reviewGuide">
+              <div className="guideNotice">
+                <h3>Riot notice</h3>
+                <Disclaimer />
+              </div>
+              <details open={guideTopic === 'locations'}>
+                <summary><MapIcon />Cast locations<ChevronDown /></summary>
+                <p>Markers estimate where a cast started. The landing point is unknown.</p>
+                <p>Use the arrow keys to browse casts. Home and End jump to the first and last. Escape closes the preview.
+                  Press Enter or Space to move the 5 m circle.{(!local || looks) && ' Tap a portrait once to preview, twice to move the circle.'}</p>
+                {!local && <p>Site boundaries follow the painted rectangles. The circle can cross them. Open the agent portrait for skills. Only the first skill has recorded casts.</p>}
+              </details>
+              <details open={guideTopic === 'counts'}>
+                <summary><Layers3 />Cast counts<ChevronDown /></summary>
+                <p>The usual spot is the 5 m circle with the most earlier casts. Only the first cast in each round counts, and only if its origin is reliable. Coverage uses eligible rounds.</p>
+                <p>The range compares rounded game percentages. Change in percentage points compares the latest share with all earlier casts pooled, before rounding.</p>
+                <p>Cast times start at the round boundary. Spread measures the median absolute difference from the period’s median time and needs two casts. Both periods use the earlier centre.</p>
+              </details>
+              <details>
+                <summary><FileText />Follow the evidence<ChevronDown /></summary>
+                <p>Choose a game, then a round. In Round evidence, expand Brief focus to select a finding and open its supporting rounds. Findings use all selected games. Round filters narrow the map and timing samples.</p>
+                <p>Dates keep their labels across filters. Letters mark games with unknown order.</p>
+              </details>
+              <details>
+                <summary><Repeat2 />Team habits and practice<ChevronDown /></summary>
+                <p>Team totals cover all selected maps. Wins and plants use known results. Habits ranks supported changes first, then the lower end of a 95% interval for the share.</p>
+                <p>Review exceptions requires two earlier games and ten reliable casts per game. Unreliable origins or a single cast that could change the comparison disable the shortcut.</p>
+                <p>Practice matches casts up to two seconds apart. The earliest pair breaks ties. Pair examples shows an earlier repeat and a latest exception, reversed for a clear rise above the earlier range.</p>
+              </details>
+              <details>
+                <summary><Crosshair />Operator and loadout<ChevronDown /></summary>
+                <p>Possession and team loadout are snapshots at buy end, which can follow a cast. Ties at the median go in the higher group. Unknowns stay separate. Fewer than ten observations is a small sample.</p>
+                <p>Eliminations use seconds after buy end. The 5 m circle covers the most eliminations. Missed shots and quiet rounds leave no mark, so these locations cannot establish every angle held.</p>
+                {!local && <p>A cast preview can include a later Operator elimination by either team in the same round.</p>}
+              </details>
+              <details>
+                <summary><ClipboardList />Review brief and notes<ChevronDown /></summary>
+                <p>Mark rounds and order them in the playlist. The brief prints your round order and coach note. Discussion cues and progress stay off the printout.</p>
+                <p>Drafts stay in memory for each selection. Loading a new sample, closing the tab or reloading clears them.</p>
+                <p>{local
+                  ? 'Keep authorized records local. Illustrations identify agents only. The outline estimates observed ground. Orientation is unverified. Gaps can reflect missing observations. The nearest name within 8 m labels a position. The evidence circle stays at 5 m. Names clear on reload, close or sample change.'
+                  : 'All teams, maps and events in this demo are fictional. Player and agent portraits are original illustrations.'}</p>
+              </details>
+            </div>
           ) : (
             <>
               {briefSummary}

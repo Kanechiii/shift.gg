@@ -12,25 +12,24 @@ import {
 import { timing, loadoutGroups, pairedPossession, type Count, type Economy, type EvidenceGroup } from './scouting'
 
 export const topics = {
-  area: 'What changed?',
-  variation: 'Outside the earlier range?',
-  counter: 'What challenges the change?',
-  confidence: 'How strong is the evidence?',
-  priority: 'What should we practise first?',
-  sensitivity: 'Could one cast change it?',
-  consistency: 'How consistent were casts?',
-  matches: 'Across other matches?',
-  timing: 'When were casts recorded?',
-  inventory: 'How did the groups compare?',
-  loadout: 'How did loadouts compare?',
-  quality: 'What is missing?',
+  area: 'Cast locations',
+  variation: 'Earlier range',
+  counter: 'Counterexamples',
+  confidence: 'Sample strength',
+  priority: 'Practice pairs',
+  sensitivity: 'One-cast check',
+  consistency: 'Timing and distance',
+  matches: 'Other matches',
+  timing: 'Cast timing',
+  inventory: 'Operator possession',
+  loadout: 'Team loadouts',
+  quality: 'Missing data',
 }
 export type Topic = keyof typeof topics
-// Three short decks in reading order. Every question belongs to exactly one.
-export const topicDecks: [string, Topic[]][] = [
-  ['Change', ['area', 'variation', 'counter', 'sensitivity']],
-  ['Strength', ['confidence', 'quality', 'consistency', 'matches']],
-  ['Practice', ['priority', 'timing', 'inventory', 'loadout']],
+export const topicGroups: [string, Topic[]][] = [
+  ['Location', ['area', 'variation', 'counter', 'sensitivity']],
+  ['Coverage', ['confidence', 'quality', 'consistency', 'matches']],
+  ['Round context', ['priority', 'timing', 'inventory', 'loadout']],
 ]
 export type Link = {
   label: string

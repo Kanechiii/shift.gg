@@ -1,8 +1,9 @@
-import { useId, useImperativeHandle, useMemo, useState, type Ref } from 'react'
-import { ChevronDown, ChevronRight, Clock3, Crosshair, Grid2X2, ScanSearch, UsersRound } from 'lucide-react'
+import { useEffect, useId, useImperativeHandle, useMemo, useState, type Ref } from 'react'
+import { ChevronDown, ChevronRight, Clock3, Crosshair, Grid2X2, Info, ScanSearch, UsersRound } from 'lucide-react'
 import { circleLabel } from './places'
+import { Detail } from './Detail'
 import { Deck } from './Deck'
-import { bandLabels, carrierCoverage, insideRows, operatorAdvice, operatorFinding, operatorMatrix, tiedRows, timeGroups, type OperatorGroup, type OperatorUse } from './operator'
+import { bandLabels, operatorBand, carrierCoverage, insideRows, operatorAdvice, operatorFinding, operatorMatrix, tiedRows, timeGroups, type OperatorGroup, type OperatorUse } from './operator'
 import { uniq } from './analyze'
 import type { EvidenceGroup } from './scouting'
 import { pct, sideNames, title } from './Panels'
@@ -16,24 +17,29 @@ type EvidenceProps = { use: OperatorUse; open: (group: EvidenceGroup) => void }
 const roundsText = (n: number) => n + (n === 1 ? ' round' : ' rounds')
 const eliminationsText = (n: number) => n + (n === 1 ? ' elimination' : ' eliminations')
 
-function ShotMap({ use, map, local }: { use: OperatorUse; map: string; local: boolean }) {
+type TimingPreview = { label: string; shots: Set<OperatorUse['shots'][number]> }
+function ShotMap({ use, map, local, preview }: {
+  use: OperatorUse; map: string; local: boolean; preview: TimingPreview | null
+}) {
   const { mid, width } = mapFrame(use.located.map((shot) => ({ xy: shot.point! })), local, useOutline(map, local))
   const height = width * 0.62
   const center = use.center && toScreen(use.center, local)
   const hits = use.located.filter((shot) => shot.inside).length
   const radius = 0.0105 * width
   return (
-    <div className="castMap habitMap" role="img" aria-label={use.center
+    <div className="castMap habitMap">
+      <svg viewBox={[mid[0] - width / 2, mid[1] - height / 2, width, height].join(' ')}
+        role="img" aria-label={use.center
       ? `${hits} of ${use.located.length} located Operator eliminations ${circleLabel(use.place, local)}`
       : use.located.length === 1 ? '1 located Operator elimination' : `${use.located.length} located Operator eliminations`}>
-      <svg viewBox={[mid[0] - width / 2, mid[1] - height / 2, width, height].join(' ')}>
         {local ? <Ground map={map} width={width} /> : <g transform={floorTransform(map)}><Deck name={map} /></g>}
         {center && <circle className="castArea" cx={center[0]} cy={center[1]} r="5" strokeWidth={0.005 * width} />}
         {use.located.map((shot, i) => {
           const [cx, cy] = toScreen(shot.point!, local)
+          const highlight = preview ? (preview.shots.has(shot) ? 'match' : 'other') : undefined
           return shot.inside
-            ? <circle key={i} className="habitDot" data-inside cx={cx} cy={cy} r={radius} strokeWidth={0.0032 * width} />
-            : <rect key={i} className="habitDot" x={cx - radius} y={cy - radius}
+            ? <circle key={i} className="habitDot" data-preview={highlight} data-inside cx={cx} cy={cy} r={radius} strokeWidth={0.0032 * width} />
+            : <rect key={i} className="habitDot" data-preview={highlight} x={cx - radius} y={cy - radius}
                 width={radius * 2} height={radius * 2} strokeWidth={0.0032 * width} />
         })}
       </svg>
@@ -67,16 +73,21 @@ function MapKey({ use, open }: EvidenceProps) {
   )
 }
 
-function Bars({ groups, total, unit, open }: {
+function Bars({ groups, total, unit, open, preview }: {
   groups: OperatorGroup[]
   total: number
   unit: string
   open: (group: OperatorGroup) => void
+  preview?: (index: number | null) => void
 }) {
   return (
     <div className="opBars">
-      {groups.map((group) => (
-        <button key={group.label} disabled={!group.count} onClick={() => open(group)}>
+      {groups.map((group, index) => (
+        <button key={group.label} disabled={!group.count}
+          onPointerEnter={e => { if (e.pointerType === 'mouse' && group.count) preview?.(index) }}
+          onPointerLeave={() => preview?.(null)}
+          onFocus={() => preview?.(index)} onBlur={() => preview?.(null)}
+          onClick={() => { preview?.(null); open(group) }}>
           <span>
             {unit === 'rounds' ? title(group.label) : group.label}
             <br /><small aria-hidden="true">{pct(group.count, total)}
@@ -94,7 +105,10 @@ function Bars({ groups, total, unit, open }: {
   )
 }
 
-function Timing({ use, open }: EvidenceProps) {
+function Timing({ use, open, activePreview, preview }: EvidenceProps & {
+  activePreview: TimingPreview | null
+  preview: (data: TimingPreview | null) => void
+}) {
   const [filter, setFilter] = useState('All')
   const scopes = [
     { name: 'All', events: use.shots },
@@ -113,9 +127,18 @@ function Timing({ use, open }: EvidenceProps) {
           {scopes.map(scope => <button key={scope.name} aria-pressed={name === scope.name}
             disabled={!scope.events.length} onClick={() => setFilter(scope.name)}>{scope.name}</button>)}
         </div>}
-        <p role="status">{events.length} of {eliminationsText(use.shots.length)} in {roundsText(rounds)}.
-          {' '}Misses and time holding an angle are unknown.</p>
+        {activePreview ? (
+          <p className="opPreview" role="status" aria-label="Timing preview">
+            <b>{activePreview.label}</b>
+            {use.located.filter(shot => activePreview.shots.has(shot)).length} of {activePreview.shots.size} located
+          </p>
+        ) : <p role="status">{events.length} of {eliminationsText(use.shots.length)} in {roundsText(rounds)}</p>}
         <Bars groups={name === 'All' ? use.bands : timeGroups(events)} total={events.length} unit="eliminations"
+          preview={index => preview(index == null ? null : {
+            label: bandLabels[index],
+            // One round can have eliminations in two windows. Match the individual events.
+            shots: new Set(events.filter(shot => operatorBand(shot.second) === index)),
+          })}
           open={g => open({ label: label + ', ' + g.label, rows: g.rows })} />
       </> : <p>No elimination times to compare.</p>}
     </div>
@@ -147,16 +170,23 @@ function MatrixTable({ use, local, open }: MatrixProps) {
           </select>
         </label>
       </div>
-      <p role="status">{data.count ? <>
-        <strong>{eliminationsText(data.count)} in {roundsText(data.rounds)}.</strong>{' '}
-        {data.loadout == null ? 'Team loadout unknown.' :
-          `Median team loadout ${data.loadout.toLocaleString('en-US')} (${data.knownLoadout} of ${roundsText(data.rounds)} known).`}
-        {data.missingInventory > 0 && ` Inventory unknown in ${roundsText(data.missingInventory)}.`}
-      </> : 'No recorded eliminations match these filters.'}</p>
+      <div className="opMatrixSummary" role="status">
+        {data.count ? <>
+          <strong>{eliminationsText(data.count)} in {roundsText(data.rounds)}</strong>
+          <Detail className="matrixInfo" detail={<>
+            <b>Eliminations after buy end</b>
+            <span>Each row counts one location. A round can appear in several cells.</span>
+            <span>Team loadout known<strong>{data.knownLoadout} of {roundsText(data.rounds)}</strong></span>
+          </>}>
+            {data.loadout == null ? 'Loadout unknown' : 'Median loadout ' + data.loadout.toLocaleString('en-US')}
+            <Info size={16} aria-hidden="true" />
+          </Detail>
+          {data.missingInventory > 0 && <span>Inventory unknown in {roundsText(data.missingInventory)}</span>}
+        </> : 'No eliminations match these filters.'}
+      </div>
       {data.count > 0 && <>
-        <p>Each row shows when eliminations happened at one location, timed from buy end. Select a count to open its rounds. A round can appear in several cells.</p>
         <table aria-label="Operator eliminations by location and time">
-          <thead><tr><th scope="col">Location</th>{bandLabels.map((label) => <th key={label} scope="col">{label}</th>)}</tr></thead>
+          <thead><tr><th scope="col">From buy end</th>{bandLabels.map((label) => <th key={label} scope="col">{label}</th>)}</tr></thead>
           <tbody>{data.areas.map((area) => (
             <tr key={area.label}>
               <th scope="row">{area.label}<small>{roundsText(area.rounds)}</small>{area.small && <small className="opSample">Small sample</small>}</th>
@@ -188,14 +218,15 @@ function MatrixTable({ use, local, open }: MatrixProps) {
 
 function OperatorMatrix({ reveal, ...props }: MatrixProps & { reveal?: Ref<() => void> }) {
   const id = useId()
-  const [expanded, setExpanded] = useState(false)
+  // Delay the first table calculation, then keep the selection across folds.
+  const [expanded, setExpanded] = useState<boolean | null>(null)
   useImperativeHandle(reveal, () => () => setExpanded(true), [])
   return (
     <div className="opMatrix">
-      <button id="agentMatrix" className="opMatrixToggle" aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(!expanded)}>
+      <button id="agentMatrix" className="opMatrixToggle" aria-expanded={!!expanded} aria-controls={id} onClick={() => setExpanded(!expanded)}>
         <Grid2X2 size={16} />Location and timing by agent<ChevronDown size={16} />
       </button>
-      <div id={id} hidden={!expanded}>{expanded && <MatrixTable {...props} />}</div>
+      <div id={id} hidden={!expanded}>{expanded !== null && <MatrixTable {...props} />}</div>
     </div>
   )
 }
@@ -209,6 +240,15 @@ export function OperatorSpots({ use, map, side, local, open, reveal }: {
   open: (group: EvidenceGroup) => void
 }) {
   const { shots, held, holders } = use
+  const [preview, setPreview] = useState<TimingPreview | null>(null)
+  useEffect(() => {
+    if (!preview) return
+    const dismiss = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setPreview(null)
+    }
+    window.addEventListener('keydown', dismiss)
+    return () => window.removeEventListener('keydown', dismiss)
+  }, [preview])
   const where = `${title(map)} ${sideNames[side].toLowerCase()}`
   const finding = operatorFinding(use, local)
   const advice = operatorAdvice(use)
@@ -219,19 +259,38 @@ export function OperatorSpots({ use, map, side, local, open, reveal }: {
     <section className="card operatorUse" aria-label="Operator position and timing">
       <div className="habitText">
         <h2>{finding.headline}</h2>
-        <p>{where}. {finding.timing}</p>
+        <div className="opFinding">
+          <b>{where}</b>
+          {finding.clock && <span>{finding.clock}</span>}
+          {finding.sample && <Detail className="opCoverage" detail={<>
+            <b>Rounds with an Operator elimination</b>
+            <span>{finding.coverage}</span>
+            <span>Each round counts once, even with several eliminations.</span>
+          </>}>
+            <span>{finding.sample}{use.readable > 1 && <span className="srOnly"> had an elimination</span>}</span>
+            <Info size={16} aria-hidden="true" />
+          </Detail>}
+          {finding.warnings.map(warning => <strong key={warning}>{warning}</strong>)}
+        </div>
       </div>
       <div className="operatorUseGrid">
         <div className="opPositions" role="group" aria-label="Shooter positions at elimination">
-          <h3><Crosshair size={16} />Shooter positions at elimination</h3>
-          <ShotMap use={use} map={map} local={local} />
+          <h3>
+            <Detail className="opMapLabel" detail={<>
+              <b>Recorded eliminations only</b>
+              <span>Misses and time holding an angle are unknown. The carrier at buy end can differ from the shooter.</span>
+            </>}>
+              <Crosshair size={16} />Shooter positions at elimination<Info size={16} aria-hidden="true" />
+            </Detail>
+          </h3>
+          <ShotMap preview={preview} use={use} map={map} local={local} />
           {shots.length > 0 && <MapKey use={use} open={open} />}
         </div>
         <div className="operatorUseSide">
-          <Timing key={JSON.stringify([map, side, shots[0]?.row.round.teamId, use.center])} use={use} open={open} />
+          <Timing activePreview={preview} preview={setPreview} use={use} open={open} />
           <div role="group" aria-label="Operator carriers">
             <h3><UsersRound size={16} />Operator carriers at buy end</h3>
-            <p>{carrierCoverage(use)} {held > 0 && 'The carrier can differ from the shooter.'}</p>
+            <p>{carrierCoverage(use)}</p>
             {held > 0 && <Bars groups={holders} total={held} unit="rounds" open={(g) => open({ label: title(g.label) + ' with Operator', rows: g.rows })} />}
           </div>
         </div>

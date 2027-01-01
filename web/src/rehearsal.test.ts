@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { Rehearsal } from './Rehearsal'
 import { expect, test } from 'vitest'
 import { analyze, defaults, type Evidence } from './analyze'
+import { practice } from './contrast'
 import { fictional } from './fictional'
 import { testGrid } from './floor.fixture'
 import { splitGames } from './periods'
@@ -14,14 +15,18 @@ const periods = splitGames(summary)!
 const base = fictional.rounds[0]
 
 // Same date, same nominal game, independent sessions with known starts.
-function sample(inside: number[], sizes = [10, 10, 10]) {
+function sample(inside: number[], sizes = [10, 10, 10], latestShift = 0) {
   const rounds = inside.flatMap((hits, i) => Array.from({ length: sizes[i] }, (_, j) => ({
     ...base,
     key: i + '-' + j,
     session: i + 1,
     startedAt: (i + 1) * 100,
     number: j + 1,
-    casts: [{ ...base.casts[0], point: testGrid(j < hits ? 0 : 5, 0) }],
+    casts: [{
+      ...base.casts[0],
+      point: testGrid(j < hits ? 0 : 5, 0),
+      second: base.casts[0].second + (i === inside.length - 1 ? latestShift : 0),
+    }],
   })))
   const data = { ...fictional, rounds }
   return analyze(data, defaults(data))
@@ -79,4 +84,30 @@ test('the drill includes a pass criterion, disables both empty links and withhol
   expect(html).toContain('No counterexamples')
   expect(render(sample([6, 9, 7]))).toBe('')
   expect(render({ ...summary, manual: true })).toBe('')
+})
+
+test('a timing match within the earlier range opens the pair without suggesting a change drill', () => {
+  const s = sample([6, 9, 7])
+  const periods = splitGames(s)
+  const pair = practice(s, periods)
+  expect(pair).not.toBeNull()
+  const plan = rehearsal(s, periods)
+  expect(plan).toBeNull()
+  const html = renderToStaticMarkup(createElement(Rehearsal, { s, f, periods, pair, plan, open: () => {} }))
+  expect(html.match(/<summary/g)).toHaveLength(1)
+  expect(html).toContain('Open practice pair')
+  expect(html).not.toContain('Check exceptions')
+})
+
+test('a supported change keeps the drill when no casts are close enough in time to pair', () => {
+  const s = sample([10, 10, 0], [10, 10, 10], 4)
+  const periods = splitGames(s)
+  const pair = practice(s, periods)
+  expect(pair).toBeNull()
+  const plan = rehearsal(s, periods)
+  expect(plan).not.toBeNull()
+  const html = renderToStaticMarkup(createElement(Rehearsal, { s, f, periods, pair, plan, open: () => {} }))
+  expect(html.match(/<summary/g)).toHaveLength(1)
+  expect(html).not.toContain('Open practice pair')
+  expect(html).toContain('Check exceptions')
 })

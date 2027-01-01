@@ -205,7 +205,7 @@ export function Utility({
   inspectPeriod: (next: Period, state?: string, scroll?: boolean, refine?: boolean) => void
   pair?: () => void
   choose: (p: XY | null) => void
-  help: () => void
+  help: (topic: 'locations' | 'counts') => void
   children?: ReactNode
 }) {
   // Let the map appear first on phones, with the keyboard order matching the screen.
@@ -224,7 +224,8 @@ export function Utility({
   const count = (key: Period) => (key === 'all' ? s.points.length : (periods?.[key].points.length ?? 0))
   const casts = (n: number) => n + (n === 1 ? ' cast' : ' casts')
   const skill = local ? undefined : kit[f.agent]
-  const zones = zoneCounts(f.map, scope.points, local)
+  const areaPoints = timingFocus ? scope.points.filter(p => timingFocus.has(p.round.key)) : scope.points
+  const zones = zoneCounts(f.map, areaPoints, local)
   const latest = !!s.center && !s.manual && period !== 'earlier'
   const baseline = period === 'earlier' && !s.manual && periods ? periods.earlier : scope
   const metric = latest
@@ -253,7 +254,7 @@ export function Utility({
                 <ChevronDown size={14} />
               </button>
             ) : 'Estimated cast origin'}
-            <button className="ghost" aria-label="How locations work" onClick={help}>
+            <button className="ghost" aria-label="How locations work" onClick={() => help('locations')}>
               <CircleHelp size={15} />
             </button>
           </span>
@@ -361,7 +362,7 @@ export function Utility({
                     ? 'Earlier games'
                     : 'Cast coverage'}
             </h2>
-            <button className="ghost" aria-label="How counts work" onClick={help}>
+            <button className="ghost" aria-label="How counts work" onClick={() => help('counts')}>
               <CircleHelp size={17} />
             </button>
           </div>
@@ -451,12 +452,12 @@ export function Utility({
           <div className="zoneList" role="group" aria-label="Casts by map area">
             <div className="subhead">
               <h3><MapPin size={17} />By area</h3>
-              <span>{periodLabels[period]}</span>
+              <span>{timingLabel ?? periodLabels[period]}</span>
             </div>
             {zones.map(([name, count]) => (
               <button key={name} onClick={() => inspectZone(name)}>
                 {name}
-                <span className="bar"><i style={{ width: 100 * count / scope.points.length + '%' }} /></span>
+                <span className="bar"><i style={{ width: 100 * count / areaPoints.length + '%' }} /></span>
                 <b>{count}</b>
               </button>
             ))}

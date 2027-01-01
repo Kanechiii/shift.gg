@@ -3,7 +3,7 @@
   --pair-b: #ebc1ff;
   --pair-ink: #0c192c;
   margin-block: var(--sg-space-3);
-  font-size: var(--sg-type-evidence);
+  font-size: var(--sg-type-body);
 }
 .pairTools, .pairTools > div, .pairLegend {
   display: flex;

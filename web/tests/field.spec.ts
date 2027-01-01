@@ -134,7 +134,7 @@ test('lineups can widen inline, retain square faces and return to the map', asyn
   await expect(page.locator('.mapCard')).toBeInViewport()
 })
 
-test('timing sits under the map before the questions, with map and comparison details on demand', async ({ page }) => {
+test('timing sits under the map before the evidence, with map and comparison details on demand', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('region', { name: 'Review focus' })).toHaveCount(0)
   const top = (name: string) =>
@@ -143,7 +143,7 @@ test('timing sits under the map before the questions, with map and comparison de
   const timing = (await page.getByRole('region', { name: 'Cast timing' }).boundingBox())!
   expect(timing.y).toBeGreaterThan(map.y + map.height)
   expect(Math.abs(timing.x - map.x)).toBeLessThan(2)
-  expect(await top('Review questions')).toBeGreaterThan(await top('Cast timing'))
+  expect(await top('Brief focus')).toBeGreaterThan(await top('Cast timing'))
   await expect(page.locator('.trend')).not.toBeVisible()
   await page.getByText('Compare periods', { exact: true }).click()
   await expect(page.locator('.trend')).toBeVisible()
@@ -157,7 +157,7 @@ test('timing sits under the map before the questions, with map and comparison de
   await expect(page.locator('.mapHint:not(.srOnly)')).toHaveCount(0)
   await expect(page.getByRole('status', { name: 'Map visibility' })).toBeVisible()
   await page.setViewportSize({ width: 390, height: 844 })
-  expect(await top('Review questions')).toBeGreaterThan(await top('Cast timing'))
+  expect(await top('Brief focus')).toBeGreaterThan(await top('Cast timing'))
 })
 
 test('cast timing follows the latest game and evidence filters without filtering its own denominator', async ({ page }) => {

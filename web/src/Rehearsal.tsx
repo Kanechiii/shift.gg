@@ -1,65 +1,135 @@
-import { ClipboardCheck, ArrowUpRight } from 'lucide-react'
+import { useImperativeHandle, useState, type Ref } from 'react'
+import { ArrowRight, ArrowUpRight, ChevronDown, ClipboardCheck, Info, Timer } from 'lucide-react'
 import type { Filters, Summary } from './analyze'
+import type { Practice } from './contrast'
 import type { Periods } from './periods'
 import type { EvidenceGroup } from './scouting'
-import { title } from './Panels'
+import { Detail } from './Detail'
+import { date, title } from './Panels'
+import { placeName } from './places'
 import { rehearsal } from './rehearsalPlan'
 import './rehearsal.css'
 
-export function Rehearsal({ s, f, periods, open, plan = rehearsal(s, periods) }: {
+type Props = {
   plan?: ReturnType<typeof rehearsal>
-  s: Summary; f: Filters; periods: Periods | null; open: (g: EvidenceGroup) => void
-}) {
-  if (!plan || !periods) return null
-  const hasChallenge = plan.challenge.some(g => g.rows.length)
-  const change = plan.direction === 'below' ? 'fell' : 'rose'
+  pair?: Practice | null
+  local?: boolean
+  s: Summary
+  f: Filters
+  periods: Periods | null
+  open: (group: EvidenceGroup) => void
+  reveal?: Ref<() => void>
+}
+
+// A symbol for each side of the radius, not a map of actual coordinates.
+function AreaMark({ inside }: { inside: boolean }) {
+  return (
+    <svg className="areaMark" data-inside={inside} aria-hidden="true" width="24" height="24" viewBox="0 0 24 24">
+      <circle cx="10" cy="12" r="8" stroke="currentColor" strokeWidth="1.6" fill="none" />
+      <circle cx={inside ? 10 : 21} cy={inside ? 12 : 5} r="3" fill="currentColor" />
+    </svg>
+  )
+}
+
+function PracticePair({ pair, local, open }: { pair: Practice; local: boolean; open: Props['open'] }) {
+  return (
+    <div className="practiceRounds">
+      <Detail className="pairTiming" detail={
+        <>
+          <b>Closest first casts</b>
+          <span>Within two seconds of each other, measured from each round start.</span>
+          <span>{pair.prompt}</span>
+        </>
+      }>
+        <Timer size={17} />Closest casts<Info size={15} />
+      </Detail>
+      {pair.rows.map((row, i) => {
+        const inside = row.state === 'Inside area'
+        const place = row.cast?.point && placeName(row.round.map, row.cast.point, local)
+        return (
+          <div key={row.round.key} className="practiceCast">
+            <AreaMark inside={inside} />
+            <div>
+              <strong>
+                {place ? (local ? 'Near ' : '') + place : inside ? 'Inside 5 m' : 'Outside 5 m'}
+                {place && <span className="srOnly">{inside ? ' inside 5 m' : ' outside 5 m'}</span>}
+              </strong>
+              <span>{i === 0 ? 'Earlier' : 'Latest'} +{row.cast!.second.toFixed(1)} s</span>
+            </div>
+            <span>{date(row.round.date, true)}{row.suffix}, R{row.round.number}</span>
+          </div>
+        )
+      })}
+      <button type="button" className="openPractice" onClick={() => open(pair)}>
+        Open practice pair <ArrowUpRight size={16} aria-hidden="true" />
+      </button>
+    </div>
+  )
+}
+
+function Steps({ plan, open }: { plan: NonNullable<Props['plan']>; open: Props['open'] }) {
   const steps = [
+    { heading: 'Compare calls', prompt: 'Recall the cue before each cast.', choices: plan.support },
     {
-      heading: 'Compare the calls',
-      prompt: 'Pick one round from each period. What cue did the team use to call the cast?',
-      choices: plan.support,
-    },
-    {
-      heading: 'Challenge the read',
-      prompt: hasChallenge
-        ? 'Review an exception. Was the same call used from a different origin?'
-        : 'No counterexamples among located casts. Check another completed game.',
+      heading: 'Check exceptions',
+      prompt: plan.challenge.some(g => g.rows.length)
+        ? 'Look for the same call at a different spot.'
+        : 'No counterexamples among located casts. Check another game.',
       choices: plan.challenge,
     },
   ]
   return (
-    <section className="card rehearsal" aria-label="Practice plan">
-      <h2 id="practicePlan" tabIndex={-1}><ClipboardCheck size={18} />Practice plan</h2>
-      <p>
-        {title(f.agent)} {title(f.ability)} on {title(f.map)}. Among located first casts, the share inside
-        the fixed 5 m circle {change} from {Math.round(periods.earlier.rate)}% in earlier games to {Math.round(periods.latest.rate)}% in the latest game.
-      </p>
-      <ol>
-        {steps.map(({ heading, prompt, choices }, i) => (
-          <li key={heading}>
-            <h3><span aria-hidden="true">{i + 1}</span>{heading}</h3>
-            <p>{prompt}</p>
-            <div>
-              {choices.map(({ label, rows, total, inside }) => (
-                <button key={label} disabled={!rows.length} onClick={() => open({ label, rows })}>
-                  <span className="rehearsalBar" aria-hidden="true">
-                    <i data-inside={inside} style={{ width: rows.length * 100 / total + '%' }} />
-                  </span>
-                  {label}
-                  {rows.length > 0 && <ArrowUpRight size={15} aria-hidden="true" />}
-                </button>
-              ))}
-            </div>
-          </li>
-        ))}
-        <li>
-          <h3><span aria-hidden="true">3</span>Rehearse both calls</h3>
-          <p>Agree on a short call for each origin. Swap roles and read the calls in a different order.</p>
-          <p className="rehearsalCheck">
-            <strong>Pass when</strong> two teammates independently place both calls on the correct side of the circle.
-          </p>
+    <ol>
+      {steps.map(({ heading, prompt, choices }, i) => (
+        <li key={heading}>
+          <h3><span aria-hidden="true">{i + 1}</span>{heading}</h3>
+          <p>{prompt}</p>
+          <div>
+            {choices.map(({ label, rows, inside }) => (
+              <button key={label} disabled={!rows.length} onClick={() => open({ label, rows })}>
+                <AreaMark inside={inside} />
+                {label}
+                {rows.length > 0 && <ArrowUpRight size={16} aria-hidden="true" />}
+              </button>
+            ))}
+          </div>
         </li>
-      </ol>
+      ))}
+      <li>
+        <h3><span aria-hidden="true">3</span>Rehearse both calls</h3>
+        <p>Swap roles and mix up the order.</p>
+        <p className="rehearsalCheck">
+          <strong>Pass when</strong> two teammates independently call both casts inside or outside 5 m correctly.
+        </p>
+      </li>
+    </ol>
+  )
+}
+
+export function Rehearsal({ s, f, periods, pair, local = false, open, plan = rehearsal(s, periods), reveal }: Props) {
+  const [expanded, setExpanded] = useState(() => typeof window === 'undefined' || !matchMedia('(max-width: 760px)').matches)
+  useImperativeHandle(reveal, () => () => setExpanded(true), [])
+  if ((!plan && !pair) || !periods) return null
+  return (
+    <section className="card rehearsal" aria-label="Practice plan">
+      <details open={expanded} onToggle={event => setExpanded(event.currentTarget.open)}>
+        <summary id="practicePlan">
+          <h2><ClipboardCheck size={18} />Practice plan</h2>
+          <span className="practiceTrend">
+            <span>{title(f.ability)} within 5 m</span>
+            <span className="srOnly">
+              on {title(f.map)}, share of located first casts {plan ? (plan.direction === 'below' ? 'fell from' : 'rose from') : 'went from'}
+            </span>
+            <b>{Math.round(periods.earlier.rate)}%</b>
+            <ArrowRight size={16} aria-hidden="true" />
+            <span className="srOnly">to</span>
+            <b>{Math.round(periods.latest.rate)}%</b>
+          </span>
+          <ChevronDown size={18} aria-hidden="true" />
+        </summary>
+        {pair && <PracticePair pair={pair} open={open} local={local} />}
+        {plan ? <Steps plan={plan} open={open} /> : <p>Recall each call independently, then agree on a shared name.</p>}
+      </details>
     </section>
   )
 }

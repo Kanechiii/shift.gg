@@ -2,7 +2,7 @@ import { expect, test } from 'vitest'
 import { analyze, defaults, type Evidence } from './analyze'
 import { testGrid } from './floor.fixture'
 import { matchReview } from './fictional'
-import { topicDecks, topics } from './questions'
+import { topicGroups, topics } from './questions'
 import { arrange, byGame, nextPage, operatorRound, operatorStatus } from './Rounds'
 
 test('Operator evidence follows the shooter, even when the utility cast is absent or elsewhere', () => {
@@ -79,7 +79,7 @@ test('ranked pairs stay in order instead of splitting into repeated game heading
   expect(byGame(sample, 'date')).toBe(true)
 })
 
-test('every question belongs to exactly one deck', () => {
-  expect(topicDecks.flatMap(([, keys]) => keys).sort()).toEqual(Object.keys(topics).sort())
-  expect(topicDecks.every(([, keys]) => keys.length === 4)).toBe(true)
+test('each brief topic appears once with a short descriptive label', () => {
+  expect(topicGroups.flatMap(([, keys]) => keys).sort()).toEqual(Object.keys(topics).sort())
+  expect(Object.values(topics).every(label => label.length <= 22 && !label.includes('?'))).toBe(true)
 })

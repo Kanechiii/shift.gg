@@ -13,7 +13,7 @@
 }
 .comparisonHead p, .comparisonChoices span {
   color: var(--sg-text-secondary);
-  font-size: var(--sg-type-evidence);
+  font-size: var(--sg-type-body);
   margin: 4px 0 0;
 }
 .comparisonChoices {
@@ -52,14 +52,20 @@
 .roundComparison :is(.comparisonHead, .comparisonActions) > button { width: auto; min-height: 40px; margin: 0; }
 @media (max-width: 760px) {
   .comparisonHead > div, .comparisonChoices span { width: 100%; }
-  .comparisonPickers select { font-size: var(--sg-type-evidence); min-height: 44px; padding-inline: 4px; }
+  .comparisonPickers select { font-size: var(--sg-type-body); min-height: 44px; padding-inline: 4px; }
   .comparisonPickers { gap: 6px; }
   .roundComparison :is(.comparisonChoices, .comparisonActions, .comparisonHead) button {
     flex: 1 1 auto;
     justify-content: center;
     min-height: 44px;
     white-space: normal;
-    font-size: var(--sg-type-evidence);
+    font-size: var(--sg-type-body);
     padding-inline: 8px;
   }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #compareSnapshots:not([hidden]) { animation: sg-settle var(--sg-duration-glide) var(--sg-ease-glide); }
+  .comparisonHead button svg { transition: transform var(--sg-duration-base) var(--sg-ease); }
+  .comparisonHead button:hover svg { transform: scale(1.12); }
 }

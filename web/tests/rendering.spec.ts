@@ -5,7 +5,7 @@ test('the backdrop holds the review in place for all four dialogs', async ({ pag
   await page.goto('/')
   await page.emulateMedia({ reducedMotion: 'reduce' })
   const root = page.locator('html')
-  for (const name of [/^4 matches/, /^Review guide$/, /^Jump to/, /^Review brief/]) {
+  for (const name of [/^4 matches/, /^Review guide and Riot notice$/, /^Jump to/, /^Review brief/]) {
     const button = page.getByRole('button', { name }).first()
     await button.focus()
     const before = await page.evaluate(() => scrollY)
@@ -133,12 +133,12 @@ test('returning to the active view keeps the current evidence selection', async 
   await expect(page.locator('.reviewCover')).toBeInViewport()
 })
 
-test('compact comparison actions and review questions fit on one line at phone widths', async ({ page }) => {
+test('compact comparison actions and brief focus fit on one line at phone widths', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Compare', exact: true }).click()
   await page.evaluate(() => document.fonts.ready)
-  const actions = page.locator('.sectionLine button, .topics button')
-  await expect(actions).toHaveCount(16)
+  const actions = page.locator('.sectionLine button, #briefFocus')
+  await expect(actions).toHaveCount(5)
   for (const width of [320, 375, 390, 430, 480, 600]) {
     await page.setViewportSize({ width, height: 780 })
     const wrapped = await actions.evaluateAll((buttons) => buttons.filter((button) => {

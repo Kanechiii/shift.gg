@@ -1,67 +1,122 @@
 .radiusStudy {
   grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--sg-space-4);
   align-items: start;
   border-top: 1px solid var(--sg-border-strong);
   padding-top: var(--sg-space-4);
-  font-size: var(--sg-type-evidence);
+  font-size: var(--sg-type-body);
 }
-.radiusHeading {
+.radiusHeading, .radiusActions {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--sg-space-2);
+}
+.radiusHeading strong {
+  flex-shrink: 0;
+  color: var(--sg-interactive);
+  background: var(--sg-selected);
+  padding: 3px 10px;
+  border-radius: var(--sg-radius-compact);
+}
+.radiusPlots {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sg-space-2);
+  margin-block: var(--sg-space-2);
+}
+.radiusStudy .radiusPlot {
+  flex-direction: column;
+  gap: 3px;
+  padding: 6px 4px;
+  background: var(--sg-surface-2);
+  font-size: var(--sg-type-body);
+}
+.radiusPlot span {
   display: flex;
   align-items: center;
-  gap: var(--sg-space-3);
-  margin-bottom: var(--sg-space-3);
-}
-.radiusHeading svg { color: var(--sg-interactive); width: clamp(48px, 6vw, 72px); flex: none; }
-.radiusHeading h3 { font-size: var(--sg-type-evidence); color: var(--sg-text-secondary); }
-.radiusHeading strong { color: var(--sg-text); font-size: var(--sg-type-workspace); line-height: 1.25; }
-.radiusActions {
-  display: flex;
+  justify-content: center;
   flex-wrap: wrap;
-  gap: 6px;
-  margin-top: var(--sg-space-3);
+  gap: 0 6px;
+}
+.radiusPlot b { color: var(--sg-text); }
+.radiusPlot span svg { order: 1; }
+.radiusPlot > svg {
+  width: min(100%, 136px);
+  fill: none;
+  stroke: var(--sg-border-strong);
+}
+.radiusEdge { fill: var(--sg-surface-1); }
+.radiusMap { stroke: var(--sg-text-secondary); stroke-dasharray: 4 4; }
+.radiusRing {
+  fill: var(--sg-interactive);
+  fill-opacity: 0.08;
+  stroke: var(--sg-interactive);
+  stroke-width: 2;
+  vector-effect: non-scaling-stroke;
+}
+.radiusPlot [data-inside=true] { fill: var(--sg-data-focus); stroke: var(--sg-surface-1); }
+.radiusPlot [data-inside=false] { fill: var(--sg-surface-1); stroke: var(--sg-data-other); stroke-width: 2; }
+.radiusActions {
+  flex-wrap: wrap;
+  color: var(--sg-text-secondary);
 }
 .radiusStudy .radiusActions button {
-  padding-inline: 12px;
+  padding-inline: 10px;
   min-height: 44px;
-  border: 1px solid var(--sg-border-control);
-  background: var(--sg-surface-1);
+  background: var(--sg-selected);
 }
 .radiusStudy table {
   border-collapse: collapse;
   width: 100%;
   table-layout: fixed;
-  font-size: var(--sg-type-evidence);
+  font-size: var(--sg-type-body);
   text-align: left;
   font-variant-numeric: tabular-nums;
-  overflow-wrap: anywhere;
 }
 .radiusStudy :is(th, td) {
-  padding: 8px;
+  padding: 6px;
   border-bottom: 1px solid var(--sg-border-deco);
   vertical-align: middle;
 }
-.radiusStudy th:first-child { width: 18%; }
+.radiusStudy th:first-child { width: 20%; }
 .radiusStudy :is(th, td):last-child { text-align: right; }
 .radiusStudy thead, .radiusStudy td { color: var(--sg-text-secondary); }
-.radiusStudy td:last-child, .radiusStudy b { color: var(--sg-text); font-weight: 650; }
-.radiusStudy tr[data-baseline=true] { background: var(--sg-selected-strong); }
-.radiusStudy tr[data-baseline=true] th { box-shadow: inset 3px 0 var(--sg-interactive); }
-.radiusTrack {
-  display: block;
-  overflow: hidden;
-  margin-block: 4px;
-  background: var(--sg-border-strong);
-  border-radius: var(--sg-radius-pill);
+.radiusStudy td:last-child, .radiusStudy td b { color: var(--sg-text); font-weight: 650; }
+.radiusStudy td b { display: block; }
+.radiusStudy tr[data-active=true] { background: var(--sg-selected); }
+.radiusStudy th button {
+  font-size: inherit;
+  border: 1px solid var(--sg-border-control);
+  width: min(58px, 100%);
+  padding-inline: 2px;
+  min-height: 44px;
 }
-.radiusTrack i { display: block; border-top: 5px solid var(--sg-data-focus); }
+.radiusStudy th button[aria-pressed=true] {
+  background: var(--sg-interactive);
+  color: var(--sg-on-interactive);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .radiusRing { transition: transform var(--sg-duration-base) var(--sg-ease-glide); }
+  .radiusStudy tr { transition: background-color var(--sg-duration-fast) var(--sg-ease); }
+  .radiusPlot [data-inside] { transition: fill var(--sg-duration-base), stroke var(--sg-duration-base); }
+}
 @media (max-width: 900px) {
   .radiusStudy { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 480px) {
-  .radiusHeading strong { font-size: var(--sg-type-heading); }
-  .radiusStudy :is(th, td) { padding-inline: 2px; }
-  .radiusStudy th:first-child { width: 21%; padding-left: 5px; }
+  .radiusStudy :is(th, td) { padding-inline: 1px; }
+  .radiusPlot span svg { order: 0; }
+  .radiusPlot b { width: 100%; text-align: center; }
+  .radiusStudy :is(th, td):last-child { width: 29%; }
+  .radiusStudy :is(th, td):nth-child(2) { padding-left: 4px; }
+  .radiusStudy th button { width: 44px; }
+}
+@media (forced-colors: active) {
+  .radiusStudy th button[aria-pressed=true] { outline: 2px solid Highlight; outline-offset: -3px; }
+  .radiusRing { stroke: Highlight; }
+  .radiusPlot [data-inside=true] { fill: CanvasText; }
+  .radiusPlot [data-inside=false] { fill: Canvas; stroke: CanvasText; }
 }

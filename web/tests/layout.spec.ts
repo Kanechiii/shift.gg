@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { ask } from './ask'
+import { selectFocus } from './ask'
 
 async function layout(page: Page, width: number) {
   const errors = await page.evaluate((w) => {
@@ -10,8 +10,8 @@ async function layout(page: Page, width: number) {
     )) {
       const b = el.getBoundingClientRect()
       if (!b.width || !b.height) continue
-      // Game cards and phone flashcards scroll sideways on purpose. Their contents must still fit.
-      if (el.closest('.gameStrip, .topics')) {
+      // Game cards scroll sideways on purpose. Their contents must still fit.
+      if (el.closest('.gameStrip')) {
         if (el.scrollWidth > el.clientWidth + 2) out.push('scrolled ' + el.className)
         continue
       }
@@ -34,22 +34,22 @@ for (const width of [320, 375, 440, 600, 760, 761, 820, 900, 981, 1024, 1280, 14
       await expect(button).toHaveAttribute('aria-pressed', 'true')
       await layout(page, width)
       if (tab === 'Utility') {
-        for (const name of width <= 760 ? ['Cast timing', 'Practice topic'] : [])
+        for (const name of width <= 760 ? ['Cast timing', 'Practice plan'] : [])
           await page.getByRole('region', { name }).locator('summary').click()
         await layout(page, width)
         await page.getByRole('button', { name: 'Open practice pair' }).click()
         await layout(page, width)
-        await ask(page, 'How did loadouts compare?')
+        await selectFocus(page, 'loadout')
         await page.getByRole('button', { name: 'Check known inventory' }).click()
         await expect(page.getByTestId('evidence-count')).toHaveText('42 rounds')
         await layout(page, width)
         await page.getByRole('button', { name: /^Latest game, 10 casts$/ }).click()
-        await ask(page, 'Outside the earlier range?')
+        await selectFocus(page, 'variation')
         await layout(page, width)
         await page.getByRole('button', { name: 'Inspect 7 exceptions' }).click()
         await expect(page.getByTestId('evidence-count')).toHaveText('7 rounds')
         await layout(page, width)
-        await ask(page, 'What changed?')
+        await selectFocus(page, 'area')
         await page.getByRole('button', { name: 'Review exceptions' }).click()
         await page.getByLabel('Inventory', { exact: true }).selectOption('unknown')
         await layout(page, width)
@@ -78,7 +78,7 @@ test('the original illustration and typeface load directly from the offline buil
 
 test('guide, origin legend, evidence filters, pagination and compare callouts work', async ({ page }) => {
   await page.goto('/')
-  for (const name of ['Review guide', 'How locations work', 'How counts work']) {
+  for (const name of ['Review guide and Riot notice', 'How locations work', 'How counts work']) {
     await page.getByRole('button', { name, exact: true }).click()
     await expect(page.getByRole('dialog')).toContainText('Follow the evidence')
     await page.getByRole('button', { name: 'Back to review' }).click()

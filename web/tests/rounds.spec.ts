@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { ask } from './ask'
+import { selectFocus } from './ask'
 import { testGrid } from '../src/floor.fixture'
 import demo from '../src/demo.json' with { type: 'json' }
 
@@ -220,41 +220,51 @@ test.describe('on a phone', () => {
     await expect(page.getByLabel('Mark round 5 2026-11-02')).toBeChecked()
   })
 
-  test('flashcards swipe sideways and never widen the page', async ({ page }) => {
+  test('brief focus opens on touch without horizontal scrolling or changing marks', async ({ page }) => {
     await page.goto('/')
-    const deck = page.locator('.topics')
-    expect(await deck.evaluate((el) => el.scrollWidth > el.clientWidth * 2)).toBe(true)
-    expect(await deck.evaluate((el) => getComputedStyle(el).scrollSnapType)).toContain('x')
-    await ask(page, 'Could one cast change it?')
+    await page.getByLabel('Mark round').first().check()
+    await page.locator('#briefFocus').tap()
+    await page.getByLabel('Brief topic').selectOption('sensitivity')
     await expect(page.locator('.finding')).toBeInViewport()
     await expect(page.locator('.finding')).toContainText('Moving at most one cast')
+    await page.getByRole('button', { name: 'Review tip' }).tap()
+    await expect(page.getByRole('tooltip')).toBeInViewport()
+    await page.locator('#briefFocus').tap()
+    await expect(page.getByRole('tooltip')).toHaveCount(0)
+    await expect(page.getByLabel('Mark round').first()).toBeChecked()
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390)
   })
 })
 
-test('a flashcard turns both ways, keeps the keyboard and prints its question', async ({ page }) => {
+test('brief focus stays inside evidence, follows the keyboard and prints its selected topic', async ({ page }) => {
   await page.goto('/')
-  const guidance = page.getByRole('region', { name: 'Review questions' })
-  const front = page.locator('.flashFront').filter({ hasText: 'What challenges the change?' })
-  await front.press('Enter')
-  const title = page.locator('.finding .flashTitle')
-  await expect(title).toBeFocused()
-  await expect(title).toHaveText('What challenges the change?')
+  const summary = page.locator('.evidence #briefFocus')
+  await summary.press('Enter')
+  await page.keyboard.press('Tab')
+  const topics = page.getByLabel('Brief topic')
+  await expect(topics).toBeFocused()
+  await topics.selectOption('counter')
+  await expect(summary).toContainText('Counterexamples')
   await expect(page.locator('.finding')).toHaveCount(1)
-  await expect(page.getByTestId('print')).toContainText('What challenges the change?')
-  await title.press('Enter')
-  await expect(page.locator('.finding')).toHaveCount(0)
-  await expect(front).toBeFocused()
-  await guidance.getByRole('button', { name: 'Strength', exact: true }).click()
-  await expect(page.locator('.finding .flashTitle')).toHaveText('How strong is the evidence?')
+  await expect(page.getByTestId('print')).toContainText('Counterexamples')
+  await summary.press('Enter')
+  await expect(page.locator('.finding')).toBeHidden()
+  await expect(summary).toBeFocused()
+  await summary.press('Space')
+  await expect(topics).toHaveValue('counter')
+  const tip = page.getByRole('button', { name: 'Review tip' })
+  await tip.hover()
+  await expect(page.getByRole('tooltip')).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('tooltip')).toHaveCount(0)
 })
 
-test('a slow frame never pulls the keyboard back to a flashcard title', async ({ page }) => {
+test('a slow frame never pulls the keyboard back to the brief focus control', async ({ page }) => {
   await page.addInitScript(() => {
     window.requestAnimationFrame = (run) => window.setTimeout(() => run(performance.now()), 400)
   })
   await page.goto('/')
-  await ask(page, 'How consistent were casts?')
+  await selectFocus(page, 'consistency')
   const evidence = page.locator('.finding').getByRole('button', { name: 'Check reliable casts' })
   await evidence.focus()
   // Outlast the delayed frame before pressing the key.

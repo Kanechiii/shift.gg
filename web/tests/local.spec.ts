@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { referenceEnabled } from './reference'
-import { ask } from './ask'
+import { selectFocus } from './ask'
 
 test.use({ serviceWorkers: 'block', trace: 'off', screenshot: 'off', video: 'off' })
 
@@ -52,9 +52,9 @@ test('authorized local review supports contrasting marked rounds and an unavaila
     const latest = await pins.count()
     expect(earlier > 0 && latest > 0 && earlier + latest === total).toBe(true)
     await expect(page.locator('svg.arena .floorPlan, svg.arena .areaName')).toHaveCount(0)
-    await ask(page, 'Outside the earlier range?')
+    await selectFocus(page, 'variation')
     await expect(page.locator('.finding strong')).not.toBeEmpty()
-    await ask(page, 'When were casts recorded?')
+    await selectFocus(page, 'timing')
     await page.getByRole('button', { name: 'Review timing' }).click()
     await expect(page.getByRole('button', { name: 'Clear time filter' })).toBeVisible()
     await page.getByRole('button', { name: 'Pair examples', exact: true }).click()
@@ -70,13 +70,13 @@ test('authorized local review supports contrasting marked rounds and an unavaila
     await expect(paper).toContainText('Local data. Keep private')
     await expect(paper.locator('[data-latest]')).toHaveCount(1)
     await expect(paper).toContainText('Counts cannot establish cause.')
-    await expect(paper).toContainText('When were casts recorded?')
+    await expect(paper).toContainText('Cast timing')
     await expect(paper.getByTestId('marked-round')).toHaveCount(2)
     expect(await paper.getByTestId('marked-round').allTextContents()).toEqual(chosen)
     expect((await page.pdf({ format: 'A4' })).length).toBeGreaterThan(5000)
     await page.emulateMedia({ media: 'screen' })
     await page.getByRole('button', { name: 'Compare', exact: true }).click()
-    await expect(page.getByText('Small sample', { exact: true })).toBeVisible()
+    await expect(page.locator('.comparisonInfo').getByText('Small sample', { exact: true })).toBeVisible()
     await page.getByRole('button', { name: 'Operator', exact: true }).click()
     await expect(page.getByRole('region', { name: 'Possession results' })).toBeVisible()
     await page.getByRole('button', { name: 'Haven attack' }).click()

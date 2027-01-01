@@ -205,7 +205,7 @@ export function BriefSummary({
   )
   const { claim, support } = conclusion(s, f, focus, periods)
   const zone = s.center && !s.manual ? placeName(f.map, s.center, local) : undefined
-  // The headline and the bars already answer the opening question, so only its next step is left to say.
+  // The headline already covers the location change. Keep the next step in the brief.
   const check = topic === 'area' && focus.level === 'review' && periods?.range && checks[periods.range.position]
   return (
     <>

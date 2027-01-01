@@ -2,8 +2,8 @@
 @media screen {
   main[data-view] :is(
     .chartControls, .opIntro, .history, .habitList, .lineups, .insight,
-    .flowCard:not(.operatorFacts), .guideHead, .loadouts, .group,
-    .connectionHead, .practiceTopic, .rehearsal, .comparisonHead, .evHeading
+    .flowCard:not(.operatorFacts), .loadouts, .group,
+    .connectionHead, .rehearsal, .comparisonHead, .evHeading
   ) h2 {
     font-size: var(--sg-type-body);
     line-height: 1.4;

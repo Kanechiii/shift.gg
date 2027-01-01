@@ -1,12 +1,9 @@
 import type { Page } from '@playwright/test'
-import { topicDecks, topics } from '../src/questions'
+import type { Topic } from '../src/questions'
 
-// Open the deck that holds the question, then turn its card unless the answer already shows.
-export async function ask(page: Page, question: string) {
-  const [deck] = topicDecks.find(([, keys]) => keys.some((key) => topics[key] === question))!
-  const guidance = page.getByRole('region', { name: 'Review questions' })
-  const tab = guidance.getByRole('button', { name: deck, exact: true })
-  if ((await tab.getAttribute('aria-pressed')) !== 'true') await tab.click()
-  const card = guidance.locator('.flashcard').filter({ hasText: question })
-  if ((await card.getAttribute('data-open')) == null) await card.locator('.flashFront').click()
+export async function selectFocus(page: Page, topic: Topic) {
+  const focus = page.getByRole('region', { name: 'Brief focus' })
+  const select = focus.getByLabel('Brief topic')
+  if (!await select.isVisible()) await focus.locator('summary').click()
+  await select.selectOption(topic)
 }
