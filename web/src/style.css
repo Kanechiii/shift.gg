@@ -1075,7 +1075,7 @@ dialog {
   color: var(--text);
   width: min(480px, 94vw);
   max-height: min(91svh, 920px);
-  overflow: hidden;
+  overflow: clip;
   box-shadow: var(--sg-shadow-pop);
 }
 dialog[open] {
