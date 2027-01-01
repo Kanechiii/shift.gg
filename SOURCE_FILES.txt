@@ -81,6 +81,7 @@ web/index.html
 web/package-lock.json
 web/package.json
 web/playwright.config.ts
+web/src/BlindReplay.tsx
 web/src/Brief.tsx
 web/src/Coaching.tsx
 web/src/CoverArt.tsx
@@ -187,6 +188,8 @@ web/src/reflow.ts
 web/src/rehearsal.css
 web/src/rehearsal.test.ts
 web/src/rehearsalPlan.ts
+web/src/replay.test.ts
+web/src/replay.ts
 web/src/review.css
 web/src/reviewPlaylist.css
 web/src/roundComparison.css
@@ -233,6 +236,7 @@ web/tests/plots.spec.ts
 web/tests/reference.ts
 web/tests/reflow.ts
 web/tests/rendering.spec.ts
+web/tests/replay.spec.ts
 web/tests/review.spec.ts
 web/tests/rounds.spec.ts
 web/tests/scouting.spec.ts

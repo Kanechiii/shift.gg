@@ -1,4 +1,4 @@
-import { useImperativeHandle, useMemo, useState, type Ref } from 'react'
+import { useId, useImperativeHandle, useMemo, useState, type Ref } from 'react'
 import { ChevronDown, ChevronRight, GitCompareArrows, Info, MapPin, Network, ScanEye, TriangleAlert } from 'lucide-react'
 import type { Evidence, Filters, Summary } from './analyze'
 import { connections, type Coverage, type Slice } from './connections'
@@ -38,6 +38,11 @@ export function CoverageLinks({ coverage, span, open }: {
   </>
 }
 
+function count(slice: Slice, key: typeof inventory[number]) {
+  const { hits, located } = slice[key]
+  return located.length ? hits.length + ' of ' + located.length : 'No sample'
+}
+
 function SplitChart({ area, local, ability, span, slice, current, open }: {
   area: string; local: boolean; ability: string; span: Span; slice: Slice; current: Span
   open: (span: Span, group: EvidenceGroup) => void
@@ -46,10 +51,6 @@ function SplitChart({ area, local, ability, span, slice, current, open }: {
   const reference = slice.without.located.length
   const diff = sample && reference
     ? 100 * (slice.with.hits.length / sample - slice.without.hits.length / reference) : null
-  const count = (key: typeof inventory[number]) => {
-    const { hits, located } = slice[key]
-    return located.length ? hits.length + ' of ' + located.length : 'No sample'
-  }
   const small = Math.min(sample, reference) < 10
   return (
     <section className="linkPeriod" role="group" aria-current={current === span} aria-label={time[span] + ' split'}>
@@ -57,8 +58,8 @@ function SplitChart({ area, local, ability, span, slice, current, open }: {
         <strong>{time[span]}</strong>
         <Detail className="linkGap" detail={<>
           <b>{time[span]} at {area}</b>
-          <span>With Operator<strong>{count('with')}</strong></span>
-          <span>Without Operator<strong>{count('without')}</strong></span>
+          <span>With Operator<strong>{count(slice, 'with')}</strong></span>
+          <span>Without Operator<strong>{count(slice, 'without')}</strong></span>
           {diff === null ? 'Both groups need located casts to compare.' :
             'First cast share with an Operator at buy end minus the share without, in percentage points.'}
           {small && <span>Fewer than 10 casts in at least one group. Check other games before calling it a habit.</span>}
@@ -80,7 +81,7 @@ function SplitChart({ area, local, ability, span, slice, current, open }: {
             },
           })
         }
-        const fraction = count(key)
+        const fraction = count(slice, key)
         const share = located.length ? Number((hits.length * 100 / located.length).toFixed(1)) + '%' : '—'
         return (
           <div className="linkSample" data-stock={key} key={key}>
@@ -107,6 +108,68 @@ function SplitChart({ area, local, ability, span, slice, current, open }: {
         <CoverageLinks coverage={slice} span={span} open={open} />
       </div>
     </section>
+  )
+}
+
+// Cross-multiply to keep exact ties. Reclassifying one origin changes this
+// margin by the opposite group's size, with both denominators held fixed.
+function margin(slice: Slice) {
+  const a = slice.with, b = slice.without
+  if (!a.located.length || !b.located.length) return null
+  return a.hits.length * b.located.length - b.hits.length * a.located.length
+}
+
+function CounterEvidence({ area, rows, local, open }: {
+  area: ReturnType<typeof connections>['areas'][number]
+  rows: Evidence[]; local: boolean; open: (span: Span, group: EvidenceGroup) => void
+}) {
+  const id = useId()
+  const [expanded, setExpanded] = useState(false)
+  const { earlier, latest, label } = area
+  const span = earlier ? 'latest' : 'all'
+  const gap = margin(latest)
+  const prior = earlier && margin(earlier)
+  const withHigher = gap !== null && gap > 0
+  const higher = withHigher ? latest.with : latest.without
+  const lower = withHigher ? latest.without : latest.with
+  const opposed = new Set(gap ? [...higher.misses, ...lower.hits] : [])
+  const small = Math.min(latest.with.located.length, latest.without.located.length) < 10
+  const caution = !earlier ? 'All games pooled' : prior === null ? 'Incomplete earlier split'
+    : prior === 0 ? 'Earlier shares tied' : gap && Math.sign(prior) !== Math.sign(gap) ? 'Earlier split reversed'
+    : Math.abs(prior) <= Math.max(earlier.with.located.length, earlier.without.located.length)
+      ? 'One cast could erase the earlier lead' : null
+  const period = (name: string, slice: Slice) => (
+    <tr><th scope="row">{name}</th><td>{count(slice, 'with')}</td><td>{count(slice, 'without')}</td></tr>
+  )
+  return (
+    <div className="linkChallenge">
+      <button aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(!expanded)}>
+        Challenge finding<ChevronDown size={16} aria-hidden="true" />
+      </button>
+      <section id={id} aria-label="Counter-evidence" hidden={!expanded}>
+        <table>
+          <thead><tr><th scope="col">{label}</th><th scope="col">With Operator</th><th scope="col">Without Operator</th></tr></thead>
+          <tbody>{period(time[span], latest)}{earlier && period('Earlier', earlier)}</tbody>
+        </table>
+        <div className="linkCoverage">
+          {small && <b>Small sample</b>}
+          {caution && <span>{caution}</span>}
+        </div>
+        {gap === null ? <p>Both groups need located casts.</p> : gap === 0 ? <p>Equal shares. No direction to test.</p> :
+          !opposed.size ? <p>No exceptions in these located casts.</p> : <>
+            <p>{[
+              higher.misses.length && higher.misses.length + ' elsewhere ' + (withHigher ? 'with' : 'without') + ' an Operator',
+              lower.hits.length && lower.hits.length + ' here ' + (withHigher ? 'without' : 'with') + ' an Operator',
+            ].filter(Boolean).join(' and ')}.</p>
+            <button onClick={() => open(span, {
+              label: [time[span], evidenceArea(label, local), 'Exceptions'].join(', '),
+              rows: rows.filter(row => opposed.has(row)),
+            })}>
+              Review {opposed.size} {opposed.size === 1 ? 'exception' : 'exceptions'}<ChevronRight size={16} aria-hidden="true" />
+            </button>
+          </>}
+      </section>
+    </div>
   )
 }
 
@@ -157,6 +220,7 @@ function Pairing({ s, f, local, periods, open, compare }: Context) {
           {area.earlier && <SplitChart span="earlier" slice={area.earlier} {...split} />}
           <SplitChart span={hasPeriods ? 'latest' : 'all'} slice={area.latest} {...split} />
         </div>
+        <CounterEvidence key={'challenge-' + area.label} area={area} rows={s.rows} local={local} open={inspect} />
         {example && <div className="linkExample">
           <div>
             <strong>First casts {example.separation}</strong>

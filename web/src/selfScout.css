@@ -79,3 +79,47 @@
   .scoutGames button { grid-template-columns: 4.5em minmax(0, 1fr) 4em; gap: 4px; padding-inline: 6px; }
   .scoutRounds { gap: 2px; }
 }
+
+.selfScout .replayToggle {
+  grid-column: 1 / -1;
+  justify-self: start;
+  padding-inline: 14px;
+  background: var(--sg-selected);
+  border: 1px solid var(--sg-border-control);
+  border-radius: var(--sg-radius-control);
+}
+.blindReplay {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+  gap: var(--sg-space-4);
+  align-items: start;
+}
+.replayControl { display: grid; gap: 10px; }
+.replayControl :is(label, b), .replayResult {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.replayControl select {
+  max-width: 100%;
+  min-height: 44px;
+  padding: 6px 10px;
+  color: var(--sg-text);
+  background: var(--sg-surface-2);
+  border: 1px solid var(--sg-border-control);
+  border-radius: var(--sg-radius-control);
+}
+.blindReplay figure { margin: 0; }
+.blindReplay figcaption { text-align: center; margin-top: 6px; color: var(--sg-text-secondary); }
+.replayResult strong { font-size: var(--sg-type-value); }
+.replayResult button { width: 100%; }
+.replayResult button:disabled { color: var(--sg-text-secondary); }
+@media (max-width: 760px) {
+  .blindReplay { grid-template-columns: minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .replayPoints, .replayResult { animation: replayReveal 340ms var(--sg-ease-glide); }
+  @keyframes replayReveal { from { opacity: 0; } to { opacity: 1; } }
+}

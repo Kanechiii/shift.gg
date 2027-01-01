@@ -1,11 +1,12 @@
-import { useMemo } from 'react'
-import { ArrowUpRight, Info } from 'lucide-react'
+import { useMemo, useState } from 'react'
+import { ArrowUpRight, Info, ScanEye } from 'lucide-react'
 import { Detail } from './Detail'
 import { gameKey, type Filters, type Match, type Summary } from './analyze'
 import { date, pct } from './Panels'
 import { changeLabel, coverageWarning, rangeLabel, type Periods } from './periods'
 import { placeName } from './places'
 import { predictability } from './predictability'
+import { BlindReplay } from './BlindReplay'
 import { RadiusStudy } from './RadiusStudy'
 import type { EvidenceGroup } from './scouting'
 import './selfScout.css'
@@ -18,6 +19,7 @@ const gameLabel = (m: Match) => date(m.date, true) + m.suffix
 const count = (n: number, noun: string) => n + ' ' + noun + (n === 1 ? '' : 's')
 
 export function SelfScout({ s, f, periods, team, local, open }: Props) {
+  const [testing, test] = useState(false)
   const read = useMemo(() => predictability(s, periods), [s, periods])
   if (!read || !periods || !s.center) return (
     <section className="scoutEmpty" aria-label="Self-scout evidence">
@@ -33,6 +35,10 @@ export function SelfScout({ s, f, periods, team, local, open }: Props) {
     ? Math.round(omission.low) + '%' : Math.round(omission.low) + '–' + Math.round(omission.high) + '%')
   return (
     <section className="selfScout" aria-label="Self-scout evidence">
+      <button className="replayToggle" aria-expanded={testing} onClick={() => test(!testing)}>
+        <ScanEye size={17} aria-hidden="true" />{testing ? 'Back to self-scout' : 'Test tendency'}
+      </button>
+      {testing ? <BlindReplay s={s} map={f.map} local={local} open={open} /> : <>
       <div>
         <h3>Repeats within 5 m{place && ' near ' + place}</h3>
         <div className="scoutCompare">
@@ -110,6 +116,7 @@ export function SelfScout({ s, f, periods, team, local, open }: Props) {
         {omission?.changes && <p className="scoutWarning">Removing one game can change the result.</p>}
       </div>
       <RadiusStudy s={s} local={local} periods={periods} open={open} />
+      </>}
     </section>
   )
 }
