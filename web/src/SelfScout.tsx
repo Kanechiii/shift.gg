@@ -4,6 +4,7 @@ import { date, pct } from './Panels'
 import { changeLabel, coverageWarning, rangeLabel, type Periods } from './periods'
 import { placeName } from './places'
 import { predictability } from './predictability'
+import { RadiusStudy } from './RadiusStudy'
 import type { EvidenceGroup } from './scouting'
 import './selfScout.css'
 
@@ -89,6 +90,7 @@ export function SelfScout({ s, f, periods, team, local, open }: Props) {
             Shares use only located first casts. The change is in percentage points.</p>
         </details>
       </div>
+      <RadiusStudy s={s} periods={periods} open={open} />
     </section>
   )
 }
