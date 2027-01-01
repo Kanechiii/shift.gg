@@ -133,6 +133,9 @@ export function tiedRows(use: OperatorUse) {
   return leaders.length > 1 ? rowsOf(shots.filter((shot) => leaders.includes(operatorBand(shot.second)))) : []
 }
 
+// A callout labels the centre. Its boundary can cross the circle in either direction.
+export const operatorCircle = (place?: string) => place ? 'a 5 m circle near ' + place : 'one 5 m circle'
+
 function headline(use: OperatorUse, local: boolean) {
   const total = use.shots.length
   const n = use.located.length
@@ -147,9 +150,8 @@ function headline(use: OperatorUse, local: boolean) {
   if (rowsOf(use.shots).length === 1) return `${total} Operator eliminations in 1 round`
   const label = n === total ? 'Operator eliminations' : 'located Operator eliminations'
   if (!use.center) return `${n} ${label}, all over 5 m apart`
-  const spot = local && use.place ? 'a 5 m circle near ' + use.place : use.place ?? 'one 5 m circle'
   const hits = use.located.filter((shot) => shot.inside).length
-  return `${hits} of ${n} ${label} came from ${spot}`
+  return `${hits} of ${n} ${label} came from ${operatorCircle(use.place)}`
 }
 
 function timeLine(use: OperatorUse) {
@@ -206,7 +208,7 @@ export function operatorAdvice(use: OperatorUse) {
     facing = `This spot accounts for ${hits} of ${n} located eliminations, but only ${atSpot} of ${locatedRounds} rounds with positions. Compare other rounds first.`
     running = 'Check whether a few multi-elimination rounds explain the concentration.'
   } else if (!use.small && use.repeats) {
-    facing = `Practise clearing ${use.place ?? 'the marked spot'}. ` +
+    facing = `Practise clearing the marked spot. ` +
       (hits === n ? 'Every located elimination came from there.' : `${n - hits} of ${n} came from elsewhere.`)
     running = `Review the ${roundCount(atSpot)} at this spot. Rehearse a second position.`
   } else if (!use.small) {

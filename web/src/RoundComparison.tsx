@@ -17,7 +17,7 @@ const descriptions = {
   area: 'Earlier and latest casts on opposite sides of the 5 m circle.',
   timing: 'First casts within two seconds of each other.',
   linked: 'Nearby casts, different Operator locations.',
-  marked: 'Two marked rounds in review order.',
+  marked: 'Two marked rounds.',
   custom: 'Two rounds from this selection.',
 }
 
@@ -28,9 +28,9 @@ export function RoundComparison({ s, local, area, timing, marked, choice, select
   open: (group: EvidenceGroup) => void; add: (pair: Pair) => void
 }) {
   const rows = s.rows.filter(e => e.cast?.point && e.state !== 'Excluded' && e.state !== 'Unreliable position')
-  const a = rows.findIndex(e => e.round.key === choice?.keys[0])
-  const b = rows.findIndex(e => e.round.key === choice?.keys[1])
-  const pair: Pair | null = choice && a !== b && a >= 0 && b >= 0 ? [rows[a], rows[b]] : null
+  const a = rows.find(e => e.round.key === choice?.keys[0])
+  const b = rows.find(e => e.round.key === choice?.keys[1])
+  const pair: Pair | null = a && b && a !== b ? [a, b] : null
   const kind = choice?.kind === 'marked' && !marked?.every((e, i) => e.round.key === choice.keys[i])
     ? 'custom' : choice?.kind
   const start = () => select(area ? selectedPair(area, 'area') : timing ? selectedPair(timing, 'timing')
@@ -69,24 +69,7 @@ export function RoundComparison({ s, local, area, timing, marked, choice, select
             </button>}
             <span>{rows.length} of {s.eligible} eligible rounds with a located first cast</span>
           </div>
-          <div className="comparisonPickers">
-            {[a, b].map((index, slot) => (
-              <label key={slot}>
-                <span>Round {slot ? 'B' : 'A'}</span>
-                <select value={index} aria-label={slot ? 'Round B' : 'Round A'}
-                  onChange={e => {
-                    const row = rows[Number(e.target.value)]
-                    if (row && row !== pair[1 - slot]) select(selectedPair(slot ? [pair[0], row] : [row, pair[1]], 'custom'))
-                  }}>
-                  {rows.map(({ round, suffix }, i) => (
-                    <option key={round.key} value={i} disabled={i === (slot ? a : b)}>
-                      {date(round.date)}{suffix}, Round {round.number}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ))}
-          </div>
+          <PairPickers rows={rows} pair={pair} change={next => select(selectedPair(next, 'custom'))} />
           <PairMaps key={JSON.stringify([choice.keys, kind === 'linked'])} pair={pair} s={s} local={local}
             showShots={kind === 'linked'} />
           <PairFacts pair={pair} local={local} />
@@ -99,5 +82,30 @@ export function RoundComparison({ s, local, area, timing, marked, choice, select
         </>}
       </div>
     </section>
+  )
+}
+
+export function PairPickers({ rows, pair, change, label = 'Round' }: {
+  rows: Evidence[]; pair: Pair; change: (next: Pair) => void; label?: string
+}) {
+  return (
+    <div className="comparisonPickers">
+      {pair.map((current, slot) => (
+        <label key={slot}>
+          <span>{label} {slot ? 'B' : 'A'}</span>
+          <select value={rows.indexOf(current)} aria-label={label + (slot ? ' B' : ' A')}
+            onChange={e => {
+              const row = rows[Number(e.target.value)]
+              if (row && row !== pair[1 - slot]) change(slot ? [pair[0], row] : [row, pair[1]])
+            }}>
+            {rows.map(({ round, suffix }, i) => (
+              <option key={round.key} value={i} disabled={rows[i] === pair[1 - slot]}>
+                {date(round.date)}{suffix}, Round {round.number}
+              </option>
+            ))}
+          </select>
+        </label>
+      ))}
+    </div>
   )
 }

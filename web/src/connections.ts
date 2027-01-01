@@ -4,7 +4,8 @@ import type { Periods } from './periods'
 import { placeName } from './places'
 
 export type Split = { located: Evidence[]; hits: Evidence[]; misses: Evidence[] }
-export type Slice = { with: Split; without: Split; unknown: Split; gaps: Evidence[]; excluded: Evidence[] }
+export type Coverage = { unobserved: Evidence[]; unlocated: Evidence[]; unknownInventory: Evidence[]; excluded: Evidence[] }
+export type Slice = Coverage & Record<Inventory, Split>
 type Area = { label: string; latest: Slice; earlier: Slice | null; all: Slice }
 
 // Every area uses the same two denominators. Compare their numerators over the
@@ -25,8 +26,7 @@ export function connections(s: Summary, map: string, local: boolean, periods: Pe
   const origins = new Map<string, string>()
   function sample(rows: Evidence[]) {
     const located: Record<Inventory, Evidence[]> = { with: [], without: [], unknown: [] }
-    const gaps: Evidence[] = []
-    const excluded: Evidence[] = []
+    const coverage: Coverage = { unobserved: [], unlocated: [], unknownInventory: located.unknown, excluded: [] }
     const seen = new Set<string>()
     for (const row of rows) {
       const { key, inventory, issue } = row.round
@@ -34,9 +34,11 @@ export function connections(s: Summary, map: string, local: boolean, periods: Pe
       seen.add(key)
       const point = row.cast?.point
       if (issue || row.state === 'Excluded') {
-        excluded.push(row)
-      } else if (!point || !point.every(Number.isFinite) || row.state === 'Unreliable position' || row.state === 'No observed cast') {
-        gaps.push(row)
+        coverage.excluded.push(row)
+      } else if (!row.cast || row.state === 'No observed cast') {
+        coverage.unobserved.push(row)
+      } else if (!point || !point.every(Number.isFinite) || row.state === 'Unreliable position') {
+        coverage.unlocated.push(row)
       } else {
         located[inventory].push(row)
         if (origins.has(key)) continue
@@ -46,25 +48,26 @@ export function connections(s: Summary, map: string, local: boolean, periods: Pe
         origins.set(key, label)
       }
     }
-    return (label: string): Slice => {
+    function forArea(label: string): Slice {
       function split(rows: Evidence[]): Split {
         const hits: Evidence[] = []
         const misses: Evidence[] = []
         for (const row of rows) (origins.get(row.round.key) === label ? hits : misses).push(row)
         return { located: rows, hits, misses }
       }
-      return { with: split(located.with), without: split(located.without), unknown: split(located.unknown), gaps, excluded }
+      return { with: split(located.with), without: split(located.without), unknown: split(located.unknown), ...coverage }
     }
+    return { forArea, coverage }
   }
   const pooled = sample(s.rows)
   const earlier = periods && sample(periods.earlier.rows)
   const latest = periods && sample(periods.latest.rows)
   const areas: Area[] = [...new Set(origins.values())].map((label) => {
-    const all = pooled(label)
-    return { label, all, earlier: earlier && earlier(label), latest: latest ? latest(label) : all }
+    const all = pooled.forArea(label)
+    return { label, all, earlier: earlier && earlier.forArea(label), latest: latest ? latest.forArea(label) : all }
   })
   areas.sort((a, b) => difference(b) - difference(a) || frequency(b) - frequency(a) || a.label.localeCompare(b.label))
   // One unnamed catch-all is the entire sample, never a meaningful location.
   const needsArea = local && areas.length === 1 && areas[0].label === 'Other origins'
-  return { areas: needsArea ? [] : areas, needsArea, hasPeriods: !!periods }
+  return { areas: needsArea ? [] : areas, needsArea, hasPeriods: !!periods, coverage: pooled.coverage }
 }

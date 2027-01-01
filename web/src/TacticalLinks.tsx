@@ -1,7 +1,7 @@
 import { useImperativeHandle, useMemo, useState, type Ref } from 'react'
 import { ChevronDown, ChevronRight, GitCompareArrows, Info, MapPin, Network, ScanEye, TriangleAlert } from 'lucide-react'
 import type { Evidence, Filters, Summary } from './analyze'
-import { connections, type Slice } from './connections'
+import { connections, type Coverage, type Slice } from './connections'
 import { changeLabel, type Periods } from './periods'
 import { sideNames, title } from './Panels'
 import { usePlaces } from './places'
@@ -22,6 +22,22 @@ const inventory = ['with', 'without'] as const
 const time = { earlier: 'Earlier', latest: 'Latest', all: 'All games' } as const
 type Span = keyof typeof time
 
+export function CoverageLinks({ coverage, span, open }: {
+  coverage: Coverage; span: Span; open: (span: Span, group: EvidenceGroup) => void
+}) {
+  const link = (label: string, rows: Evidence[]) => rows.length > 0 && (
+    <button onClick={() => open(span, { label: time[span] + ', ' + label, rows })}>
+      {label} ({rows.length})
+    </button>
+  )
+  return <>
+    {link('No observed cast', coverage.unobserved)}
+    {link('Position unavailable', coverage.unlocated)}
+    {link('Unknown inventory', coverage.unknownInventory)}
+    {link('Excluded', coverage.excluded)}
+  </>
+}
+
 function SplitChart({ area, span, slice, current, open }: {
   area: string; span: Span; slice: Slice; current: Span; open: (span: Span, group: EvidenceGroup) => void
 }) {
@@ -34,7 +50,6 @@ function SplitChart({ area, span, slice, current, open }: {
     const { hits, located } = slice[key]
     return located.length ? hits.length + ' of ' + located.length : 'No sample'
   }
-  const unknown = slice.unknown.located
   const small = Math.min(sample, reference) < 10
   return (
     <section className="linkPeriod" role="group" aria-current={current === span} aria-label={time[span] + ' split'}>
@@ -78,13 +93,7 @@ function SplitChart({ area, span, slice, current, open }: {
       })}
       <div className="linkCoverage">
         {small && <b><TriangleAlert size={15} aria-hidden="true" />Small sample</b>}
-        {!!slice.gaps.length && <button onClick={link('Origin gaps', slice.gaps)}>
-          {slice.gaps.length} origin {slice.gaps.length === 1 ? 'gap' : 'gaps'}
-        </button>}
-        {unknown.length > 0 && <button onClick={link('Unknown inventory', unknown)}>
-          {unknown.length === 1 ? '1 unknown inventory' : unknown.length + ' unknown inventories'}
-        </button>}
-        {!!slice.excluded.length && <button onClick={link('Excluded', slice.excluded)}>{slice.excluded.length} excluded</button>}
+        <CoverageLinks coverage={slice} span={span} open={open} />
       </div>
     </section>
   )
@@ -92,7 +101,7 @@ function SplitChart({ area, span, slice, current, open }: {
 
 function Pairing({ s, f, local, periods, open, compare }: Context) {
   const places = usePlaces()
-  const { areas, hasPeriods, needsArea } = useMemo(() => connections(s, f.map, local, periods), [s, f.map, local, periods, places])
+  const { areas, hasPeriods, needsArea, coverage } = useMemo(() => connections(s, f.map, local, periods), [s, f.map, local, periods, places])
   const [target, setTarget] = useState('')
   const [prior, setPrior] = useState(false)
   const area = areas.find(a => a.label === target) ?? areas[0]
@@ -108,10 +117,10 @@ function Pairing({ s, f, local, periods, open, compare }: Context) {
     return linkedEvents(s.rows.filter(e => keys.has(e.round.key)))
   }, [s, chosen])
   const example = useMemo(() => nearbyContrast(timeline.events, local), [timeline, local, places])
-  if (needsArea) return <p className="linkCaveat">Select comparable games or name a location to compare cast origins.</p>
-  if (!area || !chosen) return (
-    <p className="linkCaveat">No located first casts. Check round evidence for gaps.</p>
-  )
+  if (!area || !chosen) return <>
+    <p className="linkCaveat">{needsArea ? 'Select comparable games or name a location to compare cast origins.' : 'No located first casts.'}</p>
+    <div className="linkCoverage"><CoverageLinks coverage={coverage} span="all" open={inspect} /></div>
+  </>
   return (
     <div className="connectionBody">
       <div className="connectionStudy">

@@ -1,3 +1,5 @@
+import { createElement } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { expect, test } from 'vitest'
 import { analyze, defaults, type Evidence } from './analyze'
 import { connections, type Slice } from './connections'
@@ -5,6 +7,7 @@ import { matchReview } from './fictional'
 import type { Inventory, Round, XY } from './model'
 import { splitGames } from './periods'
 import { setPlaces } from './places'
+import { CoverageLinks } from './TacticalLinks'
 
 const filters = defaults(matchReview)
 const base = matchReview.rounds[0]
@@ -35,8 +38,9 @@ test('Meridian Tripwire compares Site C in the latest game and earlier games wit
   expect(sizes(first.earlier!).slice(0, 2)).toEqual([[1, 9], [2, 19]])
   expect(first.earlier!.unknown.located).toHaveLength(2)
   expect(sizes(first.all).slice(0, 2)).toEqual([[4, 13], [2, 25]])
-  expect(first.latest.gaps).toHaveLength(1)
-  expect(first.earlier!.gaps).toHaveLength(3)
+  expect(numbers(first.latest.unobserved)).toEqual([22])
+  expect(numbers(first.earlier!.unobserved)).toEqual([11, 22, 11])
+  expect(first.all.unlocated).toHaveLength(0)
   for (const inventory of ['with', 'without', 'unknown'] as const) {
     const located = periods.latest.rows.filter((e) => e.cast?.point && e.round.inventory === inventory)
     expect(first.latest[inventory].located).toEqual(located)
@@ -67,8 +71,31 @@ test('use the first selected cast, leave gaps and exclusions out of every rate a
   expect(numbers(area.all.with.misses)).toEqual([7])
   expect(numbers(area.all.without.misses)).toEqual([6])
   expect(numbers(area.all.unknown.misses)).toEqual([4])
-  expect(numbers(area.all.gaps)).toEqual([2, 3])
+  expect(numbers(data.coverage.unknownInventory)).toEqual([4])
+  expect(numbers(area.all.unlocated)).toEqual([2])
+  expect(numbers(area.all.unobserved)).toEqual([3])
   expect(numbers(area.all.excluded)).toEqual([5, 8])
+})
+
+test('a selection with no located origins keeps each reason inspectable exactly once', () => {
+  const data = read([
+    round(1, 'unknown', null), round(2, 'without', null, { casts: [] }),
+    round(3, 'with', null, { issue: 'Missing round boundary' }), round(1, 'unknown', null),
+  ])
+  expect(data.areas).toEqual([])
+  expect(numbers(data.coverage.unlocated)).toEqual([1])
+  expect(data.coverage.unknownInventory).toEqual([])
+  expect(numbers(data.coverage.unobserved)).toEqual([2])
+  expect(numbers(data.coverage.excluded)).toEqual([3])
+})
+
+test('no area is needed to inspect unavailable positions and absent observations separately', () => {
+  const rounds = [round(1, 'with', null), round(2, 'without', null, { casts: [] }), round(3, 'without', null)]
+  const html = renderToStaticMarkup(createElement(CoverageLinks, {
+    coverage: read(rounds).coverage, span: 'all', open: () => {},
+  }))
+  expect(html).toContain('Position unavailable (2)')
+  expect(html).toContain('No observed cast (1)')
 })
 
 test('equal and opposite rate differences break ties by frequency then name, even with floating-point tenths', () => {
