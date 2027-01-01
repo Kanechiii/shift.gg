@@ -6,10 +6,10 @@ import { title } from './Panels'
 import { rehearsal } from './rehearsalPlan'
 import './rehearsal.css'
 
-export function Rehearsal({ s, f, periods, open }: {
+export function Rehearsal({ s, f, periods, open, plan = rehearsal(s, periods) }: {
+  plan?: ReturnType<typeof rehearsal>
   s: Summary; f: Filters; periods: Periods | null; open: (g: EvidenceGroup) => void
 }) {
-  const plan = rehearsal(s, periods)
   if (!plan || !periods) return null
   const hasChallenge = plan.challenge.some(g => g.rows.length)
   const change = plan.direction === 'below' ? 'fell' : 'rose'
@@ -29,7 +29,7 @@ export function Rehearsal({ s, f, periods, open }: {
   ]
   return (
     <section className="card rehearsal" aria-label="Practice plan">
-      <h2><ClipboardCheck size={18} />Practice plan</h2>
+      <h2 id="practicePlan" tabIndex={-1}><ClipboardCheck size={18} />Practice plan</h2>
       <p>
         {title(f.agent)} {title(f.ability)} on {title(f.map)}. Among located first casts, the share inside
         the fixed 5 m circle {change} from {Math.round(periods.earlier.rate)}% in earlier games to {Math.round(periods.latest.rate)}% in the latest game.

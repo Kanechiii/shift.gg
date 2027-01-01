@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useImperativeHandle, useMemo, useState, type Ref } from 'react'
 import { ChevronDown, GitCompareArrows, Network, ScanEye } from 'lucide-react'
 import type { Evidence, Filters, Summary } from './analyze'
 import { connections, type Slice } from './connections'
@@ -118,10 +118,14 @@ function Pairing({ s, f, local, periods, open }: Context) {
   )
 }
 
-export function TacticalLinks(props: Context) {
+export function TacticalLinks({ reveal, ...props }: Context & { reveal?: Ref<(self: boolean) => void> }) {
   const { f, team } = props
   const [self, setSelf] = useState(false)
   const [expanded, setExpanded] = useState(true)
+  useImperativeHandle(reveal, () => showSelf => {
+    setExpanded(true)
+    setSelf(showSelf)
+  }, [])
   return (
     <section className="card connections" aria-labelledby="tacticalLinks">
       <div className="connectionHead">
@@ -137,13 +141,15 @@ export function TacticalLinks(props: Context) {
           <button aria-pressed={!self} onClick={() => { setExpanded(true); setSelf(false) }}>
             <GitCompareArrows size={16} />Utility × Operator
           </button>
-          <button aria-pressed={self} onClick={() => { setExpanded(true); setSelf(true) }}>
+          <button id="selfScout" aria-pressed={self} onClick={() => { setExpanded(true); setSelf(true) }}>
             <ScanEye size={16} />Self-scout
           </button>
         </div>
       </div>
       <div id="connectionsBody" hidden={!expanded}>
-        {self ? <SelfScout {...props} /> : <Pairing {...props} />}
+        {/* Keep the chosen area, period and timeline page within this selection. */}
+        <div hidden={self}><Pairing {...props} /></div>
+        {self && <SelfScout {...props} />}
       </div>
     </section>
   )

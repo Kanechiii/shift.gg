@@ -65,17 +65,51 @@ export function teammatePins({ rows, agent, map, local, scale, bounds, primary }
     }
   }
   const occupied = primary ?? rows.flatMap(({ cast }) => cast?.point ? [toScreen(cast.point, local)] : [])
+  // The invisible tap targets are squares. Diagonal neighbours need clearance
+  // on at least one axis even when their centres are far enough apart.
+  const side = 6.4 * scale
   const labels: XY[] = []
+  const overlaps = (p: XY, x: number, y: number) => Math.abs(p[0] - x) < side && Math.abs(p[1] - y) < side
+  const free = (x: number, y: number) => !blocked(occupied, x, y, 7.4 * scale) && !labels.some(p => overlaps(p, x, y))
+
+  // Only search the wider view if all nearby positions failed. Build at most
+  // 160 slots once, then retire any covered by each new label.
+  let slots: XY[] | undefined
+  function fallback(origin: XY) {
+    if (!slots) {
+      slots = []
+      const cols = Math.min(16, Math.floor(width / side))
+      const rows = Math.min(10, Math.floor(height / side))
+      for (let i = 0; i < cols; i++) {
+        for (let j = 0; j < rows; j++) {
+          const x = left + (i + .5) * width / cols
+          const y = top + (j + .5) * height / rows
+          if (free(x, y)) slots.push([x, y])
+        }
+      }
+    }
+    let nearest = origin
+    let best = Infinity
+    for (const slot of slots) {
+      const d = distance(slot, origin)
+      if (d < best) {
+        nearest = slot
+        best = d
+      }
+    }
+    return nearest
+  }
+
   for (const pin of pins) {
-    for (const [dx, dy] of offsets) {
+    const offset = offsets.find(([dx, dy]) => {
       const x = pin.screen[0] + dx * scale
       const y = pin.screen[1] + dy * scale
-      if (Math.min(x - left, left + width - x, y - top, top + height - y) < 3.2 * scale) continue
-      if (blocked(occupied, x, y, 7.4 * scale) || blocked(labels, x, y, 6.4 * scale)) continue
-      if (dx || dy) pin.badge = [x, y]
-      break
-    }
+      return Math.min(x - left, left + width - x, y - top, top + height - y) >= side / 2 && free(x, y)
+    })
+    if (!offset) pin.badge = fallback(pin.screen)
+    else if (offset[0] || offset[1]) pin.badge = [pin.screen[0] + offset[0] * scale, pin.screen[1] + offset[1] * scale]
     labels.push(pin.badge)
+    if (slots) slots = slots.filter(p => !overlaps(p, pin.badge[0], pin.badge[1]))
   }
   return pins
 }

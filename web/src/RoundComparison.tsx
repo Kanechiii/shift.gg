@@ -1,3 +1,4 @@
+import { useImperativeHandle, type Ref } from 'react'
 import { GitCompareArrows, Plus, X } from 'lucide-react'
 import type { Evidence, Summary } from './analyze'
 import { date } from './Panels'
@@ -19,13 +20,13 @@ const descriptions = {
   custom: 'Two rounds from this selection. Changing a round leaves the brief intact.',
 }
 
-export function RoundComparison({ s, local, area, timing, marked, choice, select, open, add }: {
+export function RoundComparison({ s, local, area, timing, marked, choice, select, open, add, reveal }: {
+  reveal?: Ref<() => void>
   s: Summary; local: boolean; area: Pair | null; timing?: Pair; marked: Pair | null
   choice: PairChoice | null; select: (next: PairChoice | null) => void
   open: (group: EvidenceGroup) => void; add: (pair: Pair) => void
 }) {
   const rows = s.rows.filter(e => e.cast?.point && e.state !== 'Excluded' && e.state !== 'Unreliable position')
-  if (rows.length < 2) return null
   const a = rows.findIndex(e => e.round.key === choice?.keys[0])
   const b = rows.findIndex(e => e.round.key === choice?.keys[1])
   const pair: Pair | null = choice && a !== b && a >= 0 && b >= 0 ? [rows[a], rows[b]] : null
@@ -33,6 +34,10 @@ export function RoundComparison({ s, local, area, timing, marked, choice, select
     ? 'custom' : choice?.kind
   const start = () => select(area ? selectedPair(area, 'area') : timing ? selectedPair(timing, 'timing')
     : marked ? selectedPair(marked, 'marked') : selectedPair([rows[0], rows[1]], 'custom'))
+  useImperativeHandle(reveal, () => () => {
+    if (!pair && rows.length >= 2) start()
+  })
+  if (rows.length < 2) return null
   return (
     <section aria-labelledby="pairReview" className="card roundComparison">
       <div className="comparisonHead">

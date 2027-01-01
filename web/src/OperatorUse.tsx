@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react'
+import { useId, useImperativeHandle, useMemo, useState, type Ref } from 'react'
 import { ChevronDown, Clock3, Grid2X2, ScanSearch, UsersRound } from 'lucide-react'
 import { circleLabel } from './places'
 import { Deck } from './Deck'
@@ -129,12 +129,13 @@ function MatrixTable({ use, local, open }: MatrixProps) {
   )
 }
 
-function OperatorMatrix(props: MatrixProps) {
+function OperatorMatrix({ reveal, ...props }: MatrixProps & { reveal?: Ref<() => void> }) {
   const id = useId()
   const [expanded, setExpanded] = useState(false)
+  useImperativeHandle(reveal, () => () => setExpanded(true), [])
   return (
     <div className="opMatrix">
-      <button className="opMatrixToggle" aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(!expanded)}>
+      <button id="agentMatrix" className="opMatrixToggle" aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(!expanded)}>
         <Grid2X2 size={16} />Location and timing by agent<ChevronDown size={16} />
       </button>
       <div id={id} hidden={!expanded}>{expanded && <MatrixTable {...props} />}</div>
@@ -142,7 +143,8 @@ function OperatorMatrix(props: MatrixProps) {
   )
 }
 
-export function OperatorSpots({ use, map, side, local, open }: {
+export function OperatorSpots({ use, map, side, local, open, reveal }: {
+  reveal?: Ref<() => void>
   use: OperatorUse
   map: string
   side: Side
@@ -177,7 +179,7 @@ export function OperatorSpots({ use, map, side, local, open }: {
           </div>
         </div>
       </div>
-      {shots.length > 0 && <OperatorMatrix key={JSON.stringify([map, side, shots[0].row.round.teamId])} use={use} local={local} open={open} />}
+      {shots.length > 0 && <OperatorMatrix reveal={reveal} key={JSON.stringify([map, side, shots[0].row.round.teamId])} use={use} local={local} open={open} />}
       {shots.length > 0 && (
         <div className="habitAdvice">
           <div><h3>If you face it</h3><p>{advice.facing}</p></div>

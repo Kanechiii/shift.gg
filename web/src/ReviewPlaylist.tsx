@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { ArrowDown, ArrowUp, Check, ChevronLeft, ChevronRight, ListOrdered, RotateCcw } from 'lucide-react'
 import type { Evidence } from './analyze'
 import { date, title } from './Panels'
@@ -10,23 +10,30 @@ import { glide } from './reflow'
 import { roundFacts } from './scouting'
 import './reviewPlaylist.css'
 
-export function ReviewPlaylist({ rows, local, reasons, list, edit }: {
+export function ReviewPlaylist({ rows, local, reasons, list, edit, startOpen = false }: {
+  startOpen?: boolean
   rows: Evidence[]
   local: boolean
   reasons: Record<string, string>
   list: Playlist
   edit: (next: Playlist) => void
 }) {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(startOpen)
   const toggle = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (startOpen) toggle.current?.focus({ preventScroll: true })
+  }, [startOpen])
   useLayoutEffect(() => {
     const button = toggle.current
     const body = button?.closest('.dialogBody')
     // Only the content scrolls. Keep the title and Close button in view.
-    if (open && button && body) body.scrollTo({
+    if (!open || !button || !body) return
+    // The parent dialog must finish opening before its body can be measured.
+    const frame = requestAnimationFrame(() => body.scrollTo({
       top: body.scrollTop + button.getBoundingClientRect().top - body.getBoundingClientRect().top - 4,
       behavior: glide(),
-    })
+    }))
+    return () => cancelAnimationFrame(frame)
   }, [open])
   const panel = useId()
   const hint = useId()

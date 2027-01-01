@@ -150,3 +150,7 @@
     nav button:is(:focus-visible, :hover) svg { transform: translateY(-2px); }
   }
 }
+
+#selfScout, #practicePlan, #agentMatrix {
+  scroll-margin-top: 96px;
+}

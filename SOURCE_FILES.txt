@@ -191,6 +191,7 @@ web/src/schema.test.ts
 web/src/scouting.css
 web/src/scouting.test.ts
 web/src/scouting.ts
+web/src/sectionHeadings.css
 web/src/selfScout.css
 web/src/style.css
 web/src/tactical.css
@@ -212,6 +213,7 @@ web/tests/field.spec.ts
 web/tests/glass.spec.ts
 web/tests/ground.spec.ts
 web/tests/habits.spec.ts
+web/tests/headings.spec.ts
 web/tests/historical-review.spec.ts
 web/tests/integration.spec.ts
 web/tests/layout.spec.ts

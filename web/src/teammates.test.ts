@@ -95,3 +95,37 @@ test('badges on the full example do not overlap primary markers, site labels or 
     expect(pins.every(p => p === pin || distance(p.badge, pin.badge) >= 6.4), pin.agent).toBe(true)
   }
 })
+
+test('a dense corner uses free slots beyond the local search without moving the observed casts', () => {
+  const origin: XY = [1, 1]
+  const a = row('a', cast('Orbit', origin, 2), cast('Reef', origin, 3))
+  const primary: XY[] = []
+  for (let x = 0; x <= 24; x += 6) {
+    for (let y = 0; y <= 24; y += 6) primary.push([x, y])
+  }
+  const scene = { ...view, rows: [a], primary }
+  const pins = teammatePins(scene)
+  expect(pins).toHaveLength(2)
+  for (const pin of pins) {
+    expect(pin.screen).toEqual(origin)
+    expect(pin.rows).toEqual([a])
+    expect(primary.every(p => distance(pin.badge, p) >= 7.4)).toBe(true)
+    const [x, y] = pin.badge
+    expect(Math.min(x, 100 - x, y, 64 - y)).toBeGreaterThanOrEqual(3.2)
+    expect(distance(origin, pin.badge)).toBeLessThan(40)
+  }
+  expect(distance(pins[0].badge, pins[1].badge)).toBeGreaterThanOrEqual(6.4)
+  expect(teammatePins(scene)).toEqual(pins)
+})
+
+test('diagonally adjacent square tap targets stay separate even with a zoomed viewport', () => {
+  for (const scale of [1, 0.5]) {
+    const x = 31, y = 17
+    const a = row('a', cast('Orbit', [x, y], 2), cast('Reef', [x + 5 * scale, y + 5 * scale], 3))
+    const [one, two] = teammatePins({ ...view, scale, rows: [a] })
+    const gap = Math.max(Math.abs(one.badge[0] - two.badge[0]), Math.abs(one.badge[1] - two.badge[1]))
+    expect(gap).toBeGreaterThanOrEqual(6.4 * scale)
+    expect(one.badge).toBe(one.screen)
+    expect(two.screen).toEqual([x + 5 * scale, y + 5 * scale])
+  }
+})
