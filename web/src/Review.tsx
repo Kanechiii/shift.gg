@@ -59,6 +59,8 @@ import { RoundComparison, selectedPair, type PairChoice } from './RoundCompariso
 import { ReviewPlaylist } from './ReviewPlaylist'
 import { forgetRound, queueStart, sequence, type Playlist } from './playlist'
 import { Rehearsal } from './Rehearsal'
+import { rehearsal } from './rehearsalPlan'
+import './sectionHeadings.css'
 import { TacticalLinks } from './TacticalLinks'
 import { JumpMenu } from './JumpMenu'
 
@@ -242,7 +244,10 @@ export function ReviewPage({
   const [pinned, setPinned] = useState(false)
   const [mode, setMode] = useState<Mode>('Utility')
   const operator = mode === 'Operator'
-  const [dialog, setDialog] = useState<'' | 'help' | 'brief' | 'matches'>('')
+  const [dialog, setDialog] = useState<'' | 'help' | 'brief' | 'playlist' | 'matches'>('')
+  const revealLinks = useRef<(self: boolean) => void>(null)
+  const revealPair = useRef<() => void>(null)
+  const revealMatrix = useRef<() => void>(null)
   const [selectedKeys, mark] = useState<string[]>([])
   const [playlist, setPlaylist] = useState<Playlist>(queueStart)
   const [note, setNote] = useState('')
@@ -318,6 +323,7 @@ export function ReviewPage({
   )
   const spots = useMemo(() => operatorUse(s, f.map, local), [s, f.map, local, places])
   const plan = useMemo(() => practice(s, periods), [s, periods])
+  const drillPlan = useMemo(() => rehearsal(s, periods), [s, periods])
   const pair = useMemo(() => (s.manual ? null : contrast(s, periods)), [s, periods])
   const addPair = (rows: NonNullable<typeof pair>) => {
     mark((prev) => uniq([...prev, ...rows.map((e) => e.round.key)]))
@@ -659,7 +665,7 @@ export function ReviewPage({
           </Utility>
         ) : mode === 'Operator' ? (
           <>
-            <OperatorSpots use={spots} map={f.map} side={f.side} local={local} open={inspectGroup} />
+            <OperatorSpots reveal={revealMatrix} use={spots} map={f.map} side={f.side} local={local} open={inspectGroup} />
             <Operator
               {...props}
               jump={(map, side) => {
@@ -682,7 +688,7 @@ export function ReviewPage({
         </>
       )}
       {(mode === 'Utility' || mode === 'Compare') && (
-        <TacticalLinks key={draftKey(f)} s={s} f={f} periods={periods} team={team} local={local} open={inspectGroup} />
+        <TacticalLinks reveal={revealLinks} key={draftKey(f)} s={s} f={f} periods={periods} team={team} local={local} open={inspectGroup} />
       )}
       {(mode === 'Utility' || mode === 'Compare') && (
         <ReviewQuestions
@@ -699,9 +705,9 @@ export function ReviewPage({
         />
       )}
       {mode === 'Utility' && plan && <PracticeTopic local={local} plan={plan} open={inspectGroup} />}
-      {mode === 'Utility' && <Rehearsal s={s} f={f} periods={periods} open={inspectGroup} />}
+      {mode === 'Utility' && <Rehearsal plan={drillPlan} s={s} f={f} periods={periods} open={inspectGroup} />}
       {(mode === 'Utility' || mode === 'Compare') && (
-        <RoundComparison s={s} local={local} area={pair} timing={plan?.rows} marked={compareMarks}
+        <RoundComparison reveal={revealPair} s={s} local={local} area={pair} timing={plan?.rows} marked={compareMarks}
           choice={comparison} select={setComparison} open={inspectGroup} add={addPair} />
       )}
       <section className="card evidence" aria-labelledby="roundEvidence">
@@ -943,7 +949,27 @@ export function ReviewPage({
                 },
               ]),
               ...(mode === 'Utility' || mode === 'Compare' ? [
-                { label: 'Tactical connections', icon: GitCompareArrows, go: () => jump('#tacticalLinks') },
+                { label: 'Tactical connections', icon: GitCompareArrows, go: () => {
+                  revealLinks.current?.(false)
+                  jump('#tacticalLinks')
+                } },
+                { label: 'Self-scout', icon: Repeat2, go: () => {
+                  revealLinks.current?.(true)
+                  jump('#selfScout')
+                } },
+                ...(s.points.length >= 2 ? [{ label: 'Round comparison', icon: ArrowDownUp, go: () => {
+                  revealPair.current?.()
+                  jump('#pairReview')
+                } }] : []),
+              ] : []),
+              ...(mode === 'Utility' && drillPlan ? [
+                { label: 'Practice plan', icon: ClipboardList, go: () => jump('#practicePlan') },
+              ] : []),
+              ...(mode === 'Operator' && spots.shots.length ? [
+                { label: 'Location and timing by agent', icon: Crosshair, go: () => {
+                  revealMatrix.current?.()
+                  jump('#agentMatrix')
+                } },
               ] : []),
               ...modes.map((name, i) => ({
                 label: headings[name],
@@ -955,6 +981,9 @@ export function ReviewPage({
               })),
               { label: 'Select matches', icon: CalendarDays, go: () => setDialog('matches') },
               { label: 'Review brief', icon: ClipboardList, go: () => setDialog('brief') },
+              ...(marked.length ? [
+                { label: 'Review playlist', icon: Bookmark, go: () => setDialog('playlist') },
+              ] : []),
             ]}
           />
           {/* The count slot keeps a fixed width so marking rounds never moves the header controls. */}
@@ -1079,10 +1108,10 @@ export function ReviewPage({
       </main>
       {dialog && (
         <Modal
-          title={{ brief: 'Review brief', help: 'Review guide', matches: 'Select matches' }[dialog]}
+          title={{ brief: 'Review brief', playlist: 'Review brief', help: 'Review guide', matches: 'Select matches' }[dialog]}
           onClose={() => setDialog('')}
           footer={
-            dialog === 'brief' ? (
+            dialog === 'brief' || dialog === 'playlist' ? (
               <>
                 <span className="footNote">
                   {marked.length} marked {marked.length === 1 ? 'round' : 'rounds'}
@@ -1254,7 +1283,7 @@ export function ReviewPage({
             <>
               {briefSummary}
               {!!marked.length && (
-                <ReviewPlaylist rows={marked} local={local} reasons={reasons} list={playlist} edit={setPlaylist} />
+                <ReviewPlaylist startOpen={dialog === 'playlist'} rows={marked} local={local} reasons={reasons} list={playlist} edit={setPlaylist} />
               )}
               <BriefRounds operator={operatorBrief} reasons={reasons} local={local} marked={marked} plan={plan} remove={removeMark} />
               {compareMarks && (mode === 'Utility' || mode === 'Compare') && (

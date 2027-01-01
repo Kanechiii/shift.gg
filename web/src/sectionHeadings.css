@@ -1,0 +1,19 @@
+/* Keep narrative findings, names, and the printed brief in their original case. */
+@media screen {
+  main[data-view] :is(
+    .chartControls, .opIntro, .history, .habitList, .lineups, .insight,
+    .flowCard:not(.operatorFacts), .guideHead, .loadouts, .group,
+    .connectionHead, .practiceTopic, .rehearsal, .comparisonHead, .evHeading
+  ) h2 {
+    font-size: var(--sg-type-body);
+    line-height: 1.4;
+    letter-spacing: .035em;
+    text-transform: uppercase;
+    min-width: 0;
+  }
+
+  main[data-view] .evHeading h2 small {
+    text-transform: none;
+    letter-spacing: normal;
+  }
+}

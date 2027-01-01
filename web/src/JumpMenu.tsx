@@ -45,8 +45,9 @@ function Destinations({ items, dismiss }: { items: Destination[]; dismiss: () =>
   const ref = useRef<HTMLDialogElement>(null)
   const [query, setQuery] = useState('')
   const [active, highlight] = useState(0)
-  const needle = query.trim().toLowerCase()
-  const options = items.filter((item) => item.label.toLowerCase().includes(needle))
+  const normalize = (label: string) => label.trim().toLowerCase().replace(/[-\s]+/g, ' ')
+  const needle = normalize(query)
+  const options = items.filter((item) => normalize(item.label).includes(needle))
   useLayoutEffect(() => {
     const dialog = ref.current!
     dialog.showModal()
