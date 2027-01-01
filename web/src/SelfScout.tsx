@@ -1,4 +1,6 @@
 import { useMemo } from 'react'
+import { ArrowUpRight, Info } from 'lucide-react'
+import { Detail } from './Detail'
 import { gameKey, type Filters, type Match, type Summary } from './analyze'
 import { date, pct } from './Panels'
 import { changeLabel, coverageWarning, rangeLabel, type Periods } from './periods'
@@ -18,9 +20,9 @@ const count = (n: number, noun: string) => n + ' ' + noun + (n === 1 ? '' : 's')
 export function SelfScout({ s, f, periods, team, local, open }: Props) {
   const read = useMemo(() => predictability(s, periods), [s, periods])
   if (!read || !periods || !s.center) return (
-    <section aria-label="Self-scout evidence">
+    <section className="scoutEmpty" aria-label="Self-scout evidence">
       <p>{s.manual ? 'Restore the automatic area to check repeats across games.'
-        : 'Select at least two games in a known order with located first casts in the earlier games and the latest game.'}</p>
+        : 'Select two or more games in known order with located first casts.'}</p>
     </section>
   )
   const { earlier, latest, games, omission, dominance, covered, majority } = read
@@ -32,35 +34,50 @@ export function SelfScout({ s, f, periods, team, local, open }: Props) {
   return (
     <section className="selfScout" aria-label="Self-scout evidence">
       <div>
-        <h3>Repeat casts within 5 m{place && ' near ' + place}</h3>
+        <h3>Repeats within 5 m{place && ' near ' + place}</h3>
         <div className="scoutCompare">
           {([['Earlier', earlier], ['Latest', latest]] as const).map(([label, part]) => (
             <div key={label}>
-              <b>{label}</b>
-              <strong>{pct(part.repeats.length, part.located)}</strong>
-              <span>{part.repeats.length} of {part.located} located</span>
               {(['repeats', 'exceptions'] as const).map(kind => {
                 const rows = part[kind]
-                const text = count(rows.length, kind === 'repeats' ? 'repeat' : 'exception')
+                const repeats = kind === 'repeats'
+                const text = count(rows.length, repeats ? 'repeat' : 'exception')
+                const share = pct(rows.length, part.located)
+                const sample = rows.length + ' of ' + part.located + ' located'
                 return (
                   <button key={kind} disabled={!rows.length} aria-label={label + ', ' + text}
+                    aria-description={share + ', ' + sample}
                     onClick={() => open({ label: label + ', ' + text, rows })}>
-                    <i className="scoutKey" data-state={kind === 'repeats' ? 'Inside area' : 'Elsewhere'} />
-                    {text}
+                    {repeats ? <>
+                      <span><i className="scoutKey" data-state="Inside area" />{label}{rows.length > 0 && <ArrowUpRight size={16} aria-hidden="true" />}</span>
+                      <strong>{share}</strong>
+                      <span>{sample}</span>
+                    </> : <><i className="scoutKey" data-state="Elsewhere" />{text}</>}
                   </button>
                 )
               })}
             </div>
           ))}
         </div>
-        <p><strong>{changeLabel(periods.change)}</strong>. The latest share is {range
-          ? range.position + ' the earlier range of ' + rangeLabel(range)
-          : 'compared with one earlier game with located casts'}.</p>
+        <p className="scoutChange">
+          <strong>Change {changeLabel(periods.change)}</strong>
+          {range ? 'Latest ' + range.position + ' the earlier range of ' + rangeLabel(range) : 'against one earlier game'}
+        </p>
         {warning && <p className="scoutWarning">{warning.reason}</p>}
       </div>
       <div>
-        <h3>Which games support the pattern?</h3>
-        <p>{team} repeated the origin in more than half of located casts in {majority} of {covered} earlier {covered === 1 ? 'game' : 'games'} with coverage.</p>
+        <div className="scoutHeader">
+          <h3>By game</h3>
+          <Detail className="scoutDetail" detail={<>
+            <b>{team} first casts</b>
+            <span>Located<strong>{s.points.length} of {s.rows.length} rounds</strong></span>
+            <span>Outlines<strong>{s.rows.length - s.points.length} unavailable</strong></span>
+            The earlier games set the centre. Tall marks show repeats and short marks show exceptions.
+            Only located casts count. Change is in percentage points.
+          </>}>
+            {s.points.length} of {s.rows.length} located <Info size={15} aria-hidden="true" />
+          </Detail>
+        </div>
         <div className="scoutGames">
           {games.map(({ match, rows, repeats, located }) => {
             const name = gameLabel(match)
@@ -78,19 +95,21 @@ export function SelfScout({ s, f, periods, team, local, open }: Props) {
           })}
         </div>
         {dominance && <p className="scoutWarning">{gameLabel(dominance.match)} contributed more than half the earlier repeats.</p>}
-        <p>{omission ? <>
-          Leaving out one earlier game at a time gives <b>{omissionLabel}</b> with the same centre.
-          {omission.changes ? ' A single omission changes the comparison.' : ' The comparison holds each time.'}
-        </> : 'A second covered earlier game is needed to check how much one game influences the comparison.'}</p>
-        <details>
-          <summary>How to read this</summary>
-          <p>First casts had reliable origins in {s.points.length} of {s.rows.length} rounds.
-            The earlier games set the centre. Each mark represents one round in order.
-            Solid marks show repeats, shorter marks show exceptions and outlines show unavailable rounds.
-            Shares use only located first casts. The change is in percentage points.</p>
-        </details>
+        <div className="scoutSummary">
+          <span>Over 50% in <b>{majority} of {covered}</b> earlier {covered === 1 ? 'game' : 'games'}</span>
+          {omission ? (
+            <Detail className="scoutDetail" detail={<>
+              <b>Earlier repeat share</b>
+              Leave out each earlier game in turn, keeping the centre fixed.
+              {omission.changes ? ' This can change the comparison.' : ' The comparison holds each time.'}
+            </>}>
+              Omit one game <b>{omissionLabel}</b><Info size={15} aria-hidden="true" />
+            </Detail>
+          ) : <span>Two earlier games needed to test one game’s influence.</span>}
+        </div>
+        {omission?.changes && <p className="scoutWarning">Removing one game can change the result.</p>}
       </div>
-      <RadiusStudy s={s} periods={periods} open={open} />
+      <RadiusStudy s={s} local={local} periods={periods} open={open} />
     </section>
   )
 }

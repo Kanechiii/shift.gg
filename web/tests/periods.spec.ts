@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { ask } from './ask'
+import { selectFocus } from './ask'
 
 const period = (page: Page, label: string) =>
   page
@@ -93,21 +93,21 @@ test('show the earlier range and median times beside the map and flag a moved ar
   await expect(trends).not.toContainText('−40 pp')
 })
 
-test('open the matching latest rounds from the variation question without a network request', async ({
+test('open the matching latest rounds from the range finding without a network request', async ({
   page,
 }) => {
   const requests: string[] = []
   page.on('request', (r) => requests.push(r.url()))
-  const guidance = page.getByRole('region', { name: 'Review questions' })
+  const guidance = page.getByRole('region', { name: 'Brief focus' })
   await period(page, 'Earlier games').click()
-  await ask(page, 'Outside the earlier range?')
+  await selectFocus(page, 'variation')
   await expect(guidance).toContainText('below')
   await guidance.getByRole('button', { name: 'Inspect 7 exceptions' }).click()
   await expect(page.getByTestId('evidence-count')).toHaveText('7 rounds')
   await expect(page.locator('.roundCard').filter({ hasText: 'Nov 16' })).toHaveCount(7)
   await expect(period(page, 'Latest game')).toHaveAttribute('aria-pressed', 'true')
   await page.locator('svg.arena').getByRole('button').last().press('Enter')
-  await ask(page, 'Outside the earlier range?')
+  await selectFocus(page, 'variation')
   await expect(guidance).toContainText('Manual area')
   await expect(guidance.locator('.finding .matches')).toHaveCount(0)
   expect(requests).toEqual([])
@@ -117,7 +117,7 @@ test('the brief sets the latest game against each earlier one on screen and on p
   page,
 }) => {
   await period(page, 'Latest game').click()
-  await ask(page, 'Outside the earlier range?')
+  await selectFocus(page, 'variation')
   await page.getByRole('button', { name: 'Pair examples' }).click()
   const note = 'Check coverage and compare the two rounds.'
   await page.getByLabel('Coach note').fill(note)
@@ -152,6 +152,7 @@ test('the brief labels exploratory results and removes stale comparisons for one
 
 test('manual findings are qualified everywhere including the printed games', async ({ page }) => {
   await page.locator('svg.arena').getByRole('button').last().press('Enter')
+  await selectFocus(page, 'area')
   const q = page.locator('.finding')
   await expect(q).toContainText(/exploratory/i)
   await expect(q.locator('.matches')).toHaveCount(0)

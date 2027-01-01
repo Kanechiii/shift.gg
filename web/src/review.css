@@ -776,3 +776,46 @@
   font-size: .85rem;
   text-align: center;
 }
+
+.reviewTools .help span { display: none; }
+@media (min-width: 960px) {
+  .reviewTools .help { width: auto; gap: 7px; padding-inline: 11px; }
+  .reviewTools .help span { display: inline; white-space: nowrap; font-size: var(--sg-type-body); }
+}
+.guideNotice {
+  padding: 14px 16px;
+  border-radius: var(--sg-radius-control);
+  background: var(--sg-surface-inset);
+  margin-bottom: 8px;
+}
+.reviewGuide .guideNotice h3 { margin: 0; font-size: var(--sg-type-heading); }
+.reviewGuide :is(footer, p) {
+  padding: 0;
+  margin: 6px 0 0;
+  color: var(--sg-text-secondary);
+  font-size: var(--sg-type-body);
+  line-height: var(--sg-leading-body);
+}
+.reviewGuide details + details { border-top: 1px solid var(--sg-border-structure); }
+.reviewGuide summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 4px;
+  min-height: 48px;
+  cursor: pointer;
+  font-size: var(--sg-type-heading);
+  line-height: 1.35;
+  font-weight: 620;
+}
+.reviewGuide summary::-webkit-details-marker { display: none; }
+.reviewGuide summary svg { color: var(--sg-text-secondary); width: 18px; height: 18px; flex: none; }
+.reviewGuide summary svg:last-child { margin-left: auto; }
+.reviewGuide details[open] summary svg:last-child { transform: rotate(180deg); }
+.reviewGuide summary:is(:hover, :focus-visible), .reviewGuide details[open] summary { color: var(--sg-interactive); }
+.reviewGuide details p { margin: 0 4px 12px; }
+@media (prefers-reduced-motion: no-preference) {
+  .reviewGuide details[open] p { animation: sg-settle var(--sg-duration-base) var(--sg-ease-glide); }
+  .reviewGuide summary { transition: color var(--sg-duration-fast) var(--sg-ease); }
+  .reviewGuide summary svg { transition: transform var(--sg-duration-base) var(--sg-ease); }
+}

@@ -91,7 +91,10 @@ export function HeatCells({ heat, local, bounds }: {
             aria-label={'Review ' + description} aria-pressed={c === active}
             transform={'translate(' + centre(c).join(' ') + ')'}
             data-trend={compare ? delta > 0 ? 'up' : delta < 0 ? 'down' : 'flat' : 'count'}
-            onPointerDown={e => e.stopPropagation()} onPointerEnter={() => show(c)} onFocus={() => show(c)}
+            onPointerDown={e => e.stopPropagation()}
+            // Scrolling to the evidence can move cells under a stationary cursor.
+            onPointerMove={e => { if (e.pointerType === 'mouse' && !e.buttons && c !== active) show(c) }}
+            onFocus={() => show(c)}
             onClick={activate}
             onKeyDown={e => {
               if (e.altKey || e.ctrlKey || e.metaKey) return

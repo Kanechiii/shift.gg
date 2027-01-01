@@ -1,9 +1,7 @@
-import { useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
-import { flushSync } from 'react-dom'
 import { Fold } from './Fold'
-import { glide } from './reflow'
-import { topicDecks, topics, type Topic, type Finding, type Link } from './questions'
-import { Timer, MessagesSquare, ChartColumn, RotateCw } from 'lucide-react'
+import { Detail } from './Detail'
+import { topicGroups, topics, type Topic, type Finding, type Link } from './questions'
+import { Timer, ChevronDown, ChartColumn, ClipboardList, Info, ArrowUpRight } from 'lucide-react'
 import { pct, date, title, sideNames, ShareRing } from './Panels'
 import { gameKey, type Evidence, type Summary, type Match, type Filters } from './analyze'
 import type { timing, profile } from './scouting'
@@ -131,88 +129,45 @@ export function Possession({
   )
 }
 
-// The selected question also prints in the brief, so the deck and the open card both follow it.
-export function ReviewQuestions({
-  topic,
-  choose,
-  findings,
-  open,
-}: {
+// The brief follows the chosen topic. Reading a finding never changes the filtered rounds.
+export function BriefFocus({ topic, choose, finding, open }: {
   topic: Topic
   choose: (topic: Topic) => void
-  findings: Record<Topic, Finding>
+  finding: Finding
   open: (link: Link) => void
 }) {
-  const [closed, setClosed] = useState<Topic | null>(null)
-  const id = useId()
-  const deck = useRef<HTMLDivElement>(null)
-  const [label, cards] = topicDecks.find(([, list]) => list.includes(topic))!
-  // Reveal a restored card in a horizontal phone deck without scrolling the page.
-  useLayoutEffect(() => {
-    const row = deck.current
-    if (!row || row.scrollWidth <= row.clientWidth) return
-    const card = row.querySelector<HTMLElement>('[data-open]')
-    if (!card) return
-    row.scrollLeft = card.getBoundingClientRect().left - row.getBoundingClientRect().left
-      + row.scrollLeft - (row.clientWidth - card.offsetWidth) / 2
-  }, [label])
-  function turn(key: Topic, show: boolean) {
-    // The pressed side turns away. Move the keyboard to the side that faces the reader
-    // within this event, since a late frame could take focus from the reader's next step.
-    flushSync(() => {
-      setClosed(show ? null : key)
-      if (key !== topic) choose(key)
-    })
-    const card = deck.current?.querySelector<HTMLElement>('[data-topic="' + key + '"]')
-    card?.querySelector<HTMLElement>(show ? '.flashTitle' : '.flashFront')?.focus({ preventScroll: true })
-    card?.scrollIntoView({ block: 'nearest', inline: 'center', behavior: glide() })
-  }
+  const { answer, advice, link } = finding
   return (
-    <section id="reviewDetails" tabIndex={-1} className="card guidance" aria-label="Review questions">
-      <div className="guideHead">
-        <h2>
-          <MessagesSquare />
-          Review questions
-        </h2>
-        <div className="topicDecks" role="group" aria-label="Question decks">
-          {topicDecks.map(([name, list]) => (
-            <button key={name} aria-pressed={name === label} onClick={() => {
-              if (name === label) return
-              setClosed(null)
-              choose(list[0])
-            }}>{name}</button>
-          ))}
+    <section className="briefFocus" aria-label="Brief focus">
+      <details>
+        <summary id="briefFocus">
+          <ClipboardList size={17} aria-hidden="true" />
+          Brief focus
+          <b>{topics[topic]}</b>
+          <ChevronDown size={17} aria-hidden="true" />
+        </summary>
+        <div className="finding">
+          <label>
+            All selected games
+            <select aria-label="Brief topic" value={topic} onChange={e => choose(e.target.value as Topic)}>
+              {topicGroups.map(([name, keys]) => (
+                <optgroup key={name} label={name}>
+                  {keys.map(key => <option key={key} value={key}>{topics[key]}</option>)}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+          <div aria-live="polite" aria-atomic="true"><strong key={topic}>{answer}</strong></div>
+          <div className="findingLinks">
+            <Detail className="reviewTip" detail={<><b>{topics[topic]}</b><span>{advice}</span></>}>
+              <Info size={16} aria-hidden="true" />Review tip
+            </Detail>
+            {link && <button className="matches" onClick={() => open(link)}>
+              {link.label}<ArrowUpRight size={16} aria-hidden="true" />
+            </button>}
+          </div>
         </div>
-      </div>
-      <div className="topics" ref={deck} key={label}>
-        {cards.map((key, i) => {
-          const shown = key === topic && closed !== key
-          const { answer, advice, link } = findings[key]
-          return (
-            <article key={key} className="flashcard" data-topic={key} data-open={shown || undefined}
-              style={{ '--i': i } as CSSProperties}>
-              <div className="flashTurn">
-                <button className="flashFront" aria-expanded={shown} inert={shown} onClick={() => turn(key, true)}>
-                  <span>{topics[key]}</span>
-                  <RotateCw aria-hidden="true" />
-                </button>
-                <div className={shown ? 'flashBack finding' : 'flashBack'} inert={!shown}>
-                  <button className="flashTitle" aria-expanded={shown} aria-describedby={id + key}
-                    onClick={() => turn(key, false)}>
-                    <span>{topics[key]}</span>
-                    <RotateCw aria-hidden="true" />
-                  </button>
-                  <div id={id + key}>
-                    <strong>{answer}</strong>
-                    <p>{advice}</p>
-                  </div>
-                  {link && <button className="matches" onClick={() => open(link)}>{link.label}</button>}
-                </div>
-              </div>
-            </article>
-          )
-        })}
-      </div>
+      </details>
     </section>
   )
 }

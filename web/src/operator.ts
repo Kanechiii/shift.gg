@@ -30,15 +30,15 @@ export type OperatorUse = {
 
 export const bandLabels = ['Under 20 s', '20 to <40 s', '40 s or more']
 const windows = ['in the first 20 s', 'from 20 s to under 40 s', 'at 40 s or later']
-const band = (second: number) => Math.min(Math.floor(second / 20), 2)
+export const operatorBand = (second: number) => Math.min(Math.floor(second / 20), 2)
 const rowsOf = (shots: OperatorShot[]) => uniq(shots.map((s) => s.row))
 const roundCount = (n: number) => n + (n === 1 ? ' round' : ' rounds')
 const minimumRounds = 10
-const majority = (shots: OperatorShot[]) => mainBand(shots.map((shot) => band(shot.second)), windows)
+const majority = (shots: OperatorShot[]) => mainBand(shots.map((shot) => operatorBand(shot.second)), windows)
 
 export function timeGroups(shots: OperatorShot[]) {
   return bandLabels.map((label, i) => {
-    const some = shots.filter((shot) => band(shot.second) === i)
+    const some = shots.filter((shot) => operatorBand(shot.second) === i)
     return { label, rows: rowsOf(some), count: some.length }
   })
 }
@@ -122,7 +122,7 @@ export function insideRows(use: OperatorUse) {
 // A repeated spot has its own clock. Otherwise include every timed elimination, even unlocated ones.
 function timing(use: OperatorUse) {
   const shots = use.repeats ? use.located.filter((shot) => shot.inside) : use.shots
-  const counts = bandLabels.map((_, i) => shots.filter((shot) => band(shot.second) === i).length)
+  const counts = bandLabels.map((_, i) => shots.filter((shot) => operatorBand(shot.second) === i).length)
   const top = Math.max(...counts)
   const leaders = counts.flatMap((count, i) => count && count === top ? [i] : [])
   return { shots, top, leaders }
@@ -130,7 +130,7 @@ function timing(use: OperatorUse) {
 
 export function tiedRows(use: OperatorUse) {
   const { shots, leaders } = timing(use)
-  return leaders.length > 1 ? rowsOf(shots.filter((shot) => leaders.includes(band(shot.second)))) : []
+  return leaders.length > 1 ? rowsOf(shots.filter((shot) => leaders.includes(operatorBand(shot.second)))) : []
 }
 
 function headline(use: OperatorUse, local: boolean) {
@@ -158,7 +158,7 @@ function timeLine(use: OperatorUse) {
   if (use.shots.length === 1) {
     const time = use.shots[0].second
     const shown = Number(time.toFixed(3))
-    return `${band(time) === band(shown) ? '' : '<'}${shown} s after buying ended.`
+    return `${operatorBand(time) === operatorBand(shown) ? '' : '<'}${shown} s after buying ended.`
   }
   const { shots, top, leaders } = timing(use)
   if (leaders.length > 1) {
@@ -170,19 +170,25 @@ function timeLine(use: OperatorUse) {
   return `${top} of ${scope}${shots.length} came ${windows[leaders[0]]} after buying ended.`
 }
 
-export function operatorFinding(use: OperatorUse, local: boolean): { headline: string; timing: string } {
-  const parts = [timeLine(use)]
+export function operatorFinding(use: OperatorUse, local: boolean) {
+  const clock = timeLine(use)
+  let sample = ''
+  let coverage = ''
+  const warnings: string[] = []
   const n = use.shots.length
   if (n) {
     const rounds = rowsOf(use.shots).length
     const spot = use.center ? `, ${roundCount(insideRows(use).length)} at this spot` : ''
-    parts.push(use.readable === 1 ? 'Only 1 readable round.' : `${rounds} of ${use.readable} readable rounds had an elimination${spot}.`)
-    if (use.located.length > 1 && use.located.length < n) parts.push(`${n - use.located.length} of ${n} without a position.`)
-    if (rounds < minimumRounds) parts.push('Small sample.')
-    else if (use.small && use.located.length) parts.push('Small position sample.')
+    sample = use.readable === 1 ? 'Only 1 readable round' : `${rounds} of ${use.readable} readable rounds`
+    coverage = use.readable === 1 ? sample + '.' : sample + ' had an elimination' + spot + '.'
+    if (use.located.length > 1 && use.located.length < n) warnings.push(`${n - use.located.length} of ${n} without a position.`)
+    if (rounds < minimumRounds) warnings.push('Small sample.')
+    else if (use.small && use.located.length) warnings.push('Small position sample.')
   }
-  if (use.unread) parts.push(`${roundCount(use.unread)} without readable weapon data.`)
-  return { headline: headline(use, local), timing: parts.filter(Boolean).join(' ') }
+  if (use.unread) warnings.push(`${roundCount(use.unread)} without readable weapon data.`)
+  // The printed brief and on-screen badges use the same counts, including unknowns.
+  const timing = [clock, coverage, ...warnings].filter(Boolean).join(' ')
+  return { headline: headline(use, local), timing, clock, sample, coverage, warnings }
 }
 
 // Position, time and buy-end possession each have their own supporting sample.

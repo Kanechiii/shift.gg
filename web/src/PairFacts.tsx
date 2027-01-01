@@ -34,7 +34,7 @@ export function PairFacts({ pair, local }: { pair: [Evidence, Evidence]; local: 
       <div className="pairDelta" aria-live="polite" aria-atomic="true">
         <strong>{stats.timing}</strong>
         <strong>{stats.separation}</strong>
-        <span>Straight-line distance between cast origins. This does not measure a route.</span>
+        <span>Straight-line distance between cast origins. No route recorded.</span>
       </div>
       <table aria-label="First casts and team results">
         <thead><tr><th scope="col">Evidence</th><th scope="col">Round A</th><th scope="col">Round B</th></tr></thead>

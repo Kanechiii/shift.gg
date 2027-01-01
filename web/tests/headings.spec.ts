@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 const titles = [
   ['Team', '.history h2', 'Game history'],
   ['Habits', '.habitList h2', 'Most repeated spots'],
-  ['Utility', '.guideHead h2', 'Review questions'],
+  ['Utility', '#tacticalLinks', 'Tactical connections'],
   ['Operator', '.opIntro h2', 'Possession by map'],
   ['Compare', '#pairReview', 'Round comparison'],
 ] as const

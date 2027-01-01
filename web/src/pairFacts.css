@@ -1,7 +1,7 @@
 .pairFacts {
   margin-top: var(--sg-space-3);
   color: var(--sg-text);
-  font-size: var(--sg-type-evidence);
+  font-size: var(--sg-type-body);
   line-height: var(--sg-leading-body);
   font-variant-numeric: tabular-nums;
   overflow-wrap: anywhere;

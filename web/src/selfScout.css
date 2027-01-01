@@ -5,41 +5,52 @@
 }
 .selfScout h3 { margin: 0; font-size: var(--sg-type-heading); }
 .selfScout .scoutWarning { color: var(--sg-warning); font-weight: 600; }
-.selfScout details { margin-top: 6px; }
-.selfScout summary, .selfScout button {
+.connections :is(.selfScout, .scoutEmpty) p, .selfScout button { font-size: var(--sg-type-body); }
+.selfScout button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-align: left;
+  min-width: 0;
   font-weight: 600;
-  font-size: var(--sg-type-evidence);
   color: var(--sg-interactive);
   min-height: 38px;
   padding: 5px;
   border-radius: var(--sg-radius-compact);
-  background: transparent;
-  cursor: pointer;
 }
-.selfScout summary { padding-block: 10px; }
-.selfScout button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  text-align: left;
-  min-width: 0;
-}
-.selfScout button:hover:not(:disabled), .selfScout summary:hover {
+.selfScout button:where(:hover:not(:disabled, [aria-pressed=true])) {
   background: var(--sg-surface-1);
   box-shadow: inset 0 0 0 1px var(--sg-border-control);
 }
-.scoutCompare { gap: 8px; margin-block: 12px; }
+.selfScout > div:first-child h3 { min-height: 38px; }
+.scoutCompare { gap: 8px; margin-block: 6px; }
 .scoutCompare > div {
   display: grid;
+  grid-template-rows: 1fr auto;
   padding: 12px;
   border-radius: var(--sg-radius-control);
   background: var(--sg-surface-2);
   border: 1px solid var(--sg-border-deco);
-  font-size: var(--sg-type-evidence);
 }
-.scoutCompare strong { font-size: var(--sg-type-value); line-height: 1.3; }
-.scoutCompare span { margin-bottom: 6px; color: var(--sg-text-secondary); }
-.scoutGames { display: grid; gap: 4px; margin-block: 10px; }
+.scoutCompare button { justify-content: flex-start; padding: 8px; }
+.scoutCompare button:first-child { flex-direction: column; gap: 0; align-items: flex-start; }
+.scoutCompare button:disabled { color: var(--sg-text-secondary); opacity: 1; }
+.scoutCompare strong { font-size: var(--sg-type-value); line-height: 1.3; color: var(--sg-text); }
+.scoutCompare span { display: flex; align-items: center; gap: 6px; width: 100%; }
+.scoutCompare span:last-child { font-weight: 500; color: var(--sg-text-secondary); }
+.scoutCompare svg { margin-left: auto; }
+.scoutHeader, .scoutSummary, .scoutChange {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.scoutHeader, .scoutSummary { justify-content: space-between; }
+.scoutChange { text-wrap: balance; }
+.scoutChange strong { padding: 3px 8px; border-radius: var(--sg-radius-compact); background: var(--sg-surface-2); }
+.scoutSummary { color: var(--sg-text-secondary); }
+.scoutSummary b, .scoutChange strong { color: var(--sg-text); }
+.scoutGames { display: grid; gap: 4px; margin-block: 6px; }
 .scoutGames button {
   display: grid;
   grid-template-columns: 6em minmax(0, 1fr) 4em;
@@ -60,11 +71,11 @@
 .scoutKey { flex: 0 0 8px; }
 @media (max-width: 900px) {
   .selfScout { grid-template-columns: minmax(0, 1fr); }
-  .selfScout button, .selfScout summary { min-height: 44px; }
+  .selfScout button { min-height: 44px; }
 }
 @media (max-width: 420px) {
-  .scoutCompare > div { padding: 7px; }
-  .scoutCompare button { gap: 4px; padding-inline: 0; }
-  .scoutGames button { grid-template-columns: 5em minmax(0, 1fr) 3.5em; gap: 4px; padding-inline: 6px; }
+  .scoutCompare > div { padding: 3px; }
+  .scoutCompare button { gap: 4px; padding-inline: 2px; }
+  .scoutGames button { grid-template-columns: 4.5em minmax(0, 1fr) 4em; gap: 4px; padding-inline: 6px; }
   .scoutRounds { gap: 2px; }
 }

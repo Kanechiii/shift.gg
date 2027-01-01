@@ -20,6 +20,7 @@ test('quick navigation finds the current evidence without clearing the period or
   await expect(page.getByLabel('Mark round').first()).toBeChecked()
   await trigger(page).click()
   await search(page).fill('brief')
+  await expect(panel(page).getByRole('option', { selected: true })).toHaveText('Review brief')
   await page.keyboard.press('Enter')
   await expect(page.getByRole('dialog', { name: 'Review brief' })).toBeVisible()
   await expect(page.getByRole('dialog').getByTestId('marked-round')).toHaveCount(1)
@@ -194,7 +195,10 @@ test('shortcuts reveal self-scouting, practice and comparison without changing t
   await expect(page.getByLabel('Connection area')).toHaveValue('Site A')
   await expect(page.getByRole('button', { name: 'Earlier timeline' })).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByRole('button', { name: 'Previous linked rounds' })).toBeEnabled()
+  await page.locator('#practicePlan').click()
+  await expect(page.getByRole('button', { name: 'Open practice pair' })).toBeHidden()
   await jump('practice plan')
+  await expect(page.getByRole('button', { name: 'Open practice pair' })).toBeVisible()
   await expect(page.locator('#practicePlan')).toBeFocused()
   await jump('round comparison')
   await expect(page.locator('#pairReview')).toBeFocused()
@@ -244,4 +248,20 @@ test('a jump to the Operator matrix keeps its filters, with no utility-only dest
   await expect(toggle).toHaveAttribute('aria-expanded', 'true')
   await expect(agent).toHaveValue('Vesper')
   await expect(inventory).toHaveValue('with')
+})
+
+test('opening a phone section admits the next Tab while the animation is running', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.emulateMedia({ reducedMotion: 'no-preference' })
+  await page.goto('/')
+  for (const [summary, control] of [
+    ['#practicePlan', '.practiceRounds .pairTiming'],
+    ['.periodCompare > summary', '.trendDetails > summary'],
+    ['#briefFocus', '[aria-label="Brief topic"]'],
+  ]) {
+    await page.locator(summary).focus()
+    await page.keyboard.press('Enter')
+    await page.keyboard.press('Tab')
+    await expect(page.locator(control)).toBeFocused()
+  }
 })

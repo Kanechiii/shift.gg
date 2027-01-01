@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
-import { ask } from './ask'
-import { topics } from '../src/questions'
+import { selectFocus } from './ask'
+import { topics, type Topic } from '../src/questions'
 
 test('the latest game opens exactly its latest evidence and respects manual and single game limits', async ({
   page,
@@ -39,7 +39,7 @@ test('period consistency stays fixed while inspecting a layer and leaves manual 
   await expect(trend).toContainText('Median distance')
   const distance = /Earlier .*placed.*2\.7 m.*Latest .*25\.0 m/
   await expect(trend).toContainText(distance)
-  await ask(page, 'How consistent were casts?')
+  await selectFocus(page, 'consistency')
   await expect(page.locator('.finding')).toContainText(distance)
   await expect(page.getByTestId('print')).toContainText(distance)
   const text = await trend.innerText()
@@ -60,6 +60,9 @@ test('Operator loadout groups link to all contributing rounds and clear with the
   await page.getByRole('button', { name: 'Operator', exact: true }).click()
   const bands = page.getByRole('region', { name: 'Team loadout' })
   await expect(bands).toContainText('13,800')
+  await bands.getByRole('button', { name: /Median 13,800/ }).hover()
+  await expect(page.getByRole('tooltip')).toContainText('equipped items')
+  await page.keyboard.press('Escape')
   const lower = bands.getByRole('button', { name: /Below median/ })
   const upper = bands.getByRole('button', { name: /At or above median/ })
   await expect(lower).toContainText('12 of 21')
@@ -85,21 +88,21 @@ test('Operator loadout groups link to all contributing rounds and clear with the
   await expect(n).toHaveText('44 rounds')
 })
 
-test('coaching questions open exact denominators, clear stale filters and make no network requests', async ({
+test('brief topics open exact denominators, clear stale filters and make no network requests', async ({
   page,
 }) => {
   await page.goto('/')
   const requests: string[] = []
   page.on('request', (r) => requests.push(r.url()))
-  const q = page.getByRole('region', { name: 'Review questions' })
+  const q = page.getByRole('region', { name: 'Brief focus' })
   await page.getByRole('button', { name: 'Earlier games, 30 casts' }).click()
   await page.getByLabel('Inventory', { exact: true }).selectOption('unknown')
   for (const [topic, label, count] of [
-    ['Could one cast change it?', 'Check latest casts', 10],
-    ['How consistent were casts?', 'Check reliable casts', 40],
-    ['How did loadouts compare?', 'Check known inventory', 42],
+    ['sensitivity', 'Check latest casts', 10],
+    ['consistency', 'Check reliable casts', 40],
+    ['loadout', 'Check known inventory', 42],
   ] as const) {
-    await ask(page, topic)
+    await selectFocus(page, topic)
     await q.getByRole('button', { name: label }).press('Enter')
     await expect(page.getByTestId('evidence-count')).toHaveText(count + ' rounds')
     await expect(page.getByLabel('Inventory', { exact: true })).toHaveValue('All')
@@ -116,16 +119,16 @@ test('coaches can trace the supporting and contrary casts on a narrow screen wit
   await page.goto('/')
   const requests: string[] = []
   page.on('request', (r) => requests.push(r.url()))
-  const q = page.getByRole('region', { name: 'Review questions' })
+  const q = page.getByRole('region', { name: 'Brief focus' })
   const count = page.getByTestId('evidence-count')
   await page.getByRole('button', { name: 'Latest game, 10 casts' }).click()
   await page.getByLabel('Inventory', { exact: true }).selectOption('unknown')
   for (const [topic, summary, action, total] of [
-    ['How strong is the evidence?', '4 of 4 games', 'Check coverage', 40],
-    ['Across other matches?', '3 higher, 0 tied, 0 lower', 'Check other matches', 30],
-    ['What challenges the change?', '9 of 30 earlier', 'Review counterexamples', 12],
+    ['confidence', '4 of 4 games', 'Check coverage', 40],
+    ['matches', '3 higher, 0 tied, 0 lower', 'Check other matches', 30],
+    ['counter', '9 of 30 earlier', 'Review counterexamples', 12],
   ] as const) {
-    await ask(page, topic)
+    await selectFocus(page, topic)
     await expect(q).toContainText(summary)
     await q.getByRole('button', { name: action }).press('Enter')
     await expect(count).toHaveText(total + ' rounds')
@@ -140,8 +143,8 @@ test('coaches can trace the supporting and contrary casts on a narrow screen wit
 
 test('ranked examples preserve pair order and all automatic advice clears on a manual area', async ({ page }) => {
   await page.goto('/')
-  const q = page.getByRole('region', { name: 'Review questions' })
-  await ask(page, 'What should we practise first?')
+  const q = page.getByRole('region', { name: 'Brief focus' })
+  await selectFocus(page, 'priority')
   await q.getByRole('button', { name: 'Open ranked pairs' }).click()
   const rows = page.locator('.roundCard')
   await expect(rows).toHaveCount(6)
@@ -149,8 +152,8 @@ test('ranked examples preserve pair order and all automatic advice clears on a m
   await expect(page.getByTestId('print')).toContainText('2026-11-02 R4')
   await page.locator('svg.arena g[aria-label]').first().press('Enter')
   await expect(page.getByRole('button', { name: 'Clear evidence group' })).toHaveCount(0)
-  for (const topic of ['What challenges the change?', 'Across other matches?', 'How strong is the evidence?', 'What should we practise first?']) {
-    await ask(page, topic)
+  for (const topic of ['counter', 'matches', 'confidence', 'priority'] as const) {
+    await selectFocus(page, topic)
     await expect(q.locator('.finding')).toContainText('exploratory')
     await expect(q.locator('.finding .matches')).toHaveCount(0)
     await expect(page.getByTestId('print')).not.toContainText('2026-11-02 R4')
@@ -159,7 +162,7 @@ test('ranked examples preserve pair order and all automatic advice clears on a m
 
 test('practice opens a time-matched pair without changing coach marks or drafts', async ({ page }) => {
   await page.goto('/')
-  const practice = page.getByRole('region', { name: 'Practice topic' })
+  const practice = page.getByRole('region', { name: 'Practice plan' })
   await expect(practice).toContainText('Nov 2')
   await expect(practice).toContainText('Nov 16')
   await page.getByLabel('Mark round').first().check()
@@ -188,7 +191,7 @@ test('the brief states one finding, then the rounds to watch and the note, on a 
   page,
 }) => {
   await page.goto('/')
-  await ask(page, 'Could one cast change it?')
+  await selectFocus(page, 'sensitivity')
   await page.getByRole('button', { name: 'Pair examples' }).click()
   const note = 'Ask the team to recall the two calls independently.'
   await page.getByLabel('Coach note').fill(note)
@@ -248,14 +251,14 @@ test('an unsettled comparison says so in plain words on the brief', async ({ pag
 test('brief drops suggested practice and automatic comparisons for a manual area', async ({ page }) => {
   await page.goto('/')
   await page.locator('svg.arena g[aria-label]').first().press('Enter')
-  await ask(page, 'How consistent were casts?')
+  await selectFocus(page, 'consistency')
   const paper = page.getByTestId('print')
   await expect(paper).toContainText('Exploratory selection', { timeout: 1500 })
   await expect(paper).not.toContainText(/Suggested|Median distance|usual area|used (less|more) often|\(latest\)/i)
   await expect(paper).toContainText('Casts inside the manual area')
 })
 
-test('every fictional coaching question fits with the marked pair and disclaimer on A4', async ({ page }) => {
+test('every fictional brief topic fits with the marked pair and disclaimer on A4', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Pair examples' }).click()
   const note = 'Confirm who called the change before the next team review.'
@@ -263,8 +266,9 @@ test('every fictional coaching question fits with the marked pair and disclaimer
   await page.keyboard.press('Escape')
   const paper = page.getByTestId('print')
   expect(Object.keys(topics)).toHaveLength(12)
-  for (const topic of Object.values(topics)) {
-    await ask(page, topic)
+  for (const key of Object.keys(topics) as Topic[]) {
+    const topic = topics[key]
+    await selectFocus(page, key)
     await page.emulateMedia({ media: 'print' })
     await expect(paper.getByRole('heading', { name: topic === topics.area ? 'What to check' : topic, exact: true })).toBeVisible()
     await expect(paper).toContainText(note)
@@ -281,8 +285,8 @@ test('tied timing leaders open both bands and clear the previous evidence filter
   await page.getByLabel('Side', { exact: true }).selectOption('attacker')
   await page.getByLabel('Ability', { exact: true }).selectOption({ label: 'Orbit (Smoke)' })
   await page.getByLabel('Inventory', { exact: true }).selectOption('unknown')
-  const q = page.getByRole('region', { name: 'Review questions' })
-  await ask(page, 'When were casts recorded?')
+  const q = page.getByRole('region', { name: 'Brief focus' })
+  await selectFocus(page, 'timing')
   await expect(q).toContainText('tied at 12 of 24')
   await q.getByRole('button', { name: 'Review timing' }).press('Enter')
   await expect(page.getByTestId('evidence-count')).toHaveText('24 rounds')
@@ -331,23 +335,23 @@ test('return to saved selection survives multiple empty selections and targets t
   await expect(page.getByLabel('Coach note')).toHaveValue('More recent note')
 })
 
-test('Compare starts with inventory evidence on phones and keeps its own question', async ({ page }) => {
+test('Compare starts with inventory evidence on phones and keeps its own brief focus', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto('/')
   const view = (name: string) => page.getByRole('button', { name, exact: true }).click()
-  const guidance = page.getByRole('region', { name: 'Review questions' })
+  const guidance = page.getByRole('region', { name: 'Brief focus' })
   await view('Compare')
-  const card = guidance.locator('.finding')
-  await expect(card).toContainText(topics.inventory)
-  await guidance.scrollIntoViewIfNeeded()
-  await expect(card).toBeInViewport({ ratio: 0.7 })
-  await card.getByRole('button', { name: 'Review possession' }).click()
+  const summary = guidance.locator('summary')
+  await expect(summary).toContainText(topics.inventory)
+  await summary.click()
+  await expect(guidance.locator('.finding')).toBeInViewport({ ratio: 0.7 })
+  await guidance.getByRole('button', { name: 'Review possession' }).click()
   await expect(page.getByTestId('evidence-count')).toHaveText('38 rounds')
-  await ask(page, topics.timing)
+  await selectFocus(page, 'timing')
   await view('Utility')
-  await expect(card).toContainText(topics.area)
+  await expect(summary).toContainText(topics.area)
   await view('Compare')
-  await expect(card).toContainText(topics.timing)
+  await expect(summary).toContainText(topics.timing)
   await expect(page.getByTestId('print')).toContainText(topics.timing)
 })
 
@@ -355,6 +359,9 @@ test('practice plan separates supporting casts from exceptions and suppresses ma
   await page.goto('/')
   const plan = page.getByRole('region', { name: 'Practice plan', exact: true })
   await expect(plan).toBeVisible()
+  await plan.getByRole('button', { name: 'Closest casts' }).focus()
+  await expect(page.getByRole('tooltip')).toContainText('Within two seconds')
+  await page.keyboard.press('Escape')
   const count = page.getByTestId('evidence-count')
   for (const [name, n] of [
     ['Earlier, 21 of 30 inside', 21], ['Latest, 7 of 10 outside', 7],

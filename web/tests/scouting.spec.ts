@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test'
 import { finishReflow } from './reflow'
-import { ask } from './ask'
+import { selectFocus } from './ask'
 
 test.beforeEach(async ({ page }) => {
   await page.goto('/')
@@ -59,19 +59,20 @@ test('Operator results and per-game history lead back to the correct evidence', 
   await expect(page.getByTestId('evidence-count')).toHaveText('44 rounds')
 })
 
-test('coach questions change with the evidence and never send a request', async ({ page }) => {
+test('brief topics change with the evidence and never send a request', async ({ page }) => {
   const outbound: string[] = []
   page.on('request', (r) => outbound.push(r.url()))
-  const q = page.getByRole('region', { name: 'Review questions' })
+  const q = page.getByRole('region', { name: 'Brief focus' })
+  await selectFocus(page, 'area')
   await expect(q).toContainText('21 of 30')
   await q.getByRole('button', { name: 'Review exceptions' }).click()
   await expect(page.getByTestId('evidence-count')).toHaveText('7 rounds')
   await expect(page.getByLabel('Evidence type')).toHaveValue('Elsewhere')
-  await ask(page, 'When were casts recorded?')
+  await selectFocus(page, 'timing')
   await expect(q).toContainText('24 of 40')
   await q.getByRole('button', { name: 'Review timing' }).click()
   await expect(page.getByTestId('evidence-count')).toHaveText('24 rounds')
-  await ask(page, 'How did the groups compare?')
+  await selectFocus(page, 'inventory')
   await q.getByRole('button', { name: 'Review possession' }).click()
   const inventory = page.getByLabel('Inventory', { exact: true })
   await expect(inventory).toHaveValue('All')
@@ -80,7 +81,7 @@ test('coach questions change with the evidence and never send a request', async 
   await expect(page.getByTestId('evidence-count')).toHaveText('13 rounds')
   await inventory.selectOption('without')
   await expect(page.getByTestId('evidence-count')).toHaveText('25 rounds')
-  await ask(page, 'What is missing?')
+  await selectFocus(page, 'quality')
   await q.getByRole('button', { name: 'Review gaps' }).click()
   await expect(page.getByTestId('evidence-count')).toHaveText('4 rounds')
   await page.getByRole('button', { name: '4 matches' }).click()
@@ -93,10 +94,10 @@ test('coach questions change with the evidence and never send a request', async 
   expect(outbound).toEqual([])
 })
 
-test('the brief carries the finding, chosen question, evidence, cautions and the coach note to paper', async ({
+test('the brief carries the finding, chosen topic, evidence, cautions and the coach note to paper', async ({
   page,
 }) => {
-  await ask(page, 'When were casts recorded?')
+  await selectFocus(page, 'timing')
   await page.getByRole('button', { name: 'Pair examples' }).click()
   const modal = page.getByRole('dialog')
   const paper = page.getByTestId('print')
@@ -104,7 +105,7 @@ test('the brief carries the finding, chosen question, evidence, cautions and the
   for (const text of [
     'Meridian Defense, Vesper Tripwire',
     '40 of 44 rounds have a located cast',
-    'When were casts recorded?',
+    'Cast timing',
     '24 of 40 qualifying casts',
     'Positions are estimates. Counts cannot establish cause.',
   ]) {
@@ -122,7 +123,7 @@ test('the brief carries the finding, chosen question, evidence, cautions and the
   await page.keyboard.press('Escape')
   await page.getByLabel('Map', { exact: true }).selectOption('Forge')
   await expect(paper).not.toContainText('Review the two examples independently.')
-  await expect(paper).not.toContainText('When were casts recorded?')
+  await expect(paper).not.toContainText('Cast timing')
   await expect(paper.getByTestId('marked-round')).toHaveCount(0)
 })
 
@@ -146,9 +147,9 @@ test('review shortcuts keep filters and focus across all three detail views', as
     await page.getByRole('button', { name: view, exact: true }).click()
     await expect(page.getByRole('heading', { level: 1 })).toBeInViewport()
     const jump = page.getByRole('group', { name: 'Jump to section' })
-    const section = view === 'Operator' ? 'Possession results' : 'Review questions'
     await jump.getByRole('button').first().press('Enter')
-    await expect(page.getByRole('region', { name: section })).toBeFocused()
+    await expect(page.locator(view === 'Operator' ? '#reviewDetails' : '#briefFocus')).toBeFocused()
+    if (view !== 'Operator') await expect(page.getByLabel('Brief topic')).toBeVisible()
     await page.getByLabel('Inventory', { exact: true }).selectOption('with')
     await jump.getByRole('button', { name: /Evidence/ }).press('Enter')
     await expect(page.getByRole('heading', { name: /Round evidence/ })).toBeFocused()

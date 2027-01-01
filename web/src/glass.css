@@ -447,16 +447,18 @@ main.frame .card.mapCard { background: var(--sg-surface-1); }
   .frame :is(.bars, .inventoryBars, .gridrow) button:active:enabled,
   .frame .loadoutRow:active { transform: scale(.98); }
   @supports (interpolate-size: allow-keywords) and selector(details::details-content) {
-    .frame :is(.historyGame, .trendDetails, .periodCompare)::details-content {
+    :is(.frame .historyGame, .frame .trendDetails, .frame .periodCompare, .reviewGuide details, .frame .rehearsal details, .frame .fold)::details-content {
       interpolate-size: allow-keywords;
       height: 0;
       opacity: 0;
       overflow: clip;
       transition: height 250ms var(--sg-ease-glide), opacity 190ms ease, content-visibility 250ms allow-discrete;
     }
-    .frame :is(.historyGame, .trendDetails, .periodCompare)[open]::details-content {
+    :is(.frame .historyGame, .frame .trendDetails, .frame .periodCompare, .reviewGuide details, .frame .rehearsal details, .frame .fold)[open]::details-content {
       height: auto;
       opacity: 1;
+      /* Allow Tab into the first control as soon as the panel opens. */
+      transition-property: height, opacity;
     }
   }
 }

@@ -8,8 +8,8 @@ export const glide = (): ScrollBehavior => (stillMotion() ? 'auto' : 'smooth')
 // even during an interrupted transform. Read every position before starting any writes.
 const groups = [
   '.scope', '.toolbar > .select', '.reset', '.lineups', '.jumpLinks',
-  '.mapCard', '.insight', '.teamTotals', '.winChart', '.history', '.op', '.group', '.flowButtons', '.practiceTopic',
-  '.topics', '.gameStrip', '.roundPane',
+  '.mapCard', '.insight', '.teamTotals', '.winChart', '.history', '.op', '.group', '.flowButtons', '.rehearsal',
+  '.briefFocus', '.gameStrip', '.roundPane',
 ].join(',')
 type Position = { left: number; top: number; width: number; height: number }
 function position(el: HTMLElement): Position {

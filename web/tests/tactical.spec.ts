@@ -52,7 +52,7 @@ test('agent portraits share dense positions and preserve individual cast targets
   }
 })
 
-test('desktop controls flank the map, with one action per row and every question deck in view', async ({ page }) => {
+test('desktop controls flank the map, with one action per row and one brief focus', async ({ page }) => {
   await page.goto('/')
   const rail = page.locator('.toolbar')
   const map = page.locator('.mapCard')
@@ -70,7 +70,7 @@ test('desktop controls flank the map, with one action per row and every question
         !i || el.getBoundingClientRect().top >= buttons[i - 1].getBoundingClientRect().bottom - 1,
       ))).toBe(true)
     }
-    await expect(page.locator('.topicDecks button')).toHaveCount(3)
+    await expect(page.locator('.evidence #briefFocus')).toHaveCount(1)
   }
 })
 

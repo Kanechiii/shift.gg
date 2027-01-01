@@ -2,19 +2,28 @@
   margin-top: 16px;
   padding: 20px var(--sg-panel-inset);
 }
-.loadouts p {
-  font-size: 13px;
-  color: var(--muted);
-  margin: 6px 0 14px;
+.loadoutHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  font-size: var(--sg-type-body);
 }
-.loadouts p:last-child {
-  font-size: 12px;
-  margin: 12px 0 0;
+.loadoutBasis span + span {
+  padding-inline-start: 8px;
+  border-inline-start: 1px solid var(--sg-border-strong);
+  color: var(--sg-text-secondary);
+}
+.loadouts .thinRate {
+  color: var(--sg-warning-text);
+  font-weight: 600;
 }
 .loadoutRow {
   width: 100%;
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
+  align-items: start;
   gap: 12px;
   text-align: left;
   padding: 14px 18px;
@@ -31,7 +40,7 @@
 .loadoutRow small,
 .loadoutRate > span {
   display: block;
-  font-size: 12px;
+  font-size: var(--sg-type-body);
   color: var(--muted);
 }
 .loadoutName small {
@@ -40,7 +49,7 @@
   align-items: center;
 }
 .loadoutRate {
-  font-size: 13px;
+  font-size: var(--sg-type-body);
   color: var(--sg-text-secondary);
 }
 .loadoutRate strong {
@@ -52,6 +61,7 @@
   color: var(--aqua);
 }
 @media (max-width: 760px) {
+  .loadouts .loadoutBasis { min-height: 44px; }
   .loadouts {
     padding: 16px;
   }
@@ -73,69 +83,11 @@
     flex-wrap: wrap;
   }
   .loadoutName small,
-  .loadoutRate strong {
+  .rateNumbers {
     margin-left: auto;
   }
   .loadoutRate small:not(.srOnly) {
     width: 100%;
     text-align: right;
-  }
-}
-
-.practiceTopic {
-  display: grid;
-  grid-template-columns: minmax(215px, 1fr) minmax(365px, 1.25fr) auto;
-  gap: 20px;
-  align-items: center;
-  margin-top: 16px;
-  padding: 20px var(--sg-panel-inset);
-}
-.practiceTopic p,
-.practiceRounds {
-  color: var(--muted);
-  font-size: 13px;
-  margin-top: 5px;
-}
-.practiceRounds > div {
-  display: grid;
-  grid-template-columns: 48px 1fr auto;
-  align-items: center;
-  border-bottom: 1px solid var(--edge);
-  gap: 8px;
-  padding-bottom: 7px;
-  margin-bottom: 7px;
-}
-.practiceRounds strong {
-  font-weight: 560;
-  color: var(--text);
-}
-.practiceRounds small {
-  font-size: 12px;
-}
-.practiceRounds span:last-child {
-  display: flex;
-  gap: 6px;
-  align-items: center;
-}
-.practiceTopic button.matches {
-  margin: 0;
-  min-height: 40px;
-  justify-self: start;
-}
-@media (max-width: 1080px) {
-  .practiceTopic {
-    grid-template-columns: 1fr;
-    gap: 12px;
-    padding: 16px;
-  }
-}
-@media (max-width: 500px) {
-  .practiceRounds > div {
-    grid-template-columns: 1fr auto;
-    gap: 4px;
-  }
-  .practiceRounds strong {
-    grid-column: 1/-1;
-    grid-row: 2;
   }
 }

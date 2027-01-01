@@ -332,7 +332,7 @@ summary::marker { color: var(--aqua); }
   box-shadow: var(--sg-shadow-pop);
   color: var(--sg-text-secondary);
   background: var(--sg-surface-1);
-  font-size: var(--sg-type-evidence);
+  font-size: var(--sg-type-body);
   line-height: 1.5;
   font-variant-numeric: tabular-nums slashed-zero;
   overflow-wrap: anywhere;

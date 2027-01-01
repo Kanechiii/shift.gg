@@ -6,15 +6,33 @@ const tab = (page: Page, name: string) =>
 const settled = (page: Page) => page.evaluate(() => Promise.allSettled(
   document.getAnimations().filter((a) => a.timeline === document.timeline).map((a) => a.finished)))
 
-test('the Riot disclaimer closes every view and stays out of the top bar', async ({ page }) => {
+test('each view opens the Riot notice directly in the guide without a dashboard footer', async ({ page }) => {
   await page.goto('/')
-  await expect(page.locator('header')).not.toContainText('Riot')
-  for (const view of ['Team', 'Utility', 'Operator', 'Compare']) {
+  for (const view of ['Team', 'Habits', 'Utility', 'Operator', 'Compare']) {
     await tab(page, view).click()
-    const notice = page.locator('main footer')
-    await expect(notice).toContainText("shift.gg isn't endorsed by Riot Games")
-    await notice.scrollIntoViewIfNeeded()
-    await expect(notice).toBeInViewport()
+    await expect(page.locator('main footer')).toHaveCount(0)
+    const trigger = page.getByRole('button', { name: 'Review guide and Riot notice', exact: true })
+    await expect(trigger).toContainText('Riot notice')
+    await trigger.click()
+    const guide = page.getByRole('dialog')
+    const notice = guide.getByText(/shift.gg isn't endorsed by Riot Games/)
+    await expect(notice).toBeInViewport({ ratio: 1 })
+    await expect(guide.locator('details[open]')).toHaveCount(0)
+    await guide.getByText('Follow the evidence', { exact: true }).click()
+    await expect(guide.locator('details[open]')).toContainText('Brief focus')
+    await page.keyboard.press('Escape')
+    await expect(trigger).toBeFocused()
+  }
+})
+
+test('location and count help open their own guide entries', async ({ page }) => {
+  await page.goto('/')
+  for (const [button, topic] of [['How locations work', 'Cast locations'], ['How counts work', 'Cast counts']]) {
+    const trigger = page.getByRole('button', { name: button })
+    await trigger.click()
+    await expect(page.locator('dialog details[open] summary')).toHaveText(topic)
+    await page.keyboard.press('Escape')
+    await expect(trigger).toBeFocused()
   }
 })
 
@@ -60,19 +78,21 @@ test('reduced motion stops every animation, smooth scroll and scripted transitio
   await expect(page.locator('.lightPass')).toHaveCSS('animation-name', 'none')
 })
 
-test('all twelve questions sit in three decks of four', async ({ page }) => {
+test('round evidence holds the twelve brief topics in a single folded control', async ({ page }) => {
   for (const width of [1440, 1024, 820, 390, 320]) {
     await page.setViewportSize({ width, height: 860 })
     await page.goto('/')
-    const seen = new Set<string>()
-    for (const deck of await page.locator('.topicDecks button').all()) {
-      await deck.click()
-      await expect(deck).toBeInViewport({ ratio: 1 })
-      const cards = page.locator('.flashFront span')
-      await expect(cards).toHaveCount(4)
-      for (const name of await cards.allTextContents()) seen.add(name)
-    }
-    expect(seen.size, 'questions at ' + width).toBe(12)
+    await expect(page.locator('main')).not.toContainText('Review questions')
+    await expect(page.locator('.flashcard')).toHaveCount(0)
+    const focus = page.locator('.evidence .briefFocus')
+    await expect(focus.locator('.finding')).toBeHidden()
+    await focus.locator('summary').click()
+    const topics = focus.getByLabel('Brief topic')
+    await expect(topics).toBeInViewport({ ratio: 1 })
+    const labels = await topics.locator('option').allTextContents()
+    expect(new Set(labels).size).toBe(12)
+    expect(labels.join('')).not.toContain('?')
+    expect(await focus.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true)
   }
 })
 
@@ -141,7 +161,7 @@ test('phone controls have comfortable targets and longer sections start folded',
     for (const box of await page.locator(selector).evaluateAll((all) => all.map((el) => el.getBoundingClientRect().toJSON())))
       expect(box.height, selector).toBeGreaterThanOrEqual(43.5)
   }
-  for (const [name, action] of [['Cast timing', /^Under 10 s/], ['Practice topic', 'Open practice pair']] as const) {
+  for (const [name, action] of [['Cast timing', /^Under 10 s/], ['Practice plan', 'Open practice pair']] as const) {
     const section = page.getByRole('region', { name })
     const button = section.getByRole('button', { name: action })
     await expect(button).toBeHidden()

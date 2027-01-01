@@ -12,7 +12,7 @@ const names = Object.keys(views) as View[]
 const header = (page: Page) => page.locator('header')
 const tabs = (page: Page) => page.getByRole('navigation', { name: 'Review views' })
 const tab = (page: Page, name: View) => tabs(page).getByRole('button', { name, exact: true })
-const guide = (page: Page) => header(page).getByRole('button', { name: 'Review guide', exact: true })
+const guide = (page: Page) => header(page).getByRole('button', { name: 'Review guide and Riot notice', exact: true })
 const brief = (page: Page) => header(page).getByRole('button', { name: /^Review brief/ })
 
 async function show(page: Page, view: View) {
@@ -236,11 +236,11 @@ test('the first frame keeps the headline, finding and brief at full contrast', a
   await page.goto('/')
   // Freeze the opening frame without depending on processor speed or the display refresh rate.
   await page.addStyleTag({
-    content: '.metric, .flashcard, .roundCard, .reviewCover h1, dialog[open] { animation-play-state: paused !important }',
+    content: '.metric, .briefFocus, .roundCard, .reviewCover h1, dialog[open] { animation-play-state: paused !important }',
   })
   await show(page, 'Team')
   await show(page, 'Utility')
-  for (const selector of ['.reviewCover h1', '.metric', '.flashcard', '.roundCard']) {
+  for (const selector of ['.reviewCover h1', '.metric', '.briefFocus', '.roundCard']) {
     await expect(page.locator(selector).first()).toHaveCSS('opacity', '1')
   }
   await brief(page).click()

@@ -1,11 +1,12 @@
 import { useImperativeHandle, useMemo, useState, type Ref } from 'react'
-import { ChevronDown, GitCompareArrows, Network, ScanEye } from 'lucide-react'
+import { ChevronDown, ChevronRight, GitCompareArrows, Info, MapPin, Network, ScanEye, TriangleAlert } from 'lucide-react'
 import type { Evidence, Filters, Summary } from './analyze'
 import { connections, type Slice } from './connections'
 import { changeLabel, type Periods } from './periods'
 import { sideNames, title } from './Panels'
 import { usePlaces } from './places'
 import type { EvidenceGroup } from './scouting'
+import { Detail } from './Detail'
 import { LinkedRounds } from './LinkedRounds'
 import { linkedEvents, nearbyContrast } from './linkedEvents'
 import { SelfScout } from './SelfScout'
@@ -21,48 +22,67 @@ const inventory = ['with', 'without'] as const
 const time = { earlier: 'Earlier', latest: 'Latest', all: 'All games' } as const
 type Span = keyof typeof time
 
-function SplitChart({ area, span, slice, open }: {
-  area: string; span: Span; slice: Slice; open: Context['open']
+function SplitChart({ area, span, slice, current, open }: {
+  area: string; span: Span; slice: Slice; current: Span; open: (span: Span, group: EvidenceGroup) => void
 }) {
   const sample = slice.with.located.length
   const reference = slice.without.located.length
   const diff = sample && reference
     ? 100 * (slice.with.hits.length / sample - slice.without.hits.length / reference) : null
-  const link = (label: string, rows: Evidence[]) => () => open({ label: time[span] + ', ' + label, rows })
+  const link = (label: string, rows: Evidence[]) => () => open(span, { label: time[span] + ', ' + label, rows })
+  const count = (key: typeof inventory[number]) => {
+    const { hits, located } = slice[key]
+    return located.length ? hits.length + ' of ' + located.length : 'No sample'
+  }
   const unknown = slice.unknown.located
+  const small = Math.min(sample, reference) < 10
   return (
-    <section className="linkPeriod" role="group" aria-label={time[span] + ' split'}>
+    <section className="linkPeriod" role="group" aria-current={current === span} aria-label={time[span] + ' split'}>
       <div className="linkPeriodHead">
         <strong>{time[span]}</strong>
-        {diff === null ? <span>Incomplete split</span> : <b>{changeLabel(diff)}</b>}
+        <Detail className="linkGap" detail={<>
+          <b>{time[span]} at {area}</b>
+          <span>With Operator<strong>{count('with')}</strong></span>
+          <span>Without Operator<strong>{count('without')}</strong></span>
+          {diff === null ? 'Both groups need located casts to compare.' :
+            'First cast share with an Operator at buy end minus the share without, in percentage points.'}
+          {small && <span>Fewer than 10 casts in at least one group. Check other games before calling it a habit.</span>}
+        </>}>
+          {diff === null ? 'Incomplete split' : <b>{changeLabel(diff)}</b>}<Info size={15} aria-hidden="true" />
+        </Detail>
       </div>
       {inventory.map(key => {
         const { hits, located, misses } = slice[key]
         const label = key === 'with' ? 'With' : 'Without'
-        const fraction = hits.length + ' of ' + located.length
+        const fraction = count(key)
         const share = located.length ? Number((hits.length * 100 / located.length).toFixed(1)) + '%' : '—'
         return (
           <div className="linkSample" data-stock={key} key={key}>
+            <span className="linkRate">{label} Operator<strong>{share}</strong></span>
+            {/* Never draw a partial sample. Large sets keep their exact count and percentage. */}
+            {located.length > 0 && located.length <= 40 && (
+              <span className="castMarks" aria-hidden="true">
+                {located.map(row => <i key={row.round.key} data-in-area={hits.includes(row)} />)}
+              </span>
+            )}
             <button className="linkShare" disabled={!hits.length} onClick={link(label + ' Operator, ' + area, hits)}
               aria-label={label + ' inventory, ' + fraction + ' at ' + area}>
-              <span>{label}</span><strong>{share}</strong>
-              <span className="linkBar"><i style={{ width: located.length ? share : 0 }} /></span>
-              <b>{located.length ? fraction : 'No sample'}</b>
+              {fraction}<ChevronRight size={15} aria-hidden="true" />
             </button>
             <button className="linkOther" disabled={!misses.length} onClick={link(label + ' Operator, Outside ' + area, misses)}
               aria-label={label + ' inventory, ' + misses.length + ' elsewhere'}>
-              {misses.length} elsewhere
+              {misses.length} elsewhere<ChevronRight size={15} aria-hidden="true" />
             </button>
           </div>
         )
       })}
       <div className="linkCoverage">
-        {Math.min(sample, reference) < 10 && <b>Small sample (under 10 casts)</b>}
-        {unknown.length > 0 && <button onClick={link('Unknown inventory', unknown)}>
-          {unknown.length === 1 ? '1 unknown inventory' : unknown.length + ' unknown inventories'}
-        </button>}
+        {small && <b><TriangleAlert size={15} aria-hidden="true" />Small sample</b>}
         {!!slice.gaps.length && <button onClick={link('Origin gaps', slice.gaps)}>
           {slice.gaps.length} origin {slice.gaps.length === 1 ? 'gap' : 'gaps'}
+        </button>}
+        {unknown.length > 0 && <button onClick={link('Unknown inventory', unknown)}>
+          {unknown.length === 1 ? '1 unknown inventory' : unknown.length + ' unknown inventories'}
         </button>}
         {!!slice.excluded.length && <button onClick={link('Excluded', slice.excluded)}>{slice.excluded.length} excluded</button>}
       </div>
@@ -78,6 +98,10 @@ function Pairing({ s, f, local, periods, open, compare }: Context) {
   const area = areas.find(a => a.label === target) ?? areas[0]
   const span = !hasPeriods ? 'all' : prior ? 'earlier' : 'latest'
   const chosen = area?.[span]
+  function inspect(period: Span, group: EvidenceGroup) {
+    setPrior(period === 'earlier')
+    open(group)
+  }
   const timeline = useMemo(() => {
     if (!chosen) return linkedEvents([])
     const keys = new Set([...chosen.with.hits, ...chosen.without.hits, ...chosen.unknown.hits].map(e => e.round.key))
@@ -86,34 +110,39 @@ function Pairing({ s, f, local, periods, open, compare }: Context) {
   const example = useMemo(() => nearbyContrast(timeline.events, local), [timeline, local, places])
   if (needsArea) return <p className="linkCaveat">Select comparable games or name a location to compare cast origins.</p>
   if (!area || !chosen) return (
-    <p className="linkCaveat">No located first casts for this selection. Choose an observed ability or check round evidence for gaps.</p>
+    <p className="linkCaveat">No located first casts. Check round evidence for gaps.</p>
   )
   return (
     <div className="connectionBody">
       <div className="connectionStudy">
         <div className="linkHeadline">
-          <h3>Where did the first cast come from?</h3>
-          <label>Area
+          <h3>
+            <Detail className="castKey" detail={<>
+              <b>First casts by area</b>
+              <span>Each mark is a located first cast. Pins show this area and rings show other origins. Groups over 40 use totals only.</span>
+              <span>Inventory is measured at buy end. A cast can happen earlier.</span>
+              {areas.length > 1 && <span>Areas with both groups rank by the size of the latest gap.</span>}
+            </>}>First casts by area<Info size={16} aria-hidden="true" /></Detail>
+          </h3>
+          <label><MapPin size={17} aria-hidden="true" />
             <select aria-label="Connection area" value={area.label} onChange={e => setTarget(e.target.value)}>
               {areas.map(a => <option key={a.label}>{a.label}</option>)}
             </select>
           </label>
         </div>
-        <p>Share of located first casts at <b>{area.label}</b> with and without an Operator at buy end.
-          The gap is in percentage points (pp). Some casts happen before buy end.</p>
-        <div className="linkCharts">
-          {area.earlier && <SplitChart span="earlier" slice={area.earlier} area={area.label} open={open} />}
-          <SplitChart span={hasPeriods ? 'latest' : 'all'} slice={area.latest} area={area.label} open={open} />
+        <div className="linkCharts" key={area.label}>
+          {area.earlier && <SplitChart span="earlier" slice={area.earlier} area={area.label} current={span} open={inspect} />}
+          <SplitChart span={hasPeriods ? 'latest' : 'all'} slice={area.latest} area={area.label} current={span} open={inspect} />
         </div>
-        <p className="linkCaveat">
-          {areas.length > 1 && 'Areas with both groups rank by the size of the latest gap. '}
-          Check other games before treating a difference as a habit.
-        </p>
         {example && <div className="linkExample">
           <div>
             <strong>First casts {example.separation}</strong>
-            <p>{title(example.agent)} recorded the first Operator elimination for the team in both rounds,
-              {' '}{local ? 'near ' : 'at '}{example.places[0]} in one and {example.places[1]} in the other.</p>
+            <span>First Operator elimination by {title(example.agent)}</span>
+            <div className="linkedPlaces">
+              {example.pair.map(({ round }, index) => <span key={round.key}>
+                <b>R{round.number}</b> {local && 'near '}{example.places[index]}
+              </span>)}
+            </div>
           </div>
           <button onClick={() => compare(example.pair)}>
             <GitCompareArrows size={17} />Compare rounds {example.pair[0].round.number} and {example.pair[1].round.number}
@@ -122,8 +151,8 @@ function Pairing({ s, f, local, periods, open, compare }: Context) {
       </div>
       <div className="connectionTimeline">
         {hasPeriods && <div role="group" aria-label="Timeline period" className="connectionTabs">
-          <button aria-pressed={prior} onClick={() => setPrior(true)}>Earlier timeline</button>
-          <button aria-pressed={!prior} onClick={() => setPrior(false)}>Latest timeline</button>
+          <button aria-label="Earlier timeline" aria-pressed={prior} onClick={() => setPrior(true)}>Earlier</button>
+          <button aria-label="Latest timeline" aria-pressed={!prior} onClick={() => setPrior(false)}>Latest</button>
         </div>}
         <LinkedRounds key={JSON.stringify([span, area.label])} timeline={timeline} local={local} open={open} />
       </div>
@@ -142,9 +171,15 @@ export function TacticalLinks({ reveal, ...props }: Context & { reveal?: Ref<(se
   return (
     <section className="card connections" aria-labelledby="tacticalLinks">
       <div className="connectionHead">
-        <div>
+        <div className="connectionTitle">
           <h2 tabIndex={-1} id="tacticalLinks"><Network size={18} />Tactical connections</h2>
-          <p><b>{team}</b> on {title(f.map)} ({sideNames[f.side]}), {title(f.agent)} {title(f.ability)}. Patch {f.patch}.</p>
+          <Detail className="connectionScope" detail={<>
+            <b>{team} on {title(f.map)}</b>
+            <span>{sideNames[f.side]}<strong>Patch {f.patch}</strong></span>
+            <span>{title(f.agent)}<strong>{title(f.ability)}</strong></span>
+          </>}>
+            <strong>{team}</strong>{title(f.agent)} {title(f.ability)}<Info size={15} aria-hidden="true" />
+          </Detail>
         </div>
         <button className="ghost" aria-expanded={expanded} aria-controls="connectionsBody"
           aria-label={(expanded ? 'Collapse' : 'Expand') + ' connections'} onClick={() => setExpanded(!expanded)}>
@@ -160,9 +195,9 @@ export function TacticalLinks({ reveal, ...props }: Context & { reveal?: Ref<(se
         </div>
       </div>
       <div id="connectionsBody" hidden={!expanded}>
-        {/* Keep the chosen area, period and timeline page within this selection. */}
+        {/* Keep the timeline, area and selected radius when switching focus within one sample. */}
         <div hidden={self}><Pairing {...props} /></div>
-        {self && <SelfScout {...props} />}
+        <div hidden={!self}><SelfScout {...props} /></div>
       </div>
     </section>
   )

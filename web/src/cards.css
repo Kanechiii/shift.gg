@@ -217,9 +217,7 @@
 .opEvents li > span { color: var(--sg-text-secondary); font-weight: 500; }
 .opEvents dd, .opEvents + div dd { min-width: 0; overflow-wrap: anywhere; }
 
-/* Review questions. Three decks of four cards that turn over to show the answer. */
-.guidance { margin-top: 16px; padding: 18px var(--sg-panel-inset) 20px; }
-.guideHead { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 16px; margin-bottom: 14px; }
+/* Shared segmented controls for team habits. */
 .topicDecks { display: flex; gap: 4px; padding: 4px; border-radius: 13px; background: var(--sg-surface-inset); }
 .topicDecks button {
   min-height: 36px;
@@ -230,58 +228,89 @@
   font-weight: 560;
 }
 .topicDecks button[aria-pressed='true'] { background: var(--sg-surface-1); color: var(--sg-interactive); box-shadow: var(--sg-shadow-panel); }
-.topics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-.flashcard { display: grid; min-width: 0; perspective: 1100px; }
-.flashTurn { display: grid; min-height: 236px; transform-style: preserve-3d; }
-.flashFront, .flashBack {
-  grid-area: 1 / 1;
-  min-width: 0;
-  border: 1px solid var(--sg-border-structure);
-  border-radius: 18px;
-  backface-visibility: hidden;
+
+.briefFocus {
+  margin: 0 var(--sg-panel-inset) 12px;
+  border-block: 1px solid var(--sg-border-structure);
+  color: var(--sg-text-secondary);
+  font-size: var(--sg-type-body);
 }
-.flashFront {
+.briefFocus summary {
+  cursor: pointer;
+  scroll-margin-top: calc(var(--sg-header-h) + 16px);
   display: flex;
-  flex-direction: column-reverse;
-  align-items: flex-start;
-  justify-content: space-between;
-  padding: 18px;
-  text-align: left;
-  color: var(--sg-text);
-  background: linear-gradient(165deg, var(--sg-surface-1) 40%, var(--sg-selected));
-}
-.flashFront:hover { border-color: var(--sg-interactive); }
-.flashFront span { font-size: 19px; font-weight: 680; line-height: 1.22; letter-spacing: -.015em; text-wrap: balance; }
-.flashFront svg, .flashTitle svg { width: 17px; height: 17px; flex: none; color: var(--sg-interactive); }
-.flashFront svg { align-self: flex-end; }
-.flashBack {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 14px 16px 16px;
-  border-color: transparent;
-  background: var(--sg-selected);
-  transform: rotateY(180deg);
-}
-.flashTitle {
-  display: flex;
-  justify-content: space-between;
   gap: 8px;
-  min-height: 28px;
-  text-align: left;
-  color: var(--sg-interactive);
-  font-size: 13px;
-  font-weight: 620;
+  align-items: center;
+  min-height: 44px;
+  font-weight: 610;
+  padding: 5px 5px 5px 0;
+  transition: color var(--sg-duration-fast) var(--sg-ease);
 }
-.flashBack strong { display: block; font-size: 14px; font-weight: 620; line-height: 1.42; }
-.flashBack p { margin-top: 6px; font-size: 13px; line-height: 1.42; color: var(--sg-text-secondary); }
-.flashBack .matches { margin: auto 0 0; align-self: flex-start; min-height: 38px; }
-.flashcard[data-open] .flashTurn { transform: rotateY(-180deg); }
+.briefFocus summary::-webkit-details-marker { display: none; }
+.briefFocus summary b {
+  font-weight: 520;
+  background: var(--sg-surface-inset);
+  padding: 3px 10px;
+  border-radius: var(--sg-radius-compact);
+  margin-left: 4px;
+}
+.briefFocus summary svg:last-child {
+  margin-left: auto;
+  transition: transform var(--sg-duration-base) var(--sg-ease);
+}
+.briefFocus [open] summary svg:last-child { transform: rotate(180deg); }
+.briefFocus [open] summary, .briefFocus summary:hover { color: var(--sg-interactive); }
+.briefFocus [open] summary b { visibility: hidden; }
+.finding {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 210px 1fr auto;
+  gap: 12px 20px;
+  padding: 4px 0 16px;
+}
+.finding strong {
+  display: block;
+  font-weight: 530;
+  color: var(--sg-text);
+  line-height: 1.55;
+}
+.finding label { display: grid; gap: 4px; min-width: 0; }
+.finding select {
+  width: 100%;
+  min-height: 40px;
+  border: 1px solid var(--sg-border-control);
+  border-radius: var(--sg-radius-control);
+  padding-inline: 8px;
+  color: var(--sg-text);
+  background: var(--sg-surface-1);
+  font-weight: 580;
+}
+.findingLinks { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.findingLinks :is(.detail, .matches) {
+  margin: 0;
+  font-size: var(--sg-type-body);
+  min-height: 40px;
+  color: var(--sg-interactive);
+}
+@media (max-width: 1080px) {
+  .finding { grid-template-columns: 210px 1fr; }
+  .findingLinks { grid-column: 1 / -1; }
+}
+@media (max-width: 760px) {
+  .briefFocus { margin-inline: 14px; }
+  .briefFocus summary { gap: 6px; }
+  .briefFocus summary b { max-width: 52%; margin-left: 0; padding: 3px 6px; }
+  .briefFocus summary svg:first-child { display: none; }
+  .finding { grid-template-columns: 1fr; }
+  .findingLinks :is(.detail, .matches), .finding select { min-height: 44px; }
+  .findingLinks :is(.detail, .matches) { flex-grow: 1; justify-content: center; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .briefFocus [open] .finding, .finding strong { animation: sg-settle var(--sg-duration-base) var(--sg-ease-glide); }
+}
 
 /* Only transforms and opacity move, so the browser can animate without laying the page out again. */
 @media screen {
-  .flashTurn { transition: transform 460ms var(--sg-ease-glide); }
-  .flashcard { animation: card-deal 340ms var(--sg-ease-glide) backwards; animation-delay: calc(var(--i) * 38ms); }
   .roundCard { animation: card-deal 260ms var(--sg-ease-glide) backwards; animation-delay: calc(var(--i) * 16ms); }
   .castMap > i { transition: transform 380ms var(--sg-ease-glide); }
   .roundPane dl, .roundSheet dl { animation: card-deal 220ms var(--sg-ease-glide); }
@@ -292,10 +321,6 @@
 @keyframes card-deal { from { transform: translateY(10px); } }
 @keyframes sheet-up { from { transform: translateY(100%); } }
 
-@media (max-width: 1180px) {
-  .topics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .flashTurn { min-height: 190px; }
-}
 @media (max-width: 760px) {
   .evidence .filters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
   .evidence .filters > .select { min-width: 0; overflow: clip; }
@@ -308,24 +333,7 @@
   .roundGroups ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .roundCard .pick { width: 44px; height: 44px; }
 
-  .guidance { padding-inline: 14px; }
-  .guideHead { align-items: stretch; flex-direction: column; }
   .topicDecks button { flex: 1 1 auto; min-height: 44px; padding: 0 8px; }
-  /* Swipe between cards. The next one stays partly visible. */
-  .topics {
-    position: relative;
-    display: flex;
-    margin-inline: -14px;
-    padding-inline: 14px;
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scroll-padding-inline: 14px;
-    scrollbar-width: none;
-    overscroll-behavior-x: contain;
-  }
-  .flashcard { flex: 0 0 min(86%, 340px); scroll-snap-align: center; }
-  .flashTurn { min-height: 240px; }
-
   .roundSheet {
     width: 100%;
     max-width: none;

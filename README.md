@@ -32,12 +32,12 @@ Choose **Pair examples**. Compare Nov 6 round 12 at 9.4 seconds (Site A) and Nov
 
 ### CATEGORY 1 WALKTHROUGH
 
-Start on **Utility** with Aster GC defending Meridian. Use **Jump to** or Ctrl/⌘ + K to find a section.
+Start on **Utility** with Aster GC defending Meridian. Use **Jump to** or Ctrl/⌘ + K to find a section. Hover, focus or tap an info badge for details. Open **Review guide** for the Riot notice and definitions.
 
 1. **Find the pattern.** Select **Cast frequency**. One 10 m square at X 20–30 m, Y 20–30 m contains 24 of 40 located first casts (60%) across 44 eligible rounds. Open the square to inspect those rounds. The square and the 5 m circle below answer different questions.
 2. **Challenge the finding.** Choose **Review pattern** to open **Self-scout**. Keeping the centre fixed, the latest share stays lower at every radius from 3 to 6 m. At 3 m the comparison is 17 of 30 versus 1 of 10. Review the six rounds that change classification. The map keeps its 5 m reference. [Reproduce this check](web/tests/self-scout.spec.ts).
 3. **Separate timing from location.** Open **Round comparison** and choose **Area examples**. The casts were 0.2 seconds apart on their respective round clocks and 41.4 m apart on the map. **Matched timing** finds two casts at 14.6 seconds, still 23.5 m apart. Use **Add both to brief** to discuss them in **Open playlist**.
-4. **Check the Operator.** In **Operator**, open **Location and timing by agent** and choose **Vesper** under **Agent at elimination**. At Site A, 9 of 10 Operator eliminations occurred under 20 seconds after buy end, across 9 rounds. The data records elimination events. It cannot measure how long an angle was held.
+4. **Check the Operator.** In **Operator**, hover or focus a timing row to preview shooter positions on the map. Open **Location and timing by agent** and choose **Vesper** under **Agent at elimination**. At Site A, 9 of 10 Operator eliminations occurred under 20 seconds after buy end, across 9 rounds. The data records elimination events. It cannot measure how long an angle was held.
 5. **Test a possible read.** In **Utility**, open **Tactical connections** for Site C and the latest game. Choose **Compare rounds 18 and 21**. The first Tripwire casts came from positions just 0.9 m apart. The team's first Operator eliminations came from Site A at 15.5 seconds and East at 40.7 seconds after buy end. The similar cast origins alone do not tell you where to expect the Operator. [Review these two fictional examples](web/tests/connections.spec.ts).
 
 The shortcut checks adjacent observations in the selected timeline, newest first. It requires the same game, matching known buy-end inventory and first casts within 5 m of each other. In both rounds the same agent must record the team's first Operator elimination, with a unique time and a known position. The two positions must be over 5 m apart in different named areas. The maps show the recorded events. No route is inferred.
@@ -49,11 +49,11 @@ The shortcut checks adjacent observations in the selected timeline, newest first
 | What does the team repeat, and how would an opponent answer it? | Repeated origins ranked by evidence for a change and consistency, with timing and results | **Habits** |
 | Did the team change where it uses an ability? | The usual area, the latest game's share and located first casts on the map | **Utility** |
 | Which rounds should we watch? | The exact rounds that follow or break the pattern | **Round evidence** |
-| Can I trust that number? | Sample sizes, missing positions and rounds that point the other way | **Review questions** |
+| Can I trust that number? | Sample sizes, missing positions and rounds that point the other way | **Brief focus** in **Round evidence** |
 | Who has the Operator, where is it used and when? | Carriers when buying ends, the spot with the most eliminations, their timing and a response | **Operator** |
 | Does utility look different with the Operator? | Both groups side by side at the same scale | **Compare** |
 | How are results trending? | Wins, plants and loadouts by game, date and side | **Team** |
-| What do I bring to the review? | A finding, a question, ordered rounds and a printable coach note | **Review brief** |
+| What do I bring to the review? | A finding, ordered rounds and a printable coach note | **Review brief** |
 
 <table>
   <tr>
@@ -138,7 +138,7 @@ See the [workflow story](AI_SHOWCASE.md) for the fictional review, the independe
 | Loadout groups | Rounds split at the team's median loadout. Ties go in the upper group. |
 | Small samples | A comparison group with fewer than ten rounds gets a warning. An empty group shows no percentage. |
 | Latest game exceptions | The shortcut needs two or more earlier games, ten reliable casts in each game, no cast without a position and a result that one cast could not change. |
-| Practice topic | Pairs qualifying earlier and latest rounds for the pattern with the closest cast times, up to two seconds apart. |
+| Practice plan | Pairs qualifying earlier and latest rounds for the pattern with the closest cast times, up to two seconds apart. |
 
 ### HOW MATCH FILES ARE CHECKED
 

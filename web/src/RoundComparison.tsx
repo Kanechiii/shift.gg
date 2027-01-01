@@ -8,17 +8,17 @@ import type { EvidenceGroup } from './scouting'
 import './roundComparison.css'
 
 type Pair = [Evidence, Evidence]
-export type PairChoice = { keys: [string, string]; kind: 'area' | 'timing' | 'marked' | 'custom' | 'linked' }
+export type PairChoice = { collapsed?: boolean; keys: [string, string]; kind: 'area' | 'timing' | 'marked' | 'custom' | 'linked' }
 export function selectedPair([a, b]: Pair, kind: PairChoice['kind']): PairChoice {
   return { keys: [a.round.key, b.round.key], kind }
 }
 
 const descriptions = {
-  area: 'An earlier game and the latest game, on opposite sides of the 5 m circle.',
-  timing: 'Closest first casts for the practice pattern, within two seconds across periods.',
-  linked: 'Two rounds from one game. First casts within 5 m of each other, first Operator eliminations in different areas.',
-  marked: 'Two marked rounds with located first casts, in review order.',
-  custom: 'Two rounds from this selection. Changing a round leaves the brief intact.',
+  area: 'Earlier and latest casts on opposite sides of the 5 m circle.',
+  timing: 'First casts within two seconds of each other.',
+  linked: 'Nearby casts, different Operator locations.',
+  marked: 'Two marked rounds in review order.',
+  custom: 'Two rounds from this selection.',
 }
 
 export function RoundComparison({ s, local, area, timing, marked, choice, select, open, add, reveal }: {
@@ -35,23 +35,27 @@ export function RoundComparison({ s, local, area, timing, marked, choice, select
     ? 'custom' : choice?.kind
   const start = () => select(area ? selectedPair(area, 'area') : timing ? selectedPair(timing, 'timing')
     : marked ? selectedPair(marked, 'marked') : selectedPair([rows[0], rows[1]], 'custom'))
-  useImperativeHandle(reveal, () => () => {
-    if (!pair && rows.length >= 2) start()
-  })
+  const expanded = !!pair && !choice?.collapsed
+  function show() {
+    if (choice && pair) {
+      if (choice.collapsed) select({ ...choice, collapsed: false })
+    } else if (rows.length >= 2) start()
+  }
+  useImperativeHandle(reveal, () => show)
   if (rows.length < 2) return null
   return (
     <section aria-labelledby="pairReview" className="card roundComparison">
       <div className="comparisonHead">
         <div>
           <h2 tabIndex={-1} id="pairReview"><GitCompareArrows size={19} />Round comparison</h2>
-          <p>{pair && kind ? descriptions[kind] : 'Compare two located first casts on a shared map scale.'}</p>
+          {expanded && kind && <p>{descriptions[kind]}</p>}
         </div>
-        <button className="matches" aria-expanded={!!pair} aria-controls="compareSnapshots"
-          onClick={() => pair ? select(null) : start()}>
-          {pair ? <><X size={16} />Close comparison</> : 'Compare two rounds'}
+        <button className="matches" aria-expanded={expanded} aria-controls="compareSnapshots"
+          onClick={() => expanded && choice ? select({ ...choice, collapsed: true }) : show()}>
+          {expanded ? <><X size={16} />Close comparison</> : 'Compare two rounds'}
         </button>
       </div>
-      <div id="compareSnapshots" hidden={!pair}>
+      <div id="compareSnapshots" hidden={!expanded}>
         {pair && choice && <>
           <div className="comparisonChoices" role="group" aria-label="Choose examples">
             {area && <button aria-pressed={kind === 'area'} onClick={() => select(selectedPair(area, 'area'))}>

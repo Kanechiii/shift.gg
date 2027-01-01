@@ -231,6 +231,7 @@ test('missing latest positions show unavailable and label earlier baseline in th
   await expect(paper).toContainText('0 of 2 located')
   await expect(paper).toContainText(/3 of 3 earlier.*place the area/)
   await expect(paper).not.toContainText('supplied')
+  await page.locator('#briefFocus').click()
   await expect(page.locator('.finding .matches')).toHaveCount(0)
   const coverage = page.getByRole('group', { name: 'Latest game coverage' })
   await expect(coverage).toContainText('0 of 2 rounds located')
