@@ -56,6 +56,8 @@ import { Habits, type HabitView } from './Habits'
 import { findHabits } from './patterns'
 import { arrange, GameStrip, inventoryLabels, nextPage, operatorStatus, orders, RoundDeck, type Order } from './Rounds'
 import { RoundComparison, selectedPair, type PairChoice } from './RoundComparison'
+import { ReviewPlaylist } from './ReviewPlaylist'
+import { forgetRound, queueStart, sequence, type Playlist } from './playlist'
 import { Rehearsal } from './Rehearsal'
 import { TacticalLinks } from './TacticalLinks'
 import { JumpMenu } from './JumpMenu'
@@ -242,6 +244,7 @@ export function ReviewPage({
   const operator = mode === 'Operator'
   const [dialog, setDialog] = useState<'' | 'help' | 'brief' | 'matches'>('')
   const [selectedKeys, mark] = useState<string[]>([])
+  const [playlist, setPlaylist] = useState<Playlist>(queueStart)
   const [note, setNote] = useState('')
   // Record the reason at marking time. Later tab or filter changes cannot rewrite it.
   const [reasons, setReasons] = useState<Record<string, string>>({})
@@ -251,7 +254,7 @@ export function ReviewPage({
   const [layer, setLayer] = useState<Layer>('origins')
   const [viewport, setViewport] = useState<PlotView>(fitMap)
   const drafts = useRef(new Map<string, {
-    keys: string[]; note: string; reasons: Record<string, string>; view: Investigation
+    keys: string[]; note: string; playlist: Playlist; reasons: Record<string, string>; view: Investigation
   }>())
   const [previous, setPrevious] = useState<Filters | null>(null)
   const [state, setState] = useState('All'),
@@ -392,11 +395,12 @@ export function ReviewPage({
     if (currentKey !== nextKey) {
       const hasDraft = !!(selectedKeys.length || note)
       if (hasDraft) drafts.current.set(currentKey, {
-        keys: selectedKeys, note, reasons,
+        keys: selectedKeys, note, reasons, playlist,
         view: { mode, state, inv, outcome, game, period, timeBand, group, order, markedOnly, picked, layer, drill, viewport, comparison, questionsByView },
       })
       else drafts.current.delete(currentKey)
       const saved = drafts.current.get(nextKey)
+      setPlaylist(saved?.playlist ?? queueStart)
       setReasons(saved?.reasons ?? {})
       mark(saved?.keys ?? [])
       setNote(saved?.note ?? '')
@@ -480,13 +484,17 @@ export function ReviewPage({
   const hiddenMarks = selectedKeys.filter(key => !shownKeys.has(key)).length
   // Zero means the first page. The first page depends on the games left after filtering.
   const visibleRounds = limit || nextPage(filtered, sorting, 0, pageSize())
-  const marked = useMemo(() => s.rows.filter((e) => selectedKeys.includes(e.round.key)), [s, selectedKeys])
+  const marked = useMemo(() => {
+    const keys = new Set(selectedKeys)
+    return sequence(s.rows.filter(e => keys.has(e.round.key)), playlist.order)
+  }, [s, selectedKeys, playlist.order])
   const compareMarks = useMemo(() => {
     const located = marked.filter(e => e.cast?.point && e.state !== 'Excluded' && e.state !== 'Unreliable position')
     return located.length === 2 ? [located[0], located[1]] as NonNullable<typeof pair> : null
   }, [marked])
   function toggle(key: string) {
     const removing = selectedKeys.includes(key)
+    if (removing) setPlaylist(selectedKeys.length === 1 ? queueStart : forgetRound(playlist, key))
     if (removing && selectedKeys.length === 1) setMarkedOnly(false)
     if (operator || Object.hasOwn(reasons, key)) {
       const next = { ...reasons }
@@ -1233,8 +1241,9 @@ export function ReviewPage({
               </p>
               <h3>Prepare a review</h3>
               <p>
-                Mark rounds, add a note and print the brief. Each selection keeps its own marks and note in
-                memory. Return to that selection to restore them. Loading a new sample or reloading the page
+                Mark rounds and open the playlist to discuss each one. The printed brief uses your round order and coach note.
+                Discussion cues and review progress stay off the printout. Each selection keeps its own draft in
+                memory. Return to that selection to restore it. Loading a new sample or reloading the page
                 clears all drafts.{' '}
                 {local
                   ? 'Keep authorized records local. Portraits are illustrative keys for agents, never player identities. Select an agent to review one game. The outline estimates observed ground. Orientation is unverified. Gaps can reflect missing observations. The nearest name within 8 m labels a position. The evidence circle stays at 5 m. Names are cleared when you reload, close the review or open another sample.'
@@ -1244,6 +1253,9 @@ export function ReviewPage({
           ) : (
             <>
               {briefSummary}
+              {!!marked.length && (
+                <ReviewPlaylist rows={marked} local={local} reasons={reasons} list={playlist} edit={setPlaylist} />
+              )}
               <BriefRounds operator={operatorBrief} reasons={reasons} local={local} marked={marked} plan={plan} remove={removeMark} />
               {compareMarks && (mode === 'Utility' || mode === 'Compare') && (
                 <button className="matches" onClick={() => {

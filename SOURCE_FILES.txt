@@ -104,6 +104,7 @@ web/src/Panels.tsx
 web/src/Plot.tsx
 web/src/Rehearsal.tsx
 web/src/Review.tsx
+web/src/ReviewPlaylist.tsx
 web/src/RoundComparison.tsx
 web/src/Rounds.tsx
 web/src/Samples.tsx
@@ -171,6 +172,8 @@ web/src/periods.ts
 web/src/places.test.ts
 web/src/places.ts
 web/src/players.webp
+web/src/playlist.test.ts
+web/src/playlist.ts
 web/src/portraits.webp
 web/src/predictability.test.ts
 web/src/predictability.ts
@@ -181,6 +184,7 @@ web/src/rehearsal.css
 web/src/rehearsal.test.ts
 web/src/rehearsalPlan.ts
 web/src/review.css
+web/src/reviewPlaylist.css
 web/src/roundComparison.css
 web/src/rounds.test.ts
 web/src/schema.test.ts
@@ -217,6 +221,7 @@ web/tests/navigation.spec.ts
 web/tests/operator.spec.ts
 web/tests/pair-review.spec.ts
 web/tests/periods.spec.ts
+web/tests/playlist.spec.ts
 web/tests/plots.spec.ts
 web/tests/reference.ts
 web/tests/reflow.ts
