@@ -84,6 +84,34 @@
 .opBars .bar i { display: block; height: 100%; border-radius: inherit; background: var(--sg-data-possession); }
 .operatorUseSide > div:first-child .bar i { background: var(--sg-data-other); }
 
+.opHistory { min-width: 0; border-top: 1px solid var(--sg-border-deco); }
+.opDetails { min-width: 0; }
+.opHistory p { margin: 2px 0 12px; color: var(--sg-text-secondary); font-size: var(--sg-type-body); }
+.opGames {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 216px), 1fr));
+  gap: 12px;
+  padding-bottom: 16px;
+  font-size: var(--sg-type-body);
+}
+.opGames > div { display: grid; align-content: start; gap: 6px; }
+.opGames button {
+  min-width: 0;
+  min-height: 44px;
+  text-align: left;
+  padding: 6px 9px;
+  border: 1px solid var(--sg-border-deco);
+  border-radius: var(--sg-radius-control);
+  gap: 8px;
+  font-size: var(--sg-type-body);
+  font-weight: 600;
+}
+.opGames button[data-lead=true] { background: var(--sg-selected); color: var(--sg-interactive); }
+.opGames button.opGap { color: var(--sg-warning-text); border-style: dashed; }
+.opGames button:is(:hover, :focus-visible) { background: var(--sg-hover); border-color: var(--sg-interactive); }
+.opGames span { overflow-wrap: anywhere; white-space: normal; }
+.opGames small { display: block; font-size: var(--sg-type-body); font-weight: 500; }
+.opGames strong { margin-left: auto; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .opMatrix { min-width: 0; border-block: 1px solid var(--sg-border-deco); }
 .opMatrixToggle {
   width: 100%;
@@ -185,6 +213,6 @@
 .opPositions .habitDot[data-preview=match] { stroke: white; }
 @media (prefers-reduced-motion: no-preference) {
   .opPositions .habitDot { transition: opacity 180ms ease, stroke 180ms ease; }
-  .opPreview, .opMatrixContent { animation: sg-settle var(--sg-duration-base) var(--sg-ease-glide); }
+  .opPreview, .opMatrixContent, .opGames { animation: sg-settle var(--sg-duration-base) var(--sg-ease-glide); }
   .opMatrixToggle svg:last-child { transition: transform var(--sg-duration-base) var(--sg-ease); }
 }

@@ -2,10 +2,12 @@ import { useEffect, useId, useImperativeHandle, useMemo, useState, type Ref } fr
 import { ChevronDown, ChevronRight, Clock3, Crosshair, Grid2X2, Info, ScanSearch, UsersRound } from 'lucide-react'
 import { Detail } from './Detail'
 import { Deck } from './Deck'
-import { bandLabels, operatorBand, carrierCoverage, insideRows, operatorAdvice, operatorCircle, operatorFinding, operatorMatrix, tiedRows, timeGroups, type OperatorGroup, type OperatorUse } from './operator'
-import { uniq } from './analyze'
+import { bandLabels, operatorBand, carrierCoverage, carrierHistory, insideRows, operatorAdvice, operatorCircle, operatorFinding, operatorMatrix, tiedRows, timeGroups, type OperatorGroup, type OperatorUse } from './operator'
+import { uniq, type Evidence } from './analyze'
+import { teams } from './fictional'
+import { sprite } from './Lineups'
 import { evidenceArea, type EvidenceGroup } from './scouting'
-import { pct, sideNames, title } from './Panels'
+import { date, pct, sideNames, title } from './Panels'
 import type { Inventory, Side } from './model'
 import { inventoryLabels } from './Rounds'
 import { floorTransform, mapFrame } from './zones'
@@ -240,8 +242,62 @@ function OperatorMatrix({ reveal, ...props }: MatrixProps & { reveal?: Ref<() =>
   )
 }
 
-export function OperatorSpots({ use, map, side, local, open, reveal }: {
+function CarrierHistory({ rows, local, open }: {
+  rows: Evidence[]; local: boolean; open: (group: EvidenceGroup) => void
+}) {
+  const id = useId()
+  const [expanded, setExpanded] = useState(false)
+  const games = useMemo(() => expanded ? carrierHistory(rows) : [], [expanded, rows])
+  const roster = local ? undefined : teams.find(team => team.id === rows[0]?.round.teamId)?.players
+  return (
+    <div className="opHistory">
+      <button className="opMatrixToggle" aria-expanded={expanded} aria-controls={id} onClick={() => setExpanded(!expanded)}>
+        <UsersRound size={16} />Carrier history<ChevronDown size={16} />
+      </button>
+      <section id={id} hidden={!expanded} aria-label="Carrier history">
+        <p>Known carriers at buy end. The shooter can differ. Shared rounds count once per carrier.</p>
+        <div className="opGames">
+          {games.map(game => {
+            const day = date(game.date) + game.suffix
+            const gap = (label: string, missing: Evidence[]) => missing.length > 0 && (
+              <button className="opGap" aria-label={[day, label, roundsText(missing.length)].join(', ')}
+                onClick={() => open({ label: day + ', ' + label, rows: missing })}>
+                <span>{label}</span><strong>{missing.length}</strong>
+              </button>
+            )
+            return (
+              <div key={game.key} role="group" aria-label={day}>
+                <b>{day}</b>
+                {game.holders.map(holder => {
+                  const name = title(holder.label)
+                  const portrait = roster?.find(p => p.agent === holder.label)?.portrait
+                  const share = holder.count + ' of ' + game.held
+                  const leader = holder.label === game.leader
+                  return (
+                    <button key={holder.label} data-lead={leader}
+                      aria-label={[day, name, share + ' known carrier ' + (game.held === 1 ? 'round' : 'rounds') + ' at buy end'].join(', ')}
+                      onClick={() => open({ label: day + ', ' + name + ' at buy end', rows: holder.rows })}>
+                      {portrait != null && <i className="agentPhoto" aria-hidden="true" style={{ backgroundPosition: sprite(portrait) }} />}
+                      <span>{name}{leader && game.holders.length > 1 && <small>Most rounds</small>}</span>
+                      <strong>{share}</strong>
+                    </button>
+                  )
+                })}
+                {!game.present && <span>No confirmed Operator</span>}
+                {gap('Unknown carrier', game.unknownCarrier)}
+                {gap('Unknown inventory', game.unknownInventory)}
+              </div>
+            )
+          })}
+        </div>
+      </section>
+    </div>
+  )
+}
+
+export function OperatorSpots({ use, rows, map, side, local, open, reveal }: {
   reveal?: Ref<() => void>
+  rows: Evidence[]
   use: OperatorUse
   map: string
   side: Side
@@ -304,7 +360,10 @@ export function OperatorSpots({ use, map, side, local, open, reveal }: {
           </div>
         </div>
       </div>
-      {shots.length > 0 && <OperatorMatrix reveal={reveal} key={JSON.stringify([map, side, shots[0].row.round.teamId])} use={use} local={local} open={open} />}
+      {use.readable + use.unread > 0 && <div className="opDetails">
+        <CarrierHistory rows={rows} local={local} open={open} />
+        {shots.length > 0 && <OperatorMatrix reveal={reveal} key={JSON.stringify([map, side, shots[0].row.round.teamId])} use={use} local={local} open={open} />}
+      </div>}
       {shots.length > 0 && (
         <div className="habitAdvice">
           <div><h3>If you face it</h3><p>{advice.facing}</p></div>

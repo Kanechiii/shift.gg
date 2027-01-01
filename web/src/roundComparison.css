@@ -50,6 +50,41 @@
 .comparisonPickers select { min-width: 0; max-width: 100%; flex: 1 1 154px; border-color: var(--sg-border-control); }
 .comparisonActions { margin-top: 12px; justify-content: flex-end; }
 .roundComparison :is(.comparisonHead, .comparisonActions) > button { width: auto; min-height: 40px; margin: 0; }
+.coveragePractice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sg-space-2) var(--sg-space-4);
+  margin-top: var(--sg-space-3);
+}
+.coveragePractice:not([data-stage=compare]) {
+  background: var(--sg-surface-2);
+  padding: var(--sg-space-3);
+  border-radius: var(--sg-radius-control);
+}
+.coveragePractice .matches, .practiceCheck { min-height: 44px; font-size: inherit; }
+.coveragePractice .matches:first-child { color: var(--sg-interactive); font-weight: 650; }
+.practiceCheck { display: flex; align-items: center; gap: 8px; }
+.practiceCheck input { width: 18px; height: 18px; accent-color: var(--sg-interactive); }
+.practiceObjective {
+  flex: 1 1 100%;
+  min-width: 0;
+  display: grid;
+  gap: var(--sg-space-1);
+  font-weight: 620;
+}
+.practiceObjective textarea {
+  min-width: 0;
+  width: 100%;
+  padding: 8px 10px;
+  font: inherit;
+  font-weight: 450;
+  color: var(--sg-text);
+  background: var(--sg-surface-1);
+  border: 1px solid var(--sg-border-control);
+  border-radius: var(--sg-radius-compact);
+  resize: vertical;
+}
 @media (max-width: 760px) {
   .comparisonHead > div, .comparisonChoices span { width: 100%; }
   .comparisonPickers select { font-size: var(--sg-type-body); min-height: 44px; padding-inline: 4px; }
@@ -65,6 +100,11 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  @keyframes sg-coverage-reveal { from { opacity: 0; } }
+  .coveragePractice[data-stage=revealed] ~ .pairMaps :is(.pairShot, [data-shooter]),
+  .coveragePractice[data-stage=revealed] ~ .pairFacts tbody tr:nth-last-child(-n+2) {
+    animation: sg-coverage-reveal var(--sg-duration-glide) var(--sg-ease);
+  }
   #compareSnapshots:not([hidden]) { animation: sg-settle var(--sg-duration-glide) var(--sg-ease-glide); }
   .comparisonHead button svg { transition: transform var(--sg-duration-base) var(--sg-ease); }
   .comparisonHead button:hover svg { transform: scale(1.12); }
