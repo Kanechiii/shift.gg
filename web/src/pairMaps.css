@@ -13,6 +13,7 @@
 }
 .pairTools { justify-content: space-between; margin-bottom: var(--sg-space-2); }
 .pairTools > div { gap: 4px; }
+.pairTools > div + div { justify-content: flex-end; }
 .pairTools > div span { min-width: 4ch; text-align: center; font-variant-numeric: tabular-nums; }
 .pairMaps button {
   min-width: 44px;
@@ -87,10 +88,35 @@
   vector-effect: non-scaling-stroke;
 }
 .pairMap [data-origin] text { fill: var(--pair-ink); font-weight: 800; }
+.pairMap [data-shooter] {
+  fill: none;
+  stroke: #ffdc72;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  filter: drop-shadow(0 1px 1px #071220) drop-shadow(0 0 1px #071220);
+}
+.pairShot {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 8px;
+  font-variant-numeric: tabular-nums;
+  padding: 10px 12px;
+  border-top: 1px solid #2b4059;
+  overflow-wrap: anywhere;
+}
+.pairShot svg { color: #ffdc72; }
+.pairShot span:first-of-type { font-weight: 650; }
+.pairShot span:last-of-type { color: #d4e4f7; }
 .pairLegend { margin-top: 8px; color: var(--sg-text-secondary); }
 .pairLegend button { color: var(--sg-warning-text); background: var(--sg-warning-surface); }
 @media (max-width: 660px) {
   .pairFrames { grid-template-columns: minmax(0, 1fr); gap: var(--sg-space-2); }
   .pairTools > div, .pairTools > button { flex: 1 1 auto; }
   .pairTools > div button:last-child { flex: 1 1 auto; }
+}
+@media (max-width: 850px) {
+  .pairShot { grid-template-columns: auto minmax(0, 1fr); }
+  .pairShot span:last-of-type { grid-column: 2; }
+  .pairTools > div + div button { flex: 1 1 auto; }
 }

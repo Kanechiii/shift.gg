@@ -3,9 +3,9 @@ import { ChartNoAxesCombined, ChevronLeft, ChevronRight, Grid2X2, MapPin, Users 
 import { density, type DensityCell } from './density'
 import { toScreen } from './floor'
 import type { Evidence } from './analyze'
-import type { Periods } from './periods'
+import { changeLabel, type Periods } from './periods'
 import type { EvidenceGroup } from './scouting'
-import { placeName } from './places'
+import { placeName, usePlaces } from './places'
 import './heatmap.css'
 
 const options = [
@@ -31,13 +31,12 @@ export function Layers({ value, set, compare, agent }: {
   )
 }
 
-const coords = (c: DensityCell) => 'X ' + c.x + '–' + (c.x + 10) + ' · Y ' + c.y + '–' + (c.y + 10) + ' m'
+const coords = (c: DensityCell) => 'X ' + c.x + '–' + (c.x + 10) + ' m, Y ' + c.y + '–' + (c.y + 10) + ' m'
 const ratio = (count: number, total: number) => count + ' of ' + total
 const cellKey = (c: DensityCell) => c.x + ',' + c.y
 function label(c: DensityCell, total: number) {
   if (c.delta === null) return Math.round(c.rows.length * 100 / total) + '%'
-  const value = Math.round(Math.abs(c.delta) * 10) / 10
-  return (value === 0 ? '' : c.delta > 0 ? '+' : '−') + value
+  return changeLabel(c.delta).replace(' pp', '')
 }
 
 export function useHeatmap(layer: Layer, rows: Evidence[], periods: Periods | null, open: (g: EvidenceGroup) => void) {
@@ -60,7 +59,7 @@ export function useHeatmap(layer: Layer, rows: Evidence[], periods: Periods | nu
     inspect: (c: DensityCell, side?: 'earlier' | 'latest') => {
       select(cellKey(c))
       const rows = side === 'earlier' ? c.earlier : side === 'latest' ? c.rows : [...c.earlier, ...c.rows]
-      if (rows.length) open({ label: '10 m cell' + (side ? ' · ' + side : '') + ' · ' + coords(c), rows })
+      if (rows.length) open({ label: '10 m cell, ' + (side ? side + ' casts, ' : '') + coords(c), rows })
     },
   }
 }
@@ -120,7 +119,26 @@ export function HeatCells({ heat, local, bounds }: {
   )
 }
 
+function PeriodCasts({ period, count, total, review }: {
+  period: string; count: number; total: number; review: () => void
+}) {
+  const share = count * 100 / total
+  const percent = +share.toFixed(1) + '%'
+  const sample = ratio(count, total) + (total === 1 ? ' cast' : ' casts')
+  return (
+    <button disabled={!count} onClick={review} aria-label={period + ', ' + percent + ', review ' + sample}>
+      <span className="heatSample">
+        <span>{period} <b>{percent}</b></span>
+        <span>{sample}</span>
+        <span className="heatBar" aria-hidden="true"><span style={{ width: share + '%' }} /></span>
+      </span>
+      <ChevronRight size={16} aria-hidden="true" />
+    </button>
+  )
+}
+
 export function HeatLegend({ heat, local, map }: { heat: Heat; local: boolean; map: string }) {
+  usePlaces()
   const { active: cell, cells, show, inspect, compare, total, base, index } = heat
   const names = cell && new Set([...cell.earlier, ...cell.rows].map(e => placeName(map, e.cast!.point!, local)))
   const name = names?.size === 1 && [...names][0]
@@ -131,28 +149,44 @@ export function HeatLegend({ heat, local, map }: { heat: Heat; local: boolean; m
       ) : (
         <>
           <div className="heatHeader">
-            <div>
-              <strong>{name || '10 m cell'} · {label(cell, total)}{compare && ' pp'}</strong>
-              <span>{coords(cell)}</span>
+            <div className="heatSummary" aria-live="polite" aria-atomic="true">
+              <strong>{name || '10 m cell'}</strong>
+              {cell.delta === null ? (
+                <span><b>{label(cell, total)}</b> of located casts</span>
+              ) : (
+                <span data-trend={cell.delta > 0 ? 'up' : cell.delta < 0 ? 'down' : 'flat'}>
+                  {cell.delta > 0 ? 'More frequent' : cell.delta < 0 ? 'Less frequent' : 'No change'}{' '}
+                  <b>{changeLabel(cell.delta)}</b>
+                </span>
+              )}
+              <span className="heatCoords">{coords(cell)}</span>
             </div>
-            <div>
+            <div className="heatPager">
               <button aria-label="Previous cell" disabled={cells.length < 2}
                 onClick={() => show(cells[(index + cells.length - 1) % cells.length])}><ChevronLeft size={16} /></button>
-              <b>{index + 1} / {cells.length}</b>
+              <b>Cell {ratio(index + 1, cells.length)}</b>
               <button aria-label="Next cell" disabled={cells.length < 2}
                 onClick={() => show(cells[(index + 1) % cells.length])}><ChevronRight size={16} /></button>
             </div>
           </div>
           <div className="heatActions">
-            {compare && <button disabled={!cell.earlier.length} onClick={() => inspect(cell, 'earlier')}>
-              Earlier <b>{ratio(cell.earlier.length, base)}</b>
-            </button>}
-            <button disabled={!cell.rows.length} onClick={() => inspect(cell, compare ? 'latest' : undefined)}>
-              {compare ? 'Latest' : 'Review casts'} <b>{ratio(cell.rows.length, total)}</b>
-            </button>
+            {compare ? (
+              <>
+                <PeriodCasts period="Earlier" count={cell.earlier.length} total={base} review={() => inspect(cell, 'earlier')} />
+                <PeriodCasts period="Latest" count={cell.rows.length} total={total} review={() => inspect(cell, 'latest')} />
+              </>
+            ) : (
+              <button onClick={() => inspect(cell)}>
+                Review <b>{ratio(cell.rows.length, total)}</b> {total === 1 ? 'cast' : 'casts'}
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
+            )}
           </div>
-          <p>{compare ? 'Latest minus earlier share in percentage points. ' : ''}Each 10 m cell counts the caster’s position at the first recorded cast. Device placement is unverified.
-            {compare && (total < 10 || base < 10) && ' Small sample.'}</p>
+          <p>
+            {compare && (total < 10 || base < 10) && <strong>Small sample. </strong>}
+            {compare && 'Change in percentage points (pp) compares the latest share with the earlier share. '}
+            Each 10 m cell shows the caster’s position at the first recorded cast per round. Device placement is unverified.
+          </p>
         </>
       )}
     </section>

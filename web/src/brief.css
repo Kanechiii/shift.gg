@@ -1,8 +1,35 @@
 /* The review brief. The dialog and the printed page share one structure. */
 dialog .sourceLine,
 article .sourceLine {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--sg-space-4);
   margin: 3px 0 0;
   font-size: var(--sg-type-meta);
+  overflow-wrap: anywhere;
+}
+dialog .briefTop {
+  padding-bottom: var(--sg-space-3);
+  border-bottom: 1px solid var(--sg-border-structure);
+}
+dialog .sourceLine b {
+  color: var(--sg-text);
+}
+.briefCoverage {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--sg-space-1) var(--sg-space-4);
+  margin: 0;
+  font-size: var(--sg-type-evidence);
+  break-inside: avoid;
+}
+.briefCoverage dt {
+  font-weight: 600;
+}
+.briefCoverage dd {
+  margin: 0;
+  color: var(--sg-text-secondary);
+  overflow-wrap: anywhere;
 }
 .briefClaim {
   margin: 18px 0;
@@ -74,6 +101,19 @@ article .briefLimits {
 .briefRounds table + table {
   margin-top: 10px;
 }
+.briefShots {
+  margin-block: var(--sg-space-3);
+  font-size: var(--sg-type-evidence);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  break-inside: avoid;
+}
+.briefShots > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr auto;
+  gap: 0 10px;
+  margin-top: 4px;
+}
 .briefOperator {
   overflow-wrap: anywhere;
 }
@@ -92,12 +132,16 @@ article .briefLimits {
 }
 .briefRounds thead th {
   font-weight: 500;
+  text-wrap: balance;
 }
 .briefRounds tbody th {
   font-weight: 600;
 }
 .briefRounds :is(th, td):last-child {
   padding-right: 0;
+}
+.briefRemove {
+  width: 36px;
 }
 .removeMark {
   width: 36px;
@@ -109,16 +153,67 @@ article .briefLimits {
   color: var(--sg-error-text);
   background: var(--sg-error-surface);
 }
-/* Possession stays on the printed page. A phone has no room for the column. */
+/* Stack each round on narrow screens so inventory stays visible beside its own clock and origin. */
 @media screen and (max-width: 480px) {
-  .briefRounds .utilityTable :is(th, td):nth-child(4) {
-    display: none;
+  .briefCoverage {
+    grid-template-columns: 1fr;
+    row-gap: 0;
   }
-  .briefRounds .operatorTable :is(th, td) {
-    padding-inline-end: 6px;
+  .briefCoverage dd + dt {
+    margin-top: var(--sg-space-2);
   }
-  .briefRounds .operatorTable :is(th, td):last-child {
-    padding-inline-end: 0;
+  .briefRounds thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .briefRounds table,
+  .briefRounds tbody {
+    display: block;
+  }
+  .briefRounds tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    align-items: center;
+    gap: var(--sg-space-1) var(--sg-space-2);
+    border-top: 1px solid var(--sg-border-structure);
+    padding: var(--sg-space-2) 0;
+  }
+  .briefRounds :is(th, td) {
+    padding: 0;
+    border: 0;
+  }
+  .briefResult {
+    grid-area: 1 / 2;
+  }
+  .briefRemove {
+    grid-area: 1 / 3;
+  }
+  .briefOperator,
+  .briefRounds [data-label] {
+    grid-column: 1 / -1;
+  }
+  .briefRounds [data-label] {
+    text-align: right;
+  }
+  .briefRounds [data-label]::before {
+    content: attr(data-label);
+    float: left;
+    font-size: var(--sg-type-meta);
+    color: var(--sg-text-secondary);
+  }
+  .briefZone {
+    display: block;
+  }
+  .briefShots > div {
+    grid-template-columns: 1fr auto;
+    margin-block: var(--sg-space-2);
+  }
+  .briefShots span:first-child {
+    grid-column: 1 / -1;
+    font-weight: 650;
   }
 }
 article {
@@ -169,6 +264,12 @@ article {
   }
   article .sourceLine {
     font-size: 9.5pt;
+  }
+  .briefCoverage {
+    font-size: 10pt;
+  }
+  .briefCoverage dd {
+    color: #222;
   }
   .briefClaim {
     margin: 18pt 0 0;

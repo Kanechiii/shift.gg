@@ -7,7 +7,9 @@ import { topics, type Finding, type reviewFocus, type Topic } from './questions'
 import { roundFacts } from './scouting'
 import { placeName } from './places'
 import { operatorIssue, operatorFinding, type OperatorUse } from './operator'
-import { operatorRound } from './Rounds'
+import { operatorRound, observedPlace } from './Rounds'
+import { firstShooter } from './linkedEvents'
+import { castTime, pairStats } from './pairStats'
 
 type Focus = ReturnType<typeof reviewFocus>
 
@@ -90,7 +92,7 @@ function OperatorSummary({ use, s, local, warnings }: {
   const excluded = s.rows.length - eligible
   const unknown = s.rows.filter(({ round }) => !operatorIssue(round) && round.inventory === 'unknown').length
   const known = eligible - unknown
-  const present = s.rows.filter(({ round }) => !operatorIssue(round) && round.inventory === 'with').length
+  const { present } = use
   const unidentified = present - use.held
   const shared = use.holders.reduce((total, holder) => total + holder.count, 0) > use.held
   return (
@@ -101,7 +103,7 @@ function OperatorSummary({ use, s, local, warnings }: {
       </div>
       {total > 0 && (
         <section>
-          <h3>Recorded Operator eliminations after buying ended</h3>
+          <h3>All recorded Operator eliminations after buying ended</h3>
           <div className="briefRows">
             {use.bands.map(({ label, count }) => (
               <div key={label}>
@@ -117,20 +119,33 @@ function OperatorSummary({ use, s, local, warnings }: {
         </section>
       )}
       <h3>Evidence coverage</h3>
-      <p>
-        {eligible ? `${use.readable} of ${eligible} ${eligible === 1 ? 'round' : 'rounds'} with readable weapon data` : 'No eligible rounds'}
-        {' · '}{s.matches.length} {s.matches.length === 1 ? 'game' : 'games'}
-        {excluded > 0 && ` · ${excluded} excluded`}
-        {unknown > 0 && ` · ${unknown} ${unknown === 1 ? 'round' : 'rounds'} with unknown inventory`}
-      </p>
-      {known > 0 && (
-        <p>
-          Operator at buy end in {present} of {known} known {known === 1 ? 'round' : 'rounds'}{excluded > 0 && ' among eligible rounds'}
-          {unidentified > 0 && ` · ${unidentified} ${unidentified === 1 ? 'round' : 'rounds'} with unidentified carriers`}
-          {use.held > 0 && ' · ' + use.holders.map(({ label, count }) => title(label) + ' ' + count).join(', ')}
-          {shared && '. Carriers can share a round.'}
-        </p>
-      )}
+      <dl className="briefCoverage">
+        <dt>Sample</dt>
+        <dd>
+          {eligible ? `${use.readable} of ${eligible} ${eligible === 1 ? 'round' : 'rounds'} with readable weapon data` : 'No eligible rounds'}
+          {s.matches.length > 0 && ` across ${s.matches.length} ${s.matches.length === 1 ? 'game' : 'games'}`}.
+          {excluded > 0 && ` ${excluded} excluded ${excluded === 1 ? 'round' : 'rounds'}.`}
+        </dd>
+        {eligible > 0 && (
+          <>
+            <dt>Inventory</dt>
+            <dd>
+              {known > 0 && `Operator at buy end in ${present} of ${known} known ${known === 1 ? 'round' : 'rounds'}.`}
+              {unknown > 0 && ` ${unknown} ${unknown === 1 ? 'round' : 'rounds'} with unknown inventory.`}
+              {unidentified > 0 && ` ${unidentified} ${unidentified === 1 ? 'round' : 'rounds'} with unidentified carriers.`}
+            </dd>
+          </>
+        )}
+        {use.held > 0 && (
+          <>
+            <dt>Rounds by carrier</dt>
+            <dd>
+              {use.holders.map(({ label, count }) => title(label) + ' ' + count).join(', ')}.
+              {shared && ' Carriers can share a round.'}
+            </dd>
+          </>
+        )}
+      </dl>
       <p className="briefLimits">
         Operator times start when buying ends. A carrier can differ from the shooter.
         Positions estimate where the shooter stood at elimination. Held angles and missed shots are unobserved.
@@ -175,13 +190,10 @@ export function BriefSummary({
       </h2>
       <p className="sourceLine">
         <b>{local ? 'Local data. Keep private' : 'Fictional data'}</b>
-        {[
-          event,
-          team,
-          'Patch ' + f.patch,
-          f.focused ? 'One game on ' + f.focused.label : f.matches.length + (f.matches.length === 1 ? ' match' : ' matches'),
-          span,
-        ].filter(Boolean).map((x) => ' · ' + x)}
+        <span>{team}{event && ' at ' + event}</span>
+        <span>Patch {f.patch}</span>
+        <span>{f.focused ? 'One game on ' + f.focused.label : f.matches.length + (f.matches.length === 1 ? ' match' : ' matches')}</span>
+        {span && <span>{span}</span>}
       </p>
     </div>
   )
@@ -211,7 +223,7 @@ export function BriefSummary({
           ? `The 5 m circle ${local ? 'near' : 'centred at'} ${zone} covers the most earlier casts. `
           : 'The usual area is the 5 m circle with the most earlier casts. ')}
         {s.eligible > 0 && `${s.points.length} of ${s.eligible} rounds have a located cast. `}
-        Cast times are seconds from round start. Locations refer to the caster.
+        Cast times are seconds from round start. Cast origins refer to the caster.
         Positions are estimates. Counts cannot establish cause.
         {warnings && ' ' + warnings}
       </p>
@@ -219,21 +231,25 @@ export function BriefSummary({
   )
 }
 
-const places: Partial<Record<Evidence['state'], string>> = { 'Inside area': 'Inside', Elsewhere: 'Outside' }
+const places: Partial<Record<Evidence['state'], string>> = { 'Inside area': 'Inside 5 m', Elsewhere: 'Outside 5 m' }
 const inventory = { with: 'Yes', without: 'No', unknown: 'Unknown' }
+const columns = { time: 'Cast time from round start', origin: 'Cast origin', inventory: 'Operator at buy end' }
 
 function OperatorEvidence({ e, local, reason }: { e: Evidence; local: boolean; reason: string }) {
   const { shots, possession, status } = operatorRound(e.round, local)
+  const carriers = e.round.holders?.length
   const buy = {
-    with: (e.round.holders?.length ? 'At buy end' : 'Operator held at buy end') + ' · ' + possession,
+    with: carriers
+      ? <>{carriers === 1 ? 'Carrier' : 'Carriers'} at buy end <b>{possession}</b></>
+      : 'Operator held at buy end. Holder unknown.',
     without: 'No Operator at buy end',
-    unknown: 'Inventory unknown',
+    unknown: 'Inventory unknown at buy end',
   }
   return (
     <td className="briefOperator">
       <strong>{reason}</strong>
       {shots.map(({ agent, time, place }, index) => (
-        <span key={index}>{agent} · {time} · {place}</span>
+        <span key={index}>Elimination by <b>{agent}</b>, {time}, {place}</span>
       ))}
       {!shots.length && <span>{status === 'No recorded eliminations' ? 'No Operator elimination recorded' : status}</span>}
       {status !== 'Excluded' && <span>{buy[e.round.inventory]}</span>}
@@ -255,7 +271,29 @@ function roundTables(rows: Evidence[], reasons?: Record<string, string>) {
   return tables
 }
 
-// The coach's own marks replace the suggested pair, so the page holds one list of rounds.
+// Give a marked utility pair the same first elimination and clock as its maps.
+function PairedShots({ rows, local }: { rows: Evidence[]; local: boolean }) {
+  if (rows.length !== 2 || !pairStats([rows[0], rows[1]])) return null
+  const shots = rows.map(e => firstShooter(e.round.shots))
+  if (!shots.every(shot => shot)) return null
+  return (
+    <div className="briefShots">
+      <strong>First Operator elimination for the team</strong>
+      {rows.map(({ round, suffix }, i) => {
+        const shot = shots[i]!
+        return (
+          <div key={round.key}>
+            <span>{date(round.date)}{suffix}, Round {round.number}</span>
+            <span>{title(shot.agent)}, {observedPlace(round.map, shot.point, local)}</span>
+            <span>{castTime(shot.second)} after buy end</span>
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
+// A coach's own marks replace the suggested pair.
 export function BriefRounds({
   local,
   marked,
@@ -287,9 +325,9 @@ export function BriefRounds({
               <th scope="col">Round</th>
               {weapon ? <th scope="col">Operator evidence</th> : (
                 <>
-                  <th scope="col">Cast at{operator && ' (from round start)'}</th>
-                  <th scope="col">Origin</th>
-                  <th scope="col">Operator</th>
+                  <th scope="col">{columns.time}</th>
+                  <th scope="col">{columns.origin}</th>
+                  <th scope="col">{columns.inventory}</th>
                 </>
               )}
               <th scope="col">Result</th>
@@ -305,17 +343,17 @@ export function BriefRounds({
                 </th>
                 {reason ? <OperatorEvidence e={e} local={local} reason={reason} /> : (
                   <>
-                    <td>{e.cast?.point ? e.cast.second.toFixed(1) + ' s' : '—'}</td>
-                    <td>
+                    <td data-label={columns.time}>{e.cast?.point ? castTime(e.cast.second) : '—'}</td>
+                    <td data-label={columns.origin}>
                       {places[e.state] ?? e.state}
-                      {e.cast?.point && <span className="briefZone">{placeName(e.round.map, e.cast.point, local)}</span>}
+                      {e.cast?.point && <span className="briefZone">{observedPlace(e.round.map, e.cast.point, local)}</span>}
                     </td>
-                    <td>{inventory[e.round.inventory]}</td>
+                    <td data-label={columns.inventory}>{inventory[e.round.inventory]}</td>
                   </>
                 )}
-                <td>{e.round.won == null ? 'Unknown' : roundFacts(e.round).result}</td>
+                <td className="briefResult">{e.round.won == null ? 'Unknown' : roundFacts(e.round).result}</td>
                 {remove && own && (
-                  <td>
+                  <td className="briefRemove">
                     <button
                       className="removeMark"
                       title="Remove from brief"
@@ -331,6 +369,7 @@ export function BriefRounds({
           </tbody>
         </table>
       ))}
+      {own && !rows.some(e => reasons && Object.hasOwn(reasons, e.round.key)) && <PairedShots rows={rows} local={local} />}
       {hint}
     </section>
   )

@@ -1,7 +1,6 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
-import type { Evidence } from './analyze'
-import { linkedEvents } from './linkedEvents'
+import type { linkedEvents } from './linkedEvents'
 import type { Shot } from './model'
 import { date, title } from './Panels'
 import { placeName } from './places'
@@ -30,10 +29,10 @@ function Track({ event, map, local, max, ability }: {
   )
 }
 
-export function LinkedRounds({ rows, local, open }: {
-  rows: Evidence[]; local: boolean; open: (g: EvidenceGroup) => void
+export function LinkedRounds({ timeline, local, open }: {
+  timeline: ReturnType<typeof linkedEvents>; local: boolean; open: (g: EvidenceGroup) => void
 }) {
-  const { events, linked, readable } = useMemo(() => linkedEvents(rows), [rows])
+  const { events, linked, readable } = timeline
   const [index, setIndex] = useState(0)
   const pages = Math.ceil(events.length / pageSize)
   const current = Math.min(index, pages - 1)

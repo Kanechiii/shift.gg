@@ -43,7 +43,22 @@ function areas(name: string, all: Point[]): [number, number, string][] {
   ]
 }
 
-const Arena = memo(function Arena({ name, all }: { name: string; all: Point[] }) {
+// Only move the printed label. The cell and its named site stay at their measured coordinates.
+function heatLabel(x: number, y: number, cells?: Heat['cells']): XY {
+  if (!cells?.length) return [x, y]
+  const shifts = [0, -3, 3, -6, 6, -9, 9]
+  for (const dy of shifts) {
+    for (const dx of shifts.slice(0, 5)) {
+      const a = x + dx
+      const b = y + dy
+      if (a < 6 || a > 94 || b < 3 || b > 61) continue
+      if (cells.every(c => Math.abs(a - c.x - 5) >= 11 || Math.abs(b - c.y - 5) >= 8)) return [a, b]
+    }
+  }
+  return [x, y]
+}
+
+const Arena = memo(function Arena({ name, all, cells }: { name: string; all: Point[]; cells?: Heat['cells'] }) {
   return (
     <g className="floorPlan" aria-hidden="true">
       <g transform={floorTransform(name)}>
@@ -63,21 +78,24 @@ const Arena = memo(function Arena({ name, all }: { name: string; all: Point[] })
           />
         ))}
       </g>
-      {areas(name, all).map(([x, y, t], i) => (
-        <text
-          key={t}
-          x={name === 'Basin' ? 100 - x : x}
-          y={name === 'Forge' ? 64 - y : y}
-          className="areaName"
-          dominantBaseline="central"
-          data-site={i < 3 || undefined}
-          fontSize={i < 3 ? 2.65 : 2.15}
-          fontWeight={i < 3 ? 730 : 620}
-          textAnchor="middle"
-        >
-          {t}
-        </text>
-      ))}
+      {areas(name, all).map(([x, y, t], i) => {
+        const [a, b] = heatLabel(name === 'Basin' ? 100 - x : x, name === 'Forge' ? 64 - y : y, cells)
+        return (
+          <text
+            key={t}
+            x={a}
+            y={b}
+            className="areaName"
+            dominantBaseline="central"
+            data-site={i < 3 || undefined}
+            fontSize={i < 3 ? 2.65 : 2.15}
+            fontWeight={i < 3 ? 730 : 620}
+            textAnchor="middle"
+          >
+            {t}
+          </text>
+        )
+      })}
     </g>
   )
 })
@@ -406,7 +424,7 @@ export function Plot({
               <Ground map={map} width={vb[2]} />
             </>
           ) : (
-            <Arena name={map} all={all} />
+            <Arena name={map} all={all} cells={heat?.cells} />
           )}
           {heat ? <HeatCells heat={heat} local={local} bounds={[left, top, vb[2], vb[3]]} /> : <>
           {/* Keep the gradients static. Only the data points below handle input. */}

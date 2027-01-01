@@ -36,8 +36,8 @@ export function GroundNote({ map }: { map: string }) {
     <span className="groundNote" role="note" aria-label="Map coverage">
       <strong>{shape ? 'Exploratory outline' : 'Grid only'}</strong>
       {footprint && (
-        <> · {footprint.positions.toLocaleString('en-US')} {footprint.positions === 1 ? 'position' : 'positions'} across{' '}
-          {footprint.games} {footprint.games === 1 ? 'game' : 'games'}</>
+        <>. {footprint.positions.toLocaleString('en-US')} {footprint.positions === 1 ? 'position' : 'positions'} across{' '}
+          {footprint.games} {footprint.games === 1 ? 'game' : 'games'}.</>
       )}
       <span>{shape ? 'Coverage across this sample.' : 'Insufficient coverage or drawing limit reached.'}{' '}
         +X up, +Y right. Orientation unverified.</span>

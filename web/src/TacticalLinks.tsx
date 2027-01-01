@@ -7,12 +7,14 @@ import { sideNames, title } from './Panels'
 import { usePlaces } from './places'
 import type { EvidenceGroup } from './scouting'
 import { LinkedRounds } from './LinkedRounds'
+import { linkedEvents, nearbyContrast } from './linkedEvents'
 import { SelfScout } from './SelfScout'
 import './connections.css'
 
 type Context = {
   s: Summary; f: Filters; periods: Periods | null; team: string; local: boolean
   open: (group: EvidenceGroup) => void
+  compare: (rows: [Evidence, Evidence]) => void
 }
 
 const inventory = ['with', 'without'] as const
@@ -68,7 +70,7 @@ function SplitChart({ area, span, slice, open }: {
   )
 }
 
-function Pairing({ s, f, local, periods, open }: Context) {
+function Pairing({ s, f, local, periods, open, compare }: Context) {
   const places = usePlaces()
   const { areas, hasPeriods, needsArea } = useMemo(() => connections(s, f.map, local, periods), [s, f.map, local, periods, places])
   const [target, setTarget] = useState('')
@@ -76,11 +78,12 @@ function Pairing({ s, f, local, periods, open }: Context) {
   const area = areas.find(a => a.label === target) ?? areas[0]
   const span = !hasPeriods ? 'all' : prior ? 'earlier' : 'latest'
   const chosen = area?.[span]
-  const linked = useMemo(() => {
-    if (!chosen) return []
+  const timeline = useMemo(() => {
+    if (!chosen) return linkedEvents([])
     const keys = new Set([...chosen.with.hits, ...chosen.without.hits, ...chosen.unknown.hits].map(e => e.round.key))
-    return s.rows.filter(e => keys.has(e.round.key))
+    return linkedEvents(s.rows.filter(e => keys.has(e.round.key)))
   }, [s, chosen])
+  const example = useMemo(() => nearbyContrast(timeline.events, local), [timeline, local, places])
   if (needsArea) return <p className="linkCaveat">Select comparable games or name a location to compare cast origins.</p>
   if (!area || !chosen) return (
     <p className="linkCaveat">No located first casts for this selection. Choose an observed ability or check round evidence for gaps.</p>
@@ -96,23 +99,33 @@ function Pairing({ s, f, local, periods, open }: Context) {
             </select>
           </label>
         </div>
-        <p>Share of located first casts at <b>{area.label}</b>, with and without an Operator at buy end.
-          The gap compares those shares in percentage points (pp). Casts may precede the inventory check.</p>
+        <p>Share of located first casts at <b>{area.label}</b> with and without an Operator at buy end.
+          The gap is in percentage points (pp). Some casts happen before buy end.</p>
         <div className="linkCharts">
           {area.earlier && <SplitChart span="earlier" slice={area.earlier} area={area.label} open={open} />}
           <SplitChart span={hasPeriods ? 'latest' : 'all'} slice={area.latest} area={area.label} open={open} />
         </div>
         <p className="linkCaveat">
-          {areas.length > 1 && 'Areas rank by size of the latest gap when both groups have data. '}
-          Fewer than 10 located casts in either group is a small sample. Check other games before treating a difference as a habit.
+          {areas.length > 1 && 'Areas with both groups rank by the size of the latest gap. '}
+          Check other games before treating a difference as a habit.
         </p>
+        {example && <div className="linkExample">
+          <div>
+            <strong>First casts {example.separation}</strong>
+            <p>{title(example.agent)} recorded the first Operator elimination for the team in both rounds,
+              {' '}{local ? 'near ' : 'at '}{example.places[0]} in one and {example.places[1]} in the other.</p>
+          </div>
+          <button onClick={() => compare(example.pair)}>
+            <GitCompareArrows size={17} />Compare rounds {example.pair[0].round.number} and {example.pair[1].round.number}
+          </button>
+        </div>}
       </div>
       <div className="connectionTimeline">
         {hasPeriods && <div role="group" aria-label="Timeline period" className="connectionTabs">
           <button aria-pressed={prior} onClick={() => setPrior(true)}>Earlier timeline</button>
           <button aria-pressed={!prior} onClick={() => setPrior(false)}>Latest timeline</button>
         </div>}
-        <LinkedRounds key={JSON.stringify([span, area.label])} rows={linked} local={local} open={open} />
+        <LinkedRounds key={JSON.stringify([span, area.label])} timeline={timeline} local={local} open={open} />
       </div>
     </div>
   )
@@ -131,7 +144,7 @@ export function TacticalLinks({ reveal, ...props }: Context & { reveal?: Ref<(se
       <div className="connectionHead">
         <div>
           <h2 tabIndex={-1} id="tacticalLinks"><Network size={18} />Tactical connections</h2>
-          <p><b>{team}</b> on {title(f.map)} ({sideNames[f.side]}), {title(f.agent)} {title(f.ability)}. All selected games on patch {f.patch}.</p>
+          <p><b>{team}</b> on {title(f.map)} ({sideNames[f.side]}), {title(f.agent)} {title(f.ability)}. Patch {f.patch}.</p>
         </div>
         <button className="ghost" aria-expanded={expanded} aria-controls="connectionsBody"
           aria-label={(expanded ? 'Collapse' : 'Expand') + ' connections'} onClick={() => setExpanded(!expanded)}>
@@ -139,7 +152,7 @@ export function TacticalLinks({ reveal, ...props }: Context & { reveal?: Ref<(se
         </button>
         <div className="connectionTabs" role="group" aria-label="Scouting focus">
           <button aria-pressed={!self} onClick={() => { setExpanded(true); setSelf(false) }}>
-            <GitCompareArrows size={16} />Utility × Operator
+            <GitCompareArrows size={16} />Utility and Operator
           </button>
           <button id="selfScout" aria-pressed={self} onClick={() => { setExpanded(true); setSelf(true) }}>
             <ScanEye size={16} />Self-scout

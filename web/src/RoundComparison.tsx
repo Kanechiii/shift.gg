@@ -8,7 +8,7 @@ import type { EvidenceGroup } from './scouting'
 import './roundComparison.css'
 
 type Pair = [Evidence, Evidence]
-export type PairChoice = { keys: [string, string]; kind: 'area' | 'timing' | 'marked' | 'custom' }
+export type PairChoice = { keys: [string, string]; kind: 'area' | 'timing' | 'marked' | 'custom' | 'linked' }
 export function selectedPair([a, b]: Pair, kind: PairChoice['kind']): PairChoice {
   return { keys: [a.round.key, b.round.key], kind }
 }
@@ -16,6 +16,7 @@ export function selectedPair([a, b]: Pair, kind: PairChoice['kind']): PairChoice
 const descriptions = {
   area: 'An earlier game and the latest game, on opposite sides of the 5 m circle.',
   timing: 'Closest first casts for the practice pattern, within two seconds across periods.',
+  linked: 'Two rounds from one game. First casts within 5 m of each other, first Operator eliminations in different areas.',
   marked: 'Two marked rounds with located first casts, in review order.',
   custom: 'Two rounds from this selection. Changing a round leaves the brief intact.',
 }
@@ -82,7 +83,8 @@ export function RoundComparison({ s, local, area, timing, marked, choice, select
               </label>
             ))}
           </div>
-          <PairMaps key={JSON.stringify(choice.keys)} pair={pair} s={s} local={local} />
+          <PairMaps key={JSON.stringify([choice.keys, kind === 'linked'])} pair={pair} s={s} local={local}
+            showShots={kind === 'linked'} />
           <PairFacts pair={pair} local={local} />
           <div className="comparisonActions">
             <button className="matches" onClick={() => open({ label: 'Compared rounds', rows: rows.filter(row => pair.includes(row)) })}>

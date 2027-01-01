@@ -3,7 +3,7 @@
   padding: clamp(12px, 1.55vw, 22px);
   font-size: var(--sg-type-body);
 }
-#pairReview { scroll-margin-top: 96px; }
+#pairReview { scroll-margin-top: max(96px, calc(var(--sg-header-h) + var(--sg-space-4))); }
 .comparisonHead, .comparisonChoices, .comparisonActions {
   display: flex;
   align-items: center;

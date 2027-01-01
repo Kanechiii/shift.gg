@@ -1,8 +1,8 @@
 import { useId, useImperativeHandle, useMemo, useState, type Ref } from 'react'
-import { ChevronDown, Clock3, Grid2X2, ScanSearch, UsersRound } from 'lucide-react'
+import { ChevronDown, ChevronRight, Clock3, Crosshair, Grid2X2, ScanSearch, UsersRound } from 'lucide-react'
 import { circleLabel } from './places'
 import { Deck } from './Deck'
-import { bandLabels, carrierCoverage, insideRows, operatorAdvice, operatorFinding, operatorMatrix, tiedRows, type OperatorGroup, type OperatorUse } from './operator'
+import { bandLabels, carrierCoverage, insideRows, operatorAdvice, operatorFinding, operatorMatrix, tiedRows, timeGroups, type OperatorGroup, type OperatorUse } from './operator'
 import { uniq } from './analyze'
 import type { EvidenceGroup } from './scouting'
 import { pct, sideNames, title } from './Panels'
@@ -12,11 +12,16 @@ import { floorTransform, mapFrame } from './zones'
 import { toScreen } from './floor'
 import { Ground, GroundNote, NamePlace, useOutline } from './Ground'
 
+type EvidenceProps = { use: OperatorUse; open: (group: EvidenceGroup) => void }
+const roundsText = (n: number) => n + (n === 1 ? ' round' : ' rounds')
+const eliminationsText = (n: number) => n + (n === 1 ? ' elimination' : ' eliminations')
+
 function ShotMap({ use, map, local }: { use: OperatorUse; map: string; local: boolean }) {
   const { mid, width } = mapFrame(use.located.map((shot) => ({ xy: shot.point! })), local, useOutline(map, local))
   const height = width * 0.62
   const center = use.center && toScreen(use.center, local)
   const hits = use.located.filter((shot) => shot.inside).length
+  const radius = 0.0105 * width
   return (
     <div className="castMap habitMap" role="img" aria-label={use.center
       ? `${hits} of ${use.located.length} located Operator eliminations ${circleLabel(use.place, local)}`
@@ -26,12 +31,38 @@ function ShotMap({ use, map, local }: { use: OperatorUse; map: string; local: bo
         {center && <circle className="castArea" cx={center[0]} cy={center[1]} r="5" strokeWidth={0.005 * width} />}
         {use.located.map((shot, i) => {
           const [cx, cy] = toScreen(shot.point!, local)
-          return (
-            <circle key={i} className="habitDot" data-inside={shot.inside || undefined}
-              cx={cx} cy={cy} r={0.0105 * width} strokeWidth={0.0032 * width} />
-          )
+          return shot.inside
+            ? <circle key={i} className="habitDot" data-inside cx={cx} cy={cy} r={radius} strokeWidth={0.0032 * width} />
+            : <rect key={i} className="habitDot" x={cx - radius} y={cy - radius}
+                width={radius * 2} height={radius * 2} strokeWidth={0.0032 * width} />
         })}
       </svg>
+      {!use.located.length && <span>No recorded shooter positions</span>}
+    </div>
+  )
+}
+
+function MapKey({ use, open }: EvidenceProps) {
+  const groups = [
+    { mark: 'inside', name: 'Inside 5 m', shots: use.located.filter((shot) => shot.inside) },
+    { mark: 'other', name: use.center ? 'Outside 5 m' : 'Position known', shots: use.located.filter((shot) => !shot.inside) },
+    { mark: 'missing', name: 'Position missing', shots: use.shots.filter((shot) => !shot.point) },
+  ]
+  return (
+    <div className="opMapKey">
+      {groups.map(({ mark, name, shots }) => {
+        if (!shots.length) return null
+        const rows = uniq(shots.map((shot) => shot.row))
+        const sample = eliminationsText(shots.length) + ' in ' + roundsText(rows.length)
+        return (
+          <button key={mark} data-mark={mark} aria-label={name + ', ' + sample + '. Open rounds'}
+            onClick={() => open({ label: 'Operator ' + name.toLowerCase(), rows })}>
+            <i aria-hidden="true" />
+            <span>{name}<small>{sample}</small></span>
+            <ChevronRight size={16} aria-hidden="true" />
+          </button>
+        )
+      })}
     </div>
   )
 }
@@ -49,13 +80,13 @@ function Bars({ groups, total, unit, open }: {
           <span>
             {unit === 'rounds' ? title(group.label) : group.label}
             <br /><small aria-hidden="true">{pct(group.count, total)}
-              {group.rows.length !== group.count && ` · ${group.rows.length} ${group.rows.length === 1 ? 'round' : 'rounds'}`}
+              {group.rows.length !== group.count && ' in ' + roundsText(group.rows.length)}
             </small>
           </span>
           <span className="bar" aria-hidden="true"><i style={{ width: total ? pct(group.count, total) : 0 }} /></span>
           <strong>{group.count} <small>of {total}<span className="srOnly"> {total === 1 ? unit.slice(0, -1) : unit}
             {', ' + pct(group.count, total)}
-            {group.rows.length !== group.count && ` in ${group.rows.length} ${group.rows.length === 1 ? 'round' : 'rounds'}`}
+            {group.rows.length !== group.count && ' in ' + roundsText(group.rows.length)}
           </span></small></strong>
         </button>
       ))}
@@ -63,9 +94,35 @@ function Bars({ groups, total, unit, open }: {
   )
 }
 
-type MatrixProps = { use: OperatorUse; local: boolean; open: (group: EvidenceGroup) => void }
-const roundsText = (n: number) => n + (n === 1 ? ' round' : ' rounds')
-const eliminationsText = (n: number) => n + (n === 1 ? ' elimination' : ' eliminations')
+function Timing({ use, open }: EvidenceProps) {
+  const [filter, setFilter] = useState('All')
+  const scopes = [
+    { name: 'All', events: use.shots },
+    { name: 'Inside 5 m', events: use.located.filter(shot => shot.inside) },
+    { name: 'Outside 5 m', events: use.located.filter(shot => !shot.inside) },
+  ]
+  const active = use.center && scopes.find(scope => scope.name === filter && scope.events.length)
+  const { name, events } = active || scopes[0]
+  const label = name === 'All' ? 'Operator' : 'Operator ' + name.toLowerCase()
+  const rounds = uniq(events.map(shot => shot.row)).length
+  return (
+    <div role="group" aria-label="Operator timing">
+      <h3><Clock3 size={16} />Eliminations after buy end</h3>
+      {use.shots.length ? <>
+        {use.center && <div className="opScope">
+          {scopes.map(scope => <button key={scope.name} aria-pressed={name === scope.name}
+            disabled={!scope.events.length} onClick={() => setFilter(scope.name)}>{scope.name}</button>)}
+        </div>}
+        <p role="status">{events.length} of {eliminationsText(use.shots.length)} in {roundsText(rounds)}.
+          {' '}Misses and time holding an angle are unknown.</p>
+        <Bars groups={name === 'All' ? use.bands : timeGroups(events)} total={events.length} unit="eliminations"
+          open={g => open({ label: label + ', ' + g.label, rows: g.rows })} />
+      </> : <p>No elimination times to compare.</p>}
+    </div>
+  )
+}
+
+type MatrixProps = EvidenceProps & { local: boolean }
 
 function MatrixTable({ use, local, open }: MatrixProps) {
   const [agent, setAgent] = useState('')
@@ -97,24 +154,24 @@ function MatrixTable({ use, local, open }: MatrixProps) {
         {data.missingInventory > 0 && ` Inventory unknown in ${roundsText(data.missingInventory)}.`}
       </> : 'No recorded eliminations match these filters.'}</p>
       {data.count > 0 && <>
-        <p>Each row splits its eliminations by time after buying ended. Select a cell to open its rounds. A round can appear in several cells.</p>
+        <p>Each row shows when eliminations happened at one location, timed from buy end. Select a count to open its rounds. A round can appear in several cells.</p>
         <table aria-label="Operator eliminations by location and time">
           <thead><tr><th scope="col">Location</th>{bandLabels.map((label) => <th key={label} scope="col">{label}</th>)}</tr></thead>
           <tbody>{data.areas.map((area) => (
             <tr key={area.label}>
-              <th scope="row">{area.label}<small>{roundsText(area.rounds)}</small>{area.small && <small>Small sample</small>}</th>
+              <th scope="row">{area.label}<small>{roundsText(area.rounds)}</small>{area.small && <small className="opSample">Small sample</small>}</th>
               {area.cells.map((cell) => {
                 const share = pct(cell.count, area.count)
                 const rounds = roundsText(cell.rows.length)
                 // A saved evidence reason must not retain a coach's editable map label.
                 const location = local && area.label.startsWith('Near ') ? 'Named area' : area.label
-                const label = ['Operator', location, cell.label, shooter, stock].filter(Boolean).join(' · ')
+                const label = ['Operator', location, cell.label, shooter, stock].filter(Boolean).join(', ')
                 return (
                   <td key={cell.label}>
                     <button disabled={!cell.count} onClick={() => open({ label, rows: cell.rows })}
                       aria-label={`${area.label}, ${cell.label} after buy end, ${share}, ${cell.count} of ${eliminationsText(area.count)} in ${rounds}, ${shooter}`}>
                       <strong>{share}</strong>
-                      <small>{cell.count} / {area.count}</small>
+                      <small>{cell.count} of {area.count}</small>
                       <small>{rounds}</small>
                       <span aria-hidden="true"><i style={{ width: share }} /></span>
                     </button>
@@ -151,7 +208,7 @@ export function OperatorSpots({ use, map, side, local, open, reveal }: {
   local: boolean
   open: (group: EvidenceGroup) => void
 }) {
-  const { shots, held, holders, bands } = use
+  const { shots, held, holders } = use
   const where = `${title(map)} ${sideNames[side].toLowerCase()}`
   const finding = operatorFinding(use, local)
   const advice = operatorAdvice(use)
@@ -165,17 +222,17 @@ export function OperatorSpots({ use, map, side, local, open, reveal }: {
         <p>{where}. {finding.timing}</p>
       </div>
       <div className="operatorUseGrid">
-        <ShotMap use={use} map={map} local={local} />
+        <div className="opPositions" role="group" aria-label="Shooter positions at elimination">
+          <h3><Crosshair size={16} />Shooter positions at elimination</h3>
+          <ShotMap use={use} map={map} local={local} />
+          {shots.length > 0 && <MapKey use={use} open={open} />}
+        </div>
         <div className="operatorUseSide">
+          <Timing key={JSON.stringify([map, side, shots[0]?.row.round.teamId, use.center])} use={use} open={open} />
           <div role="group" aria-label="Operator carriers">
-            <h3><UsersRound size={16} />Who has it when buying ends</h3>
-            <p>{carrierCoverage(use)}</p>
+            <h3><UsersRound size={16} />Operator carriers at buy end</h3>
+            <p>{carrierCoverage(use)} {held > 0 && 'The carrier can differ from the shooter.'}</p>
             {held > 0 && <Bars groups={holders} total={held} unit="rounds" open={(g) => open({ label: title(g.label) + ' with Operator', rows: g.rows })} />}
-          </div>
-          <div role="group" aria-label="Operator timing">
-            <h3><Clock3 size={16} />All eliminations after buying ended</h3>
-            {shots.length ? <Bars groups={bands} total={shots.length} unit="eliminations" open={(g) => open({ label: 'Operator, ' + g.label, rows: g.rows })} />
-              : <p>No elimination times to compare.</p>}
           </div>
         </div>
       </div>
@@ -202,10 +259,6 @@ export function OperatorSpots({ use, map, side, local, open, reveal }: {
         </div>
       )}
       {local && <GroundNote map={map} />}
-      <p className="habitNote">
-        Dots mark the shooter’s position at elimination. Misses and time holding an angle are unobserved.
-        The carrier at buy end can differ from the shooter.
-      </p>
     </section>
   )
 }

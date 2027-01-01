@@ -4,7 +4,7 @@ import { expect, test } from 'vitest'
 import { analyze, defaults, type Evidence } from './analyze'
 import { matchReview } from './fictional'
 import { testGrid } from './floor.fixture'
-import { linkedEvents } from './linkedEvents'
+import { linkedEvents, nearbyContrast, firstShooter } from './linkedEvents'
 import { LinkedRounds } from './LinkedRounds'
 import type { Round, Shot } from './model'
 import { splitGames } from './periods'
@@ -29,6 +29,38 @@ test('the latest fictional Site C sample contains the team’s own three elimina
     [15, [['Vesper', 31.3]]], [18, [['Vesper', 15.5]]], [21, [['Vesper', 40.7]]],
   ])
   expect(result.events.map(e => e.cast)).toEqual(hits.map(e => e.cast))
+  const contrast = nearbyContrast(result.events, false)!
+  expect(contrast.pair.map(e => e.round.number)).toEqual([18, 21])
+  expect(contrast.places).toEqual(['Site A', 'East'])
+  expect(contrast.separation).toBe('0.9 m apart')
+  expect(nearbyContrast(result.events, true)).toBeNull()
+})
+
+test('only a unique, located first elimination can mark the shooter on a map', () => {
+  const later = shot(42)
+  const first = shot(3)
+  expect(firstShooter([later, first])).toEqual(first)
+  expect(firstShooter([first, { ...first, agent: 'Echo' }, later])).toBeNull()
+  expect(firstShooter([{ ...first, point: null }, later])).toBeNull()
+  expect(firstShooter([{ ...first, second: NaN }, later])).toBeNull()
+  expect(firstShooter([{ ...first, point: [0, Infinity] }])).toBeNull()
+  for (const empty of [undefined, null, []]) expect(firstShooter(empty)).toBeNull()
+})
+
+test('the contrast requires comparable rounds and never bridges missing evidence', () => {
+  const one = row('one', { shots: [shot(7)], inventory: 'with', number: 1 })
+  const two = row('two', { shots: [{ ...shot(12), point: testGrid(17, 6) }], inventory: 'with', number: 2 })
+  const find = (...rows: Evidence[]) => nearbyContrast(linkedEvents(rows).events, false)
+  expect(find(one, two)?.pair).toEqual([one, two])
+  expect(find(one, row('gap', { shots: null }), two)).toBeNull()
+  const differences: Partial<Round>[] = [
+    { teamId: 'other' }, { game: 'other' }, { patch: 'other' }, { session: 88 },
+    { inventory: 'without' }, { inventory: 'unknown' }, { shots: [shot(26)] },
+    { shots: [{ ...two.round.shots![0], agent: 'Echo' }] },
+  ]
+  for (const change of differences) expect(find(one, { ...two, round: { ...two.round, ...change } })).toBeNull()
+  two.cast!.point = testGrid(1, 3)
+  expect(find(one, two)).toBeNull()
 })
 
 test('one first cast keeps every elimination on its own clock in the same round only', () => {
@@ -70,7 +102,7 @@ test('unlocated, excluded or missing first casts cannot acquire a link from late
 })
 
 function timeline(rows: Evidence[], local = false) {
-  const html = renderToStaticMarkup(createElement(LinkedRounds, { rows, local, open: () => {} }))
+  const html = renderToStaticMarkup(createElement(LinkedRounds, { timeline: linkedEvents(rows), local, open: () => {} }))
   return html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ')
 }
 

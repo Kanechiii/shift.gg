@@ -36,7 +36,7 @@ const roundCount = (n: number) => n + (n === 1 ? ' round' : ' rounds')
 const minimumRounds = 10
 const majority = (shots: OperatorShot[]) => mainBand(shots.map((shot) => band(shot.second)), windows)
 
-function timeGroups(shots: OperatorShot[]) {
+export function timeGroups(shots: OperatorShot[]) {
   return bandLabels.map((label, i) => {
     const some = shots.filter((shot) => band(shot.second) === i)
     return { label, rows: rowsOf(some), count: some.length }
