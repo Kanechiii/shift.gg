@@ -4,7 +4,7 @@ import { Detail } from './Detail'
 import { Deck } from './Deck'
 import { bandLabels, operatorBand, carrierCoverage, insideRows, operatorAdvice, operatorCircle, operatorFinding, operatorMatrix, tiedRows, timeGroups, type OperatorGroup, type OperatorUse } from './operator'
 import { uniq } from './analyze'
-import type { EvidenceGroup } from './scouting'
+import { evidenceArea, type EvidenceGroup } from './scouting'
 import { pct, sideNames, title } from './Panels'
 import type { Inventory, Side } from './model'
 import { inventoryLabels } from './Rounds'
@@ -197,12 +197,17 @@ function MatrixTable({ use, local, open }: MatrixProps) {
               {area.cells.map((cell) => {
                 const share = pct(cell.count, area.count)
                 const rounds = roundsText(cell.rows.length)
-                // A saved evidence reason must not retain a coach's editable map label.
-                const location = local && area.label.startsWith('Near ') ? 'Named area' : area.label
+                const location = evidenceArea(area.label, local)
                 const label = ['Operator', location, cell.label, shooter, stock].filter(Boolean).join(', ')
                 return (
                   <td key={cell.label}>
-                    <button disabled={!cell.count} onClick={() => open({ label, rows: cell.rows })}
+                    <button disabled={!cell.count} onClick={() => open({
+                      label, rows: cell.rows,
+                      finding: {
+                        kind: 'Operator', hits: cell.count, total: area.count, unit: 'eliminations', small: area.small,
+                        context: [location, cell.label + ' after buy end', shooter, stock || 'All inventories'].join(', '),
+                      },
+                    })}
                       aria-label={`${area.label}, ${cell.label} after buy end, ${share}, ${cell.count} of ${eliminationsText(area.count)} in ${rounds}, ${shooter}`}>
                       <strong>{share}</strong>
                       <small>{cell.count} of {area.count}</small>

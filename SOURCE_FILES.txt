@@ -209,6 +209,7 @@ web/src/zones.ts
 web/tests/access.spec.ts
 web/tests/ask.ts
 web/tests/coaching.spec.ts
+web/tests/connection-pins.spec.ts
 web/tests/connections.spec.ts
 web/tests/density.spec.ts
 web/tests/design.spec.ts

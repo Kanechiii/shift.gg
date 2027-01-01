@@ -15,6 +15,58 @@ dialog .briefTop {
 dialog .sourceLine b {
   color: var(--sg-text);
 }
+.briefPin {
+  display: grid;
+  gap: var(--sg-space-2);
+  margin-top: var(--sg-space-3);
+  padding: var(--sg-space-3) var(--sg-space-4);
+  border: 1px solid var(--sg-border-strong);
+  border-radius: var(--sg-radius-control);
+  background: var(--sg-selected);
+  font-size: var(--sg-type-body);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--sg-leading-body);
+  overflow-wrap: anywhere;
+  break-inside: avoid;
+}
+.pinLine {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--sg-space-1) var(--sg-space-3);
+}
+.pinLine h3 {
+  margin: 0;
+  font-size: inherit;
+}
+.pinLine h3, .pinLine svg {
+  color: var(--sg-interactive-strong);
+}
+.pinCaution {
+  padding: 2px var(--sg-space-2);
+  border-radius: var(--sg-radius-compact);
+  color: var(--sg-warning-text);
+  background: var(--sg-warning-surface);
+}
+.briefPin > strong {
+  font-size: var(--sg-type-heading);
+  line-height: var(--sg-leading-tight);
+}
+.pinShare {
+  font-size: var(--sg-type-workspace);
+  line-height: var(--sg-leading-tight);
+}
+.pinLine .action, .pinLine .ghost {
+  min-height: 44px;
+  padding-inline: var(--sg-space-3);
+}
+.pinLine .action {
+  width: auto;
+  border-radius: var(--sg-radius-control);
+}
+.pinLine .action svg {
+  color: inherit;
+}
 .briefCoverage {
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
@@ -264,6 +316,19 @@ article {
   }
   article .sourceLine {
     font-size: 9.5pt;
+  }
+  article .briefPin {
+    gap: 2pt;
+    padding: 5pt 8pt;
+    border-color: #444;
+    font-size: 10pt;
+  }
+  article .briefPin, article .pinCaution, article .pinLine h3, article .pinLine svg {
+    background: none;
+    color: #111;
+  }
+  article .briefPin + .briefClaim {
+    margin-top: 8pt;
   }
   .briefCoverage {
     font-size: 10pt;

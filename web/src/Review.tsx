@@ -28,6 +28,7 @@ import {
   Map as MapIcon,
   PanelLeftClose,
   PanelLeftOpen,
+  Pin,
   Printer,
   Repeat2,
   RotateCcw,
@@ -49,7 +50,7 @@ import { overview, timing, profile, type EvidenceGroup } from './scouting'
 import { Loadouts } from './Coaching'
 import { questions, reviewFocus, type Topic } from './questions'
 import { CastTiming, Possession, BriefFocus } from './Insights'
-import { BriefRounds, BriefSummary } from './Brief'
+import { BriefRounds, BriefSummary, FindingCard } from './Brief'
 import { TeamOverview } from './Overview'
 import { Habits, type HabitView } from './Habits'
 import { findHabits } from './patterns'
@@ -255,6 +256,7 @@ export function ReviewPage({
   const revealMatrix = useRef<() => void>(null)
   const [selectedKeys, mark] = useState<string[]>([])
   const [briefPair, setBriefPair] = useState<PairChoice['keys'] | null>(null)
+  const [briefPin, setBriefPin] = useState<EvidenceGroup | null>(null)
   const [playlist, setPlaylist] = useState<Playlist>(queueStart)
   const [note, setNote] = useState('')
   // Record the reason at marking time. Later tab or filter changes cannot rewrite it.
@@ -265,6 +267,7 @@ export function ReviewPage({
   const [layer, setLayer] = useState<Layer>('origins')
   const [viewport, setViewport] = useState<PlotView>(fitMap)
   const drafts = useRef(new Map<string, {
+    briefPin: EvidenceGroup | null
     keys: string[]; briefPair: PairChoice['keys'] | null; note: string; playlist: Playlist; reasons: Record<string, string>; view: Investigation
   }>())
   const [previous, setPrevious] = useState<Filters | null>(null)
@@ -284,9 +287,11 @@ export function ReviewPage({
   useLayoutEffect(() => {
     setGroup(null)
     setDrill(null)
+    setBriefPin(null)
     for (const draft of drafts.current.values()) {
       draft.view.group = null
       draft.view.drill = null
+      draft.briefPin = null
     }
     setLimit(0)
   }, [places])
@@ -299,11 +304,11 @@ export function ReviewPage({
   useEffect(() => {
     const warn = (event: Event) => {
       const parked = [...drafts.current.keys()].some((key) => key !== draftKey(f))
-      if (selectedKeys.length || note || parked) event.preventDefault()
+      if (selectedKeys.length || note || briefPin || parked) event.preventDefault()
     }
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
-  }, [selectedKeys, note, f])
+  }, [selectedKeys, note, briefPin, f])
   // Focus the rendered destination before paint. A later animation frame could
   // take focus back from a cast the coach has already selected.
   const [destination, setDestination] = useState<{ selector: string }>()
@@ -407,14 +412,15 @@ export function ReviewPage({
     const nextKey = draftKey(next)
     const view = restore ? drafts.current.get(nextKey)?.view : undefined
     if (currentKey !== nextKey) {
-      const hasDraft = !!(selectedKeys.length || note)
+      const hasDraft = !!(selectedKeys.length || note || briefPin)
       if (hasDraft) drafts.current.set(currentKey, {
-        keys: selectedKeys, briefPair, note, reasons, playlist,
+        keys: selectedKeys, briefPair, briefPin, note, reasons, playlist,
         view: { mode, state, inv, outcome, game, period, timeBand, group, order, markedOnly, picked, layer, drill, viewport, comparison, topicsByView },
       })
       else drafts.current.delete(currentKey)
       const saved = drafts.current.get(nextKey)
       setBriefPair(saved?.briefPair ?? null)
+      setBriefPin(saved?.briefPin ?? null)
       setPlaylist(saved?.playlist ?? queueStart)
       setReasons(saved?.reasons ?? {})
       mark(saved?.keys ?? [])
@@ -531,11 +537,23 @@ export function ReviewPage({
   }
   // Print and the editor share this analysis. Switching a visible layer, marking a row or
   // typing a note should not rebuild it.
-  const operatorBrief = operator || (marked.length > 0 && marked.every(e => Object.hasOwn(reasons, e.round.key)))
-  const briefSummary = useMemo(() => (
-    <BriefSummary s={s} f={f} team={team} event={event} local={local} span={range} focus={focus}
-      operator={operatorBrief ? spots : undefined} periods={periods} topic={topic} finding={findings[topic]} warnings={warningText} />
-  ), [s, f, team, event, local, range, focus, periods, topic, findings, warningText, places, operatorBrief, spots])
+  const operatorBrief = briefPin?.finding ? briefPin.finding.kind === 'Operator' :
+    operator || (marked.length > 0 && marked.every(e => Object.hasOwn(reasons, e.round.key)))
+  const briefSummary = useMemo(() => {
+    const props = { s, f, team, event, local, span: range, focus, operator: operatorBrief ? spots : undefined,
+      periods, topic, finding: findings[topic], warnings: warningText }
+    const print = <BriefSummary {...props} pin={briefPin && <FindingCard group={briefPin} />} />
+    const open = () => {
+      if (!briefPin?.finding) return
+      setDialog('')
+      setMode(briefPin.finding.kind)
+      inspectGroup(briefPin)
+    }
+    const dialog = briefPin ? <BriefSummary {...props} pin={
+      <FindingCard group={briefPin} open={open} unpin={() => setBriefPin(null)} />
+    } /> : print
+    return { dialog, print }
+  }, [s, f, team, event, local, range, focus, periods, topic, findings, warningText, places, operatorBrief, spots, briefPin])
   function removeMark(key: string, button: HTMLButtonElement, index: number) {
     const body = button.closest('dialog')
     toggle(key)
@@ -751,6 +769,11 @@ export function ReviewPage({
                 {group.label} <X size={15} />
               </button>
             )}
+            {group?.finding && !drill && timeBand === null && !game && !markedOnly && state === 'All' && inv === 'All' && outcome === 'all' && (
+              <button className="toggle" onClick={() => { setBriefPin(group); setDialog('brief') }}>
+                <Pin size={15} />{briefPin === group ? 'View pinned finding' : briefPin ? 'Replace pinned finding' : 'Pin finding'}
+              </button>
+            )}
             {drill && (
               <button className="matches" aria-label={'Clear evidence group, ' + drill.label}
                 onClick={() => { setDrill(null); setLimit(0) }}>
@@ -952,7 +975,7 @@ export function ReviewPage({
                 <HelpCircle aria-hidden="true" /><span>Guide and Riot notice</span>
               </button>
             </div>
-            {previous && !selectedKeys.length && !note && (
+            {previous && !selectedKeys.length && !note && !briefPin && (
               <div data-hint="Return to saved selection">
                 <button className="ghost restore" aria-label="Return to saved selection"
                   title="Restore notes and marks for the previous sample"
@@ -1256,7 +1279,8 @@ export function ReviewPage({
               </details>
               <details>
                 <summary><ClipboardList />Review brief and notes<ChevronDown /></summary>
-                <p>Mark rounds and order them in the playlist. The brief prints your round order and coach note. Discussion cues and progress stay off the printout.</p>
+                <p>Open an Operator timing cell or a first cast count in Tactical connections. Pin finding keeps that sample in the brief while you review other rounds.</p>
+                <p>The brief prints your round order and coach note. Discussion cues and progress stay off the printout.</p>
                 <p>Drafts stay in memory for each selection. Loading a new sample, closing the tab or reloading clears them.</p>
                 <p>{local
                   ? 'Keep authorized records local. Illustrations identify agents only. The outline estimates observed ground. Orientation is unverified. Gaps can reflect missing observations. The nearest name within 8 m labels a position. The evidence circle stays at 5 m. Names clear on reload, close or sample change.'
@@ -1265,7 +1289,7 @@ export function ReviewPage({
             </div>
           ) : (
             <>
-              {briefSummary}
+              {briefSummary.dialog}
               {!!marked.length && (
                 <ReviewPlaylist startOpen={dialog === 'playlist'} rows={marked} local={local} reasons={reasons} list={playlist} edit={setPlaylist} />
               )}
@@ -1304,7 +1328,7 @@ export function ReviewPage({
       )}
       <article data-testid="print">
         <h1>shift.gg review brief</h1>
-        {briefSummary}
+        {briefSummary.print}
         <BriefRounds pair={compareMarks} operator={operatorBrief} reasons={reasons} local={local} marked={marked} plan={plan} />
         {note && (
           <section className="briefNote">

@@ -80,7 +80,20 @@ function results(rounds: Round[]) {
   }
 }
 
-export type EvidenceGroup = { label: string; rows: Evidence[] }
+export type PinnedFinding = {
+  kind: 'Operator' | 'Utility'
+  hits: number
+  total: number
+  unit: 'eliminations' | 'located first casts'
+  context: string
+  small: boolean
+}
+export type EvidenceGroup = { label: string; rows: Evidence[]; finding?: PinnedFinding }
+
+// Keep editable map names out of saved reasons and pinned findings.
+export function evidenceArea(label: string, local: boolean) {
+  return local && label.startsWith('Near ') ? 'Named area' : label
+}
 
 export function loadoutGroups(s: Summary) {
   const values = s.rows.flatMap(({ round: r }) => (r.loadout == null ? [] : [r.loadout]))
