@@ -81,11 +81,11 @@ function ReplayResult({ result, s, map, local, open }: Props & { result: Replay 
   const moved = s.center && (center[0] !== s.center[0] || center[1] !== s.center[1])
   const label = date(match.date, true) + match.suffix
   const review = (rows: Evidence[], inside: boolean) => {
-    const area = (inside ? 'Inside' : 'Outside') + ' the replay circle' + (place ? ' near ' + place : '')
+    const area = (inside ? 'Inside' : 'Outside') + ' the 5 m circle' + (place ? ' near ' + place : '')
     open({
       rows, label: label + ', ' + area,
       finding: { kind: 'Utility', hits: rows.length, total, unit: 'located first casts', small: total < 10,
-        context: [label, area, '5 m from ' + count(training, 'earlier game')].join(', ') },
+        context: area, basis: label + '. Circle set by ' + count(training, 'earlier game') + '.' },
     })
   }
   return (

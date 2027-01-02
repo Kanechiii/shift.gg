@@ -88,6 +88,7 @@ export type PinnedFinding = {
   total: number
   unit: 'eliminations' | 'located first casts'
   context: string
+  basis: string
   small: boolean
 }
 export type EvidenceGroup = { label: string; rows: Evidence[]; finding?: PinnedFinding }
