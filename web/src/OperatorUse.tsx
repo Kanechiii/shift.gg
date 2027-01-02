@@ -206,7 +206,7 @@ function MatrixTable({ use, local, open }: MatrixProps) {
                     <button disabled={!cell.count} onClick={() => open({
                       label, rows: cell.rows,
                       finding: {
-                        kind: 'Operator', hits: cell.count, total: area.count, unit: 'eliminations', small: area.small,
+                        kind: 'Operator', shots: cell.shots, hits: cell.count, total: area.count, unit: 'eliminations', small: area.small,
                         context: [location, cell.label + ' after buy end', shooter, stock || 'All inventories'].join(', '),
                       },
                     })}

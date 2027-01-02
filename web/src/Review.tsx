@@ -29,6 +29,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Pin,
+  Presentation,
   Printer,
   Repeat2,
   RotateCcw,
@@ -51,6 +52,7 @@ import { Loadouts } from './Coaching'
 import { questions, reviewFocus, type Topic } from './questions'
 import { CastTiming, Possession, BriefFocus } from './Insights'
 import { BriefRounds, BriefSummary, FindingCard } from './Brief'
+import { CoachView } from './CoachView'
 import { TeamOverview } from './Overview'
 import { Habits, type HabitView } from './Habits'
 import { findHabits } from './patterns'
@@ -202,8 +204,7 @@ function draftKey(f: Filters) {
 }
 
 const initialTopics: Record<'Utility' | 'Compare', Topic> = { Utility: 'area', Compare: 'inventory' }
-type Investigation = {
-  mode: Mode
+type EvidenceFilters = {
   state: string
   inv: string
   outcome: string
@@ -211,11 +212,14 @@ type Investigation = {
   period: Period
   timeBand: number | null
   group: EvidenceGroup | null
-  order: Order
   markedOnly: boolean
+  drill: EvidenceGroup | null
+}
+type Investigation = EvidenceFilters & {
+  mode: Mode
+  order: Order
   picked: string
   layer: Layer
-  drill: EvidenceGroup | null
   viewport: PlotView
   comparison: PairChoice | null
   topicsByView: typeof initialTopics
@@ -245,7 +249,7 @@ export function ReviewPage({
   const [pinned, setPinned] = useState(false)
   const [mode, setMode] = useState<Mode>('Utility')
   const operator = mode === 'Operator'
-  const [dialog, setDialog] = useState<'' | 'help' | 'brief' | 'playlist' | 'matches'>('')
+  const [dialog, setDialog] = useState<'' | 'help' | 'brief' | 'coach' | 'playlist' | 'matches'>('')
   const [guideTopic, setGuideTopic] = useState<'locations' | 'counts'>()
   function showGuide(topic?: 'locations' | 'counts') {
     setGuideTopic(topic)
@@ -287,8 +291,10 @@ export function ReviewPage({
   const [timeBand, setTimeBand] = useState<number | null>(null)
   const [group, setGroup] = useState<EvidenceGroup | null>(null)
   const [limit, setLimit] = useState(0)
+  const [cleared, setCleared] = useState<(EvidenceFilters & { limit: number }) | null>(null)
   // A renamed area must never leave a stale selection under the previous name.
   useLayoutEffect(() => {
+    setCleared(null)
     setGroup(null)
     setDrill(null)
     setBriefPin(null)
@@ -368,6 +374,7 @@ export function ReviewPage({
     return date(first, first.slice(0, 4) !== last.slice(0, 4)) + ' – ' + date(last, true)
   }, [matches, f.matches])
   const inspect = (m?: Match, type = 'All', stock = 'All', scroll = true) => {
+    setCleared(null)
     setMarkedOnly(false)
     setDrill(null)
     setOutcome('all')
@@ -379,6 +386,17 @@ export function ReviewPage({
     setGame(m ? gameKey(m) : '')
     setLimit(0)
     if (scroll) jump('#roundEvidence')
+  }
+  function restoreFilters(view: EvidenceFilters) {
+    setDrill(view.drill)
+    setMarkedOnly(view.markedOnly)
+    setState(view.state)
+    setInv(view.inv)
+    setOutcome(view.outcome)
+    setPeriod(view.period)
+    setGame(view.game)
+    setTimeBand(view.timeBand)
+    setGroup(view.group)
   }
   function selectView(name: Mode) {
     if (name !== mode) {
@@ -442,17 +460,9 @@ export function ReviewPage({
       ? { zoom: viewport.zoom, pan: [0, 0] } : fitMap))
     inspect(undefined, 'All', 'All', false)
     if (view) {
-      setDrill(view.drill)
+      restoreFilters(view)
       setMode(view.mode)
       setOrder(view.order)
-      setMarkedOnly(view.markedOnly)
-      setState(view.state)
-      setInv(view.inv)
-      setOutcome(view.outcome)
-      setPeriod(view.period)
-      setGame(view.game)
-      setTimeBand(view.timeBand)
-      setGroup(view.group)
     }
   }
   function inspectGroup(next: EvidenceGroup) {
@@ -463,6 +473,23 @@ export function ReviewPage({
   const narrowed =
     markedOnly || game !== '' || state !== 'All' || inv !== 'All' || outcome !== 'all' ||
     period !== 'all' || group !== null || drill !== null || timeBand !== null
+  // Undo belongs to one investigation. A new selection or an edit to the marks retires it.
+  useLayoutEffect(() => {
+    if (narrowed) setCleared(null)
+  }, [narrowed])
+  useLayoutEffect(() => {
+    setCleared(null)
+  }, [selectedKeys, order, layer])
+  function clearOrRestore() {
+    if (narrowed) {
+      inspect()
+      setCleared({ state, inv, outcome, game, period, timeBand, group, markedOnly, drill, limit })
+    } else if (cleared) {
+      restoreFilters(cleared)
+      setLimit(cleared.limit)
+      jump('#roundEvidence')
+    }
+  }
   // Each control previews the matching rounds before applying its own constraint.
   const poolRows = useMemo(() => {
     if (!markedOnly && inv === 'All' && outcome === 'all') return visible
@@ -552,6 +579,8 @@ export function ReviewPage({
   // typing a note should not rebuild it.
   const operatorBrief = briefPin?.finding ? briefPin.finding.kind === 'Operator' :
     operator || (marked.length > 0 && marked.every(e => Object.hasOwn(reasons, e.round.key)))
+  // Two weapon marks may have unrelated casts. Only an intentional pair belongs beside a pinned or Operator finding.
+  const coachPair = !briefPair && !savedPractice && (operatorBrief || briefPin) ? null : compareMarks
   const briefSummary = useMemo(() => {
     const props = { s, f, team, event, local, span: range, focus, operator: operatorBrief ? spots : undefined,
       periods, topic, finding: findings[topic], warnings: warningText }
@@ -854,9 +883,9 @@ export function ReviewPage({
             >
               <Bookmark size={15} /> Marked only {marked.length > 0 && <b>{marked.length}</b>}
             </button>
-            {narrowed && (
-              <button className="toggle" aria-label="Clear evidence filters" onClick={() => inspect()}>
-                <RotateCcw size={14} /> Clear
+            {(narrowed || cleared) && (
+              <button className="toggle" aria-label={narrowed ? 'Clear evidence filters' : 'Undo clear'} onClick={clearOrRestore}>
+                <RotateCcw size={14} /> {narrowed ? 'Clear' : 'Undo clear'}
               </button>
             )}
           </div>
@@ -1005,6 +1034,7 @@ export function ReviewPage({
           <JumpMenu
             items={[
               { label: 'Review brief', icon: ClipboardList, go: () => setDialog('brief') },
+              { label: 'Coach view', icon: Presentation, go: () => setDialog('coach') },
               ...(mode === 'Team' || mode === 'Habits' ? [] : [
                 { label: 'Round evidence', icon: FileText, go: () => jump('#roundEvidence') },
                 {
@@ -1174,7 +1204,8 @@ export function ReviewPage({
       </main>
       {dialog && (
         <Modal
-          title={{ brief: 'Review brief', playlist: 'Review brief', help: 'Review guide', matches: 'Select matches' }[dialog]}
+          key={dialog}
+          title={{ brief: 'Review brief', coach: 'Coach view', playlist: 'Review brief', help: 'Review guide', matches: 'Select matches' }[dialog]}
           onClose={() => setDialog('')}
           footer={
             dialog === 'brief' || dialog === 'playlist' ? (
@@ -1183,6 +1214,9 @@ export function ReviewPage({
                   {marked.length} marked {marked.length === 1 ? 'round' : 'rounds'}
                   {note ? ', Note added' : ''}
                 </span>
+                <button className="toggle" onClick={() => setDialog('coach')}>
+                  <Presentation size={16} aria-hidden="true" />Coach view
+                </button>
                 <button
                   className="action"
                   onClick={() => {
@@ -1193,6 +1227,13 @@ export function ReviewPage({
                   <Printer size={16} />
                   Print brief
                 </button>
+              </>
+            ) : dialog === 'coach' ? (
+              <>
+                <button className="toggle" onClick={() => setDialog('brief')}>
+                  <ClipboardList size={16} aria-hidden="true" />Review brief
+                </button>
+                <button className="action" onClick={() => setDialog('')}>Back to analysis</button>
               </>
             ) : dialog === 'matches' ? (
               <>
@@ -1211,7 +1252,11 @@ export function ReviewPage({
             )
           }
         >
-          {dialog === 'matches' ? (
+          {dialog === 'coach' ? (
+            <CoachView s={s} f={f} team={team} local={local} pin={briefPin} pair={coachPair}
+              marked={marked} note={note} practice={savedPractice ?? undefined}
+              operator={operatorBrief ? spots : undefined} warnings={warningText} />
+          ) : dialog === 'matches' ? (
             <>
               <p>
                 {team}, {source}

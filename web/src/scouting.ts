@@ -1,5 +1,6 @@
 import { gameKey, uniq, compareGames, type Evidence, type Summary } from './analyze'
 import type { Round } from './model'
+import type { OperatorShot } from './operator'
 
 export function median(values: number[]) {
   if (!values.length) return null
@@ -81,6 +82,7 @@ function results(rounds: Round[]) {
 }
 
 export type PinnedFinding = {
+  shots?: readonly OperatorShot[]
   kind: 'Operator' | 'Utility'
   hits: number
   total: number

@@ -216,6 +216,7 @@ test('Operator matrix counts eliminations by agent, location and buy-end time, o
   const [area, missing] = selected.areas
   expect(area).toMatchObject({ label: 'Site A', count: 5, rounds: 2, small: true })
   expect(area.cells.map((c) => c.count)).toEqual([2, 2, 1])
+  expect(area.cells.map(c => c.shots.map(s => s.second))).toEqual([[0, 19.999], [20, 39.999], [40]])
   expect(area.cells.map((c) => c.rows.map((e) => e.round.number))).toEqual([[1], [1, 2], [2]])
   expect(missing.label).toBe('Position missing')
   expect(missing.cells.map((c) => c.count)).toEqual([1, 0, 0])

@@ -156,7 +156,8 @@ function OperatorSummary({ use, s, local, warnings }: {
   )
 }
 
-export function FindingCard({ group, open, unpin }: {
+export function FindingCard({ group, open, unpin, subject }: {
+  subject?: string
   group: EvidenceGroup
   open?: () => void
   unpin?: () => void
@@ -170,7 +171,7 @@ export function FindingCard({ group, open, unpin }: {
   return (
     <section className="briefPin" aria-label="Pinned finding">
       <div className="pinLine">
-        <h3><Pin aria-hidden="true" />Pinned finding</h3>
+        <h3><Pin aria-hidden="true" />{subject ?? 'Pinned finding'}</h3>
         {small && <b className="pinCaution">Small sample</b>}
       </div>
       <strong>{context}</strong>
