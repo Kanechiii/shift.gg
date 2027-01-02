@@ -164,7 +164,7 @@ function useSwipe(step: (by: number) => void) {
   }
 }
 
-function RoundMap({ e, s, local, operator }: {
+export function RoundMap({ e, s, local, operator }: {
   e: Evidence; s: Summary; local: boolean; operator?: OperatorRound & { use: OperatorUse }
 }) {
   // Keep the overview's full frame and circle while stepping through filtered rounds.

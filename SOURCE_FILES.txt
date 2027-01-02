@@ -83,6 +83,7 @@ web/package.json
 web/playwright.config.ts
 web/src/BlindReplay.tsx
 web/src/Brief.tsx
+web/src/CoachView.tsx
 web/src/Coaching.tsx
 web/src/CoverArt.tsx
 web/src/Deck.tsx
@@ -122,6 +123,7 @@ web/src/atlas.webp
 web/src/brief.css
 web/src/brief.test.ts
 web/src/cards.css
+web/src/coachView.css
 web/src/coaching.css
 web/src/coaching.test.ts
 web/src/connections.css
@@ -213,6 +215,7 @@ web/src/zero.woff
 web/src/zones.ts
 web/tests/access.spec.ts
 web/tests/ask.ts
+web/tests/coach-view.spec.ts
 web/tests/coaching.spec.ts
 web/tests/connection-pins.spec.ts
 web/tests/connections.spec.ts

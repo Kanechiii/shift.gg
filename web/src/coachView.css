@@ -1,0 +1,161 @@
+dialog:has(.coachView) {
+  width: min(1200px, 96vw);
+  max-height: min(96svh, 1040px);
+}
+.coachView {
+  display: grid;
+  gap: var(--sg-space-4);
+  grid-template-columns: minmax(0, 1fr);
+  font-size: var(--sg-type-heading);
+  font-variant-numeric: tabular-nums;
+}
+.coachView h3 {
+  color: var(--sg-interactive-strong);
+  font-size: var(--sg-type-body);
+  font-weight: 720;
+  text-transform: uppercase;
+  letter-spacing: .04em;
+  margin: 0;
+}
+.coachView p {
+  font-size: var(--sg-type-body);
+  line-height: var(--sg-leading-body);
+  margin: 0;
+}
+.coachScope, .coachStep {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sg-space-2) var(--sg-space-4);
+}
+.coachScope {
+  border-bottom: 1px solid var(--sg-border-structure);
+  padding-bottom: var(--sg-space-3);
+  color: var(--sg-text-secondary);
+}
+.coachScope strong {
+  color: var(--sg-text);
+  font-size: var(--sg-type-workspace);
+  letter-spacing: -.02em;
+}
+.coachScope b {
+  margin-left: auto;
+  font-size: var(--sg-type-body);
+  background: var(--sg-surface-2);
+  padding: var(--sg-space-1) var(--sg-space-3);
+  border-radius: var(--sg-radius-compact);
+}
+.coachLayout, .coachLead, .coachFinding, .coachEvent {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: var(--sg-space-3);
+}
+.coachLayout {
+  align-items: start;
+  gap: var(--sg-space-5);
+}
+.coachLead .briefPin {
+  margin: 0;
+  padding: var(--sg-space-4);
+  border: 0;
+}
+.coachLead .pinShare {
+  color: var(--sg-interactive-strong);
+  font-size: clamp(32px, 3vw, 40px);
+  letter-spacing: -.04em;
+}
+.coachFinding > strong, .coachLead .briefPin > strong {
+  font-size: clamp(21px, 2vw, 27px);
+  line-height: var(--sg-leading-tight);
+  letter-spacing: -.025em;
+  text-wrap: balance;
+}
+.coachFinding p { font-size: var(--sg-type-heading); }
+.coachSplit {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  color: var(--sg-text-secondary);
+  background: var(--sg-surface-2);
+  border-radius: var(--sg-radius-control);
+}
+.coachSplit > div {
+  padding: var(--sg-space-3);
+  font-size: var(--sg-type-body);
+  font-weight: 580;
+}
+.coachSplit > div + div {
+  background: var(--sg-selected);
+  color: var(--sg-interactive-strong);
+  border-radius: inherit;
+}
+.coachSplit b {
+  display: block;
+  font-size: clamp(30px, 3vw, 42px);
+  letter-spacing: -.045em;
+  line-height: var(--sg-leading-tight);
+}
+.coachSplit span { font-size: var(--sg-type-heading); }
+.coachView .coachCaution {
+  padding: var(--sg-space-2) var(--sg-space-3);
+  background: var(--sg-warning-surface);
+  color: var(--sg-warning-text);
+  border-radius: var(--sg-radius-compact);
+}
+.coachStep {
+  gap: var(--sg-space-2);
+  font-size: var(--sg-type-body);
+}
+.coachStep h3 { margin-right: auto; }
+.coachStep button {
+  min-width: 44px;
+  min-height: 44px;
+  border-radius: var(--sg-radius-control);
+  border: 1px solid var(--sg-border-strong);
+  background: var(--sg-surface-2);
+}
+.coachStep button[aria-disabled=true] { opacity: .5; cursor: default; }
+.coachStep button[aria-disabled=false]:hover {
+  background: var(--sg-selected);
+  border-color: var(--sg-interactive);
+  color: var(--sg-interactive-strong);
+}
+.coachEvent {
+  gap: var(--sg-space-1);
+  margin-top: var(--sg-space-2);
+  color: var(--sg-text-secondary);
+}
+.coachEvent strong {
+  color: var(--sg-text);
+  font-size: var(--sg-type-workspace);
+}
+.coachView .pairMaps { margin-bottom: 0; }
+.coachObjective, .coachNote {
+  display: grid;
+  gap: var(--sg-space-1);
+  border-left: 3px solid var(--sg-interactive);
+  padding-left: var(--sg-space-3);
+}
+.coachObjective { margin-top: var(--sg-space-4); }
+.coachObjective strong, .coachNote strong {
+  font-size: var(--sg-type-workspace);
+  white-space: pre-wrap;
+  font-weight: 630;
+  letter-spacing: -.018em;
+}
+@media (min-width: 960px) {
+  .coachLayout[data-split=true] { grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr); }
+}
+@media (max-width: 959px) {
+  .coachView .castMap { max-width: 580px; margin-inline: auto; }
+  .coachLayout { gap: var(--sg-space-4); }
+}
+@media (max-width: 540px) {
+  .coachScope b { margin-left: 0; }
+  .coachStep h3 { flex-basis: 100%; }
+  .coachStep span { flex: 1; text-align: center; }
+  .coachView .pairTools button { padding-inline: var(--sg-space-2); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .coachEvent { animation: sg-settle var(--sg-duration-base) var(--sg-ease-glide); }
+}
