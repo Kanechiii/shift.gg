@@ -1322,7 +1322,7 @@ export function ReviewPage({
               <details>
                 <summary><FileText />Follow the evidence<ChevronDown /></summary>
                 <p>Choose a game, then a round. In Round evidence, expand Brief focus to select a finding and open its supporting rounds. Findings use all selected games. Round filters narrow the map and timing samples.</p>
-                <p>Dates keep their labels across filters. Letters mark games with unknown order.</p>
+                <p>Use Undo clear to restore the last set of filters. Letters mark games with unknown order.</p>
               </details>
               <details>
                 <summary><Repeat2 />Team habits and practice<ChevronDown /></summary>
@@ -1338,8 +1338,8 @@ export function ReviewPage({
               </details>
               <details>
                 <summary><ClipboardList />Review brief and notes<ChevronDown /></summary>
-                <p>Open an Operator timing cell or a first cast count in Tactical connections. Pin finding keeps that sample in the brief while you review other rounds.</p>
-                <p>The brief prints your round order and coach note. Discussion cues and progress stay off the printout.</p>
+                <p>Pin a result from Self-scout, Tactical connections or Operator timing. Use Coach view to step through matching rounds.</p>
+                <p>The brief prints your round order, practice objective and coach note. Discussion cues stay in the playlist.</p>
                 <p>Drafts stay in memory for each selection. Loading a new sample, closing the tab or reloading clears them.</p>
                 <p>{local
                   ? 'Keep authorized records local. Illustrations identify agents only. The outline estimates observed ground. Orientation is unverified. Gaps can reflect missing observations. The nearest name within 8 m labels a position. The evidence circle stays at 5 m. Names clear on reload, close or sample change.'

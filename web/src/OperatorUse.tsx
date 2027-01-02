@@ -207,7 +207,8 @@ function MatrixTable({ use, local, open }: MatrixProps) {
                       label, rows: cell.rows,
                       finding: {
                         kind: 'Operator', shots: cell.shots, hits: cell.count, total: area.count, unit: 'eliminations', small: area.small,
-                        context: [location, cell.label + ' after buy end', shooter, stock || 'All inventories'].join(', '),
+                        context: location + ', ' + cell.label + ' after buy end',
+                        basis: shooter + ', ' + (stock || 'All inventories'),
                       },
                     })}
                       aria-label={`${area.label}, ${cell.label} after buy end, ${share}, ${cell.count} of ${eliminationsText(area.count)} in ${rounds}, ${shooter}`}>

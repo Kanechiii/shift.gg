@@ -174,7 +174,8 @@ export function FindingCard({ group, open, unpin, subject }: {
         <h3><Pin aria-hidden="true" />{subject ?? 'Pinned finding'}</h3>
         {small && <b className="pinCaution">Small sample</b>}
       </div>
-      <strong>{context}</strong>
+      <strong>{context.replace(/(\d) ([sm])\b/g, '$1\u00a0$2')}</strong>
+      <span>{group.finding.basis}</span>
       <div className="pinLine">
         <b className="pinShare">{share}</b>
         <b>{hits} of {total} {total === 1 ? unit.slice(0, -1) : unit}</b>

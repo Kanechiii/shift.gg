@@ -38,6 +38,7 @@ desktop/main.cjs
 desktop/package-lock.json
 desktop/package.json
 desktop/smoke.cjs
+docs/coach-trial.md
 requirements-desktop.txt
 requirements-dev.txt
 requirements.txt
@@ -55,6 +56,7 @@ tests/conftest.py
 tests/fictional_server.py
 tests/test_app.py
 tests/test_catalog.py
+tests/test_coach_trial.py
 tests/test_demo.py
 tests/test_floor.py
 tests/test_git_guard.py
@@ -67,6 +69,7 @@ tests/test_qodana.py
 tests/test_server.py
 tests/test_setup.py
 tests/test_web_demo.py
+tools/coach_trial.py
 tools/datagrip.py
 tools/desktop.py
 tools/desktop_smoke.py
@@ -215,6 +218,7 @@ web/src/zero.woff
 web/src/zones.ts
 web/tests/access.spec.ts
 web/tests/ask.ts
+web/tests/coach-handoff.spec.ts
 web/tests/coach-view.spec.ts
 web/tests/coaching.spec.ts
 web/tests/connection-pins.spec.ts

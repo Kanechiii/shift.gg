@@ -77,7 +77,8 @@ function SplitChart({ area, local, ability, span, slice, current, open }: {
             label: [time[span], label + ' Operator', location].join(', '), rows,
             finding: {
               kind: 'Utility', hits: rows.length, total: located.length, unit: 'located first casts', small: located.length < 10,
-              context: [time[span], label + ' Operator at buy end', location, ability].join(', '),
+              context: location + ', ' + label + ' Operator at buy end',
+              basis: time[span] + ', ' + ability,
             },
           })
         }
